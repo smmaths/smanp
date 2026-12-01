@@ -251,7 +251,7 @@ const ANPMock = (() => {
         <div class="sheet-head">
           <div>
             <h2>Context</h2>
-            <p class="lead">One markdown file. Edit and View are the same document.</p>
+            <p class="lead">Write the background for this decision in markdown: the problem, goals, constraints, and anything a reader needs to understand before judging alternatives. Edit and View are the same document.</p>
           </div>
           <div class="mode-toggle">
             <button class="${state.contextMode === "edit" ? "on" : ""}" data-mode="edit">Edit</button>

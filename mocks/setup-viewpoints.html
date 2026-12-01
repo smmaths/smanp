@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Setup · View Points list + detail</title>
+  <link rel="stylesheet" href="mock.css">
+  <style>
+    .layout-setup {
+      grid-template-columns: 84px 1fr;
+      grid-template-rows: 52px 1fr;
+    }
+    .layout-setup .header { grid-column: 1 / -1; }
+    .layout-setup .rail { grid-row: 2; }
+    .layout-setup .main {
+      grid-column: 2;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .subbar {
+      display: flex;
+      gap: 6px;
+      padding: 10px 16px 0;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+    }
+    .subbar button {
+      padding: 8px 12px 10px;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-weight: 650;
+    }
+    .subbar button.on {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .alt-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .list-pane,
+    .edit-pane {
+      min-height: 0;
+      overflow: auto;
+      padding: 16px 18px 24px;
+    }
+    .list-pane {
+      flex: 0 0 280px;
+      width: 280px;
+      min-width: 220px;
+      background: #fff;
+    }
+    .edit-pane {
+      flex: 1 1 auto;
+      min-width: 280px;
+    }
+    .splitter {
+      flex: 0 0 6px;
+      width: 6px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-left: 1px solid var(--line);
+      border-right: 1px solid transparent;
+      background: transparent;
+      cursor: col-resize;
+      align-self: stretch;
+      position: relative;
+    }
+    .splitter::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 3px;
+      height: 28px;
+      transform: translate(-50%, -50%);
+      border-radius: 999px;
+      background: #d2ccc1;
+    }
+    .splitter:hover,
+    .splitter:focus-visible,
+    body.resizing-vps .splitter {
+      background: rgba(14, 107, 86, 0.08);
+      border-left-color: rgba(14, 107, 86, 0.35);
+    }
+    .splitter:hover::after,
+    .splitter:focus-visible::after,
+    body.resizing-vps .splitter::after {
+      background: var(--accent);
+    }
+    body.resizing-vps {
+      cursor: col-resize;
+      user-select: none;
+    }
+    body.resizing-vps .list-pane,
+    body.resizing-vps .edit-pane {
+      pointer-events: none;
+    }
+
+    .pane-kicker {
+      margin: 0 0 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .pane-title {
+      margin: 0 0 4px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .pane-lead {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .hint {
+      margin: 12px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .list-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      min-height: 32px;
+    }
+    .list-head .pane-kicker {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--ink);
+    }
+    .list-actions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-weight: 650;
+      font-size: 13px;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn.danger { color: #9b2c2c; }
+    .btn.ghost {
+      background: transparent;
+      border-style: dashed;
+      color: var(--muted);
+    }
+
+    .alt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 4px;
+      min-height: 24px;
+    }
+    .alt-card {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 14px 28px minmax(0, 1fr) auto;
+      gap: 4px 8px;
+      align-items: start;
+      padding: 12px 12px 12px 8px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--paper);
+      cursor: grab;
+    }
+    .alt-card:hover { border-color: #b7c4be; }
+    .alt-card.on {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .alt-card.dragging {
+      opacity: 0.45;
+      cursor: grabbing;
+    }
+    .alt-card.drag-over {
+      box-shadow: inset 0 2px 0 0 var(--accent);
+    }
+    .alt-card .grip {
+      grid-row: 1 / span 2;
+      align-self: center;
+      width: 14px;
+      height: 18px;
+      color: #b0a89c;
+      display: grid;
+      place-items: center;
+      cursor: grab;
+    }
+    .alt-card .grip svg {
+      width: 10px;
+      height: 14px;
+    }
+    .alt-card .swatch {
+      grid-row: 1 / span 2;
+      align-self: start;
+      margin-top: 2px;
+      background: var(--benefits);
+    }
+    .alt-card .name {
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.25;
+      min-width: 0;
+    }
+    .alt-card .meta {
+      grid-column: 3 / -1;
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .alt-card .clip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      flex: none;
+    }
+    .alt-card .clip svg {
+      width: 12px;
+      height: 12px;
+    }
+    .alt-card.on .clip {
+      border-color: rgba(14, 107, 86, 0.28);
+      color: var(--accent);
+      background: #fff;
+    }
+    .alt-card .clip-slot {
+      width: 22px;
+      height: 22px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 14px;
+    }
+    .field label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 24px;
+    }
+    .field-head label { margin: 0; }
+    .field-head .mode-toggle {
+      transform: scale(0.92);
+      transform-origin: right center;
+    }
+    .field input[type="text"],
+    .field textarea {
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+    .field textarea {
+      min-height: 120px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .desc-view {
+      min-height: 120px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .desc-view > :first-child { margin-top: 0; }
+    .desc-view > :last-child { margin-bottom: 0; }
+    .desc-view p { margin: 0 0 0.75em; }
+    .desc-view ul, .desc-view ol { margin: 0 0 0.75em; padding-left: 1.25em; }
+    .desc-view strong { font-weight: 700; }
+    .desc-view em { font-style: italic; }
+    .desc-view a { color: var(--accent); }
+    .field .hint { margin: 0; }
+
+    .section-kicker {
+      margin: 8px 0 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .section-lead {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .file-row .name { font-weight: 650; flex: 1; min-width: 0; }
+    .file-row .meta { margin: 0; color: var(--muted); font-size: 12px; }
+    .file-row .remove {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      padding: 4px 6px;
+    }
+    .file-row .remove:hover { color: #9b2c2c; }
+
+    .edit-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .empty-detail {
+      max-width: 420px;
+      margin-top: 28px;
+    }
+    .empty-detail .pane-title { margin-bottom: 8px; }
+
+    .rail {
+      background: var(--rail);
+      color: var(--rail-ink);
+      display: flex;
+      flex-direction: column;
+      padding: 10px 8px 12px;
+      gap: 6px;
+    }
+    .rail-stages { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .rail button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 6px;
+      border-radius: 10px;
+      color: #c9c3b8;
+      font-size: 11px;
+      font-weight: 650;
+    }
+    .rail button.on { background: #2c3544; color: white; }
+    .rail svg { width: 18px; height: 18px; }
+    .rail-config {
+      margin-top: auto;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 8px !important;
+      padding: 8px !important;
+      font-size: 12px !important;
+    }
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: #3a4556;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      flex: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="blurb">
+      <a href="index.html">All layouts</a> ·
+      Setup · <strong>View Points</strong> as list + detail (same shell as Alternatives). Each view point is a name, markdown description, and optional attachments.
+      Try drag to reorder, drag the divider to resize the list (min 220px), select, edit markdown description (View | Edit), add/remove files, and +New / Remove.
+    </p>
+    <div class="window layout-setup" id="app"></div>
+  </div>
+  <script>
+    let nextId = 1;
+    const viewpoints = [
+      {
+        id: "ops",
+        name: "Operations",
+        description:
+          "Fleet **operations** perspective.\n\n- Route reliability\n- Depot capacity\n- Driver training burden",
+        files: [
+          { id: "f1", name: "ops-constraints.md", kind: "Document" },
+          { id: "f2", name: "shift-coverage.xlsx", kind: "Spreadsheet" },
+        ],
+      },
+      {
+        id: "finance",
+        name: "Finance",
+        description:
+          "Budget and *total cost of ownership* over a 10-year horizon.",
+        files: [{ id: "f3", name: "tco-model.xlsx", kind: "Spreadsheet" }],
+      },
+      {
+        id: "community",
+        name: "Community",
+        description:
+          "Neighborhood impact: noise, air quality, and street presence.\n\nEmphasizes local acceptability.",
+        files: [],
+      },
+    ];
+
+    let selectedId = "ops";
+    let descMode = "edit";
+    let listWidth = 280;
+    const LIST_MIN = 220;
+    const LIST_MAX = 480;
+
+    function icon(path) {
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${path}</svg>`;
+    }
+
+    function railIcons(id) {
+      const paths = {
+        setup: icon('<path d="M4 7h16M4 12h10M4 17h14"/>'),
+        structure: icon('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
+        data: icon('<path d="M4 6h16v4H4zM4 14h16v4H4z"/>'),
+        synthesis: icon('<path d="M5 19V9l7-5 7 5v10H5z"/>'),
+        analysis: icon('<path d="M5 19V11h3v8H5zm6 0V5h3v14h-3zm6 0v-7h3v7h-3z"/>'),
+        report: icon('<path d="M7 4h8l4 4v12H7V4z"/><path d="M15 4v4h4"/>'),
+      };
+      return paths[id] || "";
+    }
+
+    function selected() {
+      return viewpoints.find((a) => a.id === selectedId) || null;
+    }
+
+    function paperclip() {
+      return `<span class="clip" title="Has attachments" aria-label="Has attachments">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+        </svg>
+      </span>`;
+    }
+
+    function grip() {
+      return `<span class="grip" title="Drag to reorder" aria-hidden="true">
+        <svg viewBox="0 0 10 14" fill="currentColor">
+          <circle cx="3" cy="2" r="1.2"/><circle cx="7" cy="2" r="1.2"/>
+          <circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/>
+          <circle cx="3" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/>
+        </svg>
+      </span>`;
+    }
+
+    function moveAlt(fromId, toId) {
+      if (!fromId || !toId || fromId === toId) return false;
+      const from = viewpoints.findIndex((a) => a.id === fromId);
+      const to = viewpoints.findIndex((a) => a.id === toId);
+      if (from < 0 || to < 0) return false;
+      const [item] = viewpoints.splice(from, 1);
+      viewpoints.splice(to, 0, item);
+      return true;
+    }
+
+    function kindFromName(name) {
+      const lower = name.toLowerCase();
+      if (lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".csv")) {
+        return "Spreadsheet";
+      }
+      if (lower.endsWith(".pdf")) return "PDF";
+      if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp")) {
+        return "Image";
+      }
+      if (lower.endsWith(".doc") || lower.endsWith(".docx") || lower.endsWith(".md") || lower.endsWith(".txt")) {
+        return "Document";
+      }
+      return "File";
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function plainFromMarkdown(md) {
+      return String(md || "")
+        .replace(/!\[[^\]]*]\([^)]*\)/g, "")
+        .replace(/\[([^\]]+)]\([^)]*\)/g, "$1")
+        .replace(/[`*_~>#\-]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function renderMarkdown(md) {
+      const src = String(md || "").replace(/\r\n/g, "\n").trim();
+      if (!src) {
+        return `<p class="hint" style="margin:0">No description yet.</p>`;
+      }
+      const blocks = src.split(/\n{2,}/);
+      return blocks
+        .map((block) => {
+          const lines = block.split("\n");
+          if (lines.every((l) => /^\s*[-*]\s+/.test(l))) {
+            const items = lines
+              .map((l) => `<li>${inlineMd(l.replace(/^\s*[-*]\s+/, ""))}</li>`)
+              .join("");
+            return `<ul>${items}</ul>`;
+          }
+          if (lines.every((l) => /^\s*\d+\.\s+/.test(l))) {
+            const items = lines
+              .map((l) => `<li>${inlineMd(l.replace(/^\s*\d+\.\s+/, ""))}</li>`)
+              .join("");
+            return `<ol>${items}</ol>`;
+          }
+          return `<p>${inlineMd(lines.join(" "))}</p>`;
+        })
+        .join("");
+    }
+
+    function inlineMd(text) {
+      let s = escapeHtml(text);
+      s = s.replace(/\[([^\]]+)]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+      s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+      return s;
+    }
+
+    function renderDetail(a) {
+      if (!a) {
+        return `
+          <div class="empty-detail">
+            <h2 class="pane-title">No view points yet</h2>
+            <p class="pane-lead">
+              Add the perspectives that will judge this decision. Each needs a clear name and enough
+              description for others to understand whose lens it is.
+            </p>
+            <button class="btn primary" data-add type="button">+ New view point</button>
+          </div>`;
+      }
+
+      return `
+        <h2 class="pane-title">${escapeHtml(a.name || "Untitled")}</h2>
+        <p class="pane-lead">
+          Edit this view point. Attachments here belong to this perspective only;
+          decision-wide files stay under the Attachments substep.
+        </p>
+        <div class="field">
+          <label for="altName">Name</label>
+          <input id="altName" type="text" value="${escapeHtml(a.name)}">
+        </div>
+        <div class="field">
+          <div class="field-head">
+            <label for="altDesc">Description</label>
+            <div class="mode-toggle" role="radiogroup" aria-label="Description mode">
+              <button type="button" data-desc-mode="view" class="${descMode === "view" ? "on" : ""}" role="radio" aria-checked="${descMode === "view"}">View</button>
+              <button type="button" data-desc-mode="edit" class="${descMode === "edit" ? "on" : ""}" role="radio" aria-checked="${descMode === "edit"}">Edit</button>
+            </div>
+          </div>
+          ${
+            descMode === "view"
+              ? `<div class="desc-view" id="altDescView">${renderMarkdown(a.description)}</div>`
+              : `<textarea id="altDesc">${escapeHtml(a.description)}</textarea>`
+          }
+          <p class="hint">Markdown is fine. Enough for others to understand this perspective’s priorities and constraints.</p>
+        </div>
+
+        <p class="section-kicker">Attachments</p>
+        <p class="section-lead">Files for this view point (notes, scoring rubrics, interview write-ups).</p>
+        ${
+          a.files.length
+            ? a.files
+                .map(
+                  (f) => `
+          <div class="file-row">
+            <div class="name">${escapeHtml(f.name)}</div>
+            <span class="meta">${escapeHtml(f.kind)}</span>
+            <button class="remove" data-remove-file="${escapeHtml(f.id)}" type="button">Remove</button>
+          </div>`
+                )
+                .join("")
+            : `<p class="hint" style="margin:0 0 10px">No files on this view point yet.</p>`
+        }
+        <button class="btn ghost" data-add-file type="button">+ Add file</button>
+
+        <div class="edit-actions">
+          <button class="btn danger" data-remove-vp type="button">Remove view point</button>
+        </div>`;
+    }
+
+    function render() {
+      if (selectedId && !viewpoints.some((a) => a.id === selectedId)) {
+        selectedId = viewpoints[0] ? viewpoints[0].id : null;
+      }
+      const a = selected();
+      const stages = [
+        ["setup", "Setup"],
+        ["structure", "Structure"],
+        ["data", "Data"],
+        ["synthesis", "Synthesis"],
+        ["analysis", "Analysis"],
+        ["report", "Report"],
+      ];
+
+      document.getElementById("app").innerHTML = `
+        <header class="header">
+          <div class="mark">AN</div>
+          <div class="title">
+            <strong>Fleet vehicles</strong>
+            <span>Replace diesel vans in the regional fleet</span>
+          </div>
+          <div class="spacer"></div>
+          <div class="saved">Mock · not saved</div>
+        </header>
+        <nav class="rail">
+          <div class="rail-stages">
+            ${stages
+              .map(
+                ([id, label]) => `
+              <button class="${id === "setup" ? "on" : ""}" type="button">
+                ${railIcons(id)}<span>${label}</span>
+              </button>`
+              )
+              .join("")}
+          </div>
+          <button class="rail-config" type="button"><span class="avatar">WA</span>Configuration</button>
+        </nav>
+        <main class="main">
+          <div class="subbar">
+            <button type="button">Context</button>
+            <button type="button">Alternatives</button>
+            <button class="on" type="button">View Points</button>
+            <button type="button">Attachments</button>
+          </div>
+          <div class="alt-body">
+            <aside class="list-pane" id="listPane" style="flex-basis:${listWidth}px;width:${listWidth}px">
+              <div class="list-head">
+                <p class="pane-kicker">View Points</p>
+                <button class="btn primary" data-add type="button" title="Add view point">+New</button>
+              </div>
+              ${
+                viewpoints.length
+                  ? `<div class="alt-list" id="vpList">
+                  ${viewpoints
+                    .map(
+                      (alt) => `
+                <div class="alt-card ${alt.id === selectedId ? "on" : ""}" data-select="${alt.id}" data-vp-id="${alt.id}" draggable="true" role="button" tabindex="0">
+                  ${grip()}
+                  <span class="swatch"></span>
+                  <span class="name">${escapeHtml(alt.name || "Untitled")}</span>
+                  ${alt.files.length ? paperclip() : `<span class="clip-slot" aria-hidden="true"></span>`}
+                  <span class="meta">${escapeHtml(plainFromMarkdown(alt.description) || "Add a short description")}</span>
+                </div>`
+                    )
+                    .join("")}
+                </div>`
+                  : `<p class="hint" style="margin-top:0">No view points yet. Use +New to add the first perspective.</p>`
+              }
+              <p class="hint">Drag the grip to reorder. Select one to edit its name, description, and files.</p>
+            </aside>
+            <button class="splitter" id="vpSplitter" type="button" aria-label="Resize view points list" title="Drag to resize"></button>
+            <section class="edit-pane">${renderDetail(a)}</section>
+          </div>
+        </main>
+      `;
+
+      const listPane = document.getElementById("listPane");
+      const splitter = document.getElementById("vpSplitter");
+      if (listPane && splitter) {
+        const applyWidth = (width) => {
+          const body = listPane.parentElement;
+          const maxForDetail = body
+            ? Math.max(LIST_MIN, body.getBoundingClientRect().width - 286)
+            : LIST_MAX;
+          listWidth = Math.round(
+            Math.min(LIST_MAX, maxForDetail, Math.max(LIST_MIN, width))
+          );
+          listPane.style.flexBasis = `${listWidth}px`;
+          listPane.style.width = `${listWidth}px`;
+        };
+        applyWidth(listWidth);
+
+        const startResize = (clientX) => {
+          const startX = clientX;
+          const startW = listPane.getBoundingClientRect().width;
+          document.body.classList.add("resizing-vps");
+          const onMove = (ev) => {
+            const x = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            applyWidth(startW + (x - startX));
+          };
+          const onUp = () => {
+            document.body.classList.remove("resizing-vps");
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("touchmove", onMove);
+            window.removeEventListener("touchend", onUp);
+          };
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("touchmove", onMove, { passive: false });
+          window.addEventListener("touchend", onUp);
+        };
+
+        splitter.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          splitter.setPointerCapture?.(ev.pointerId);
+          startResize(ev.clientX);
+        });
+        splitter.addEventListener("keydown", (ev) => {
+          if (ev.key === "ArrowLeft") {
+            ev.preventDefault();
+            applyWidth(listWidth - 16);
+          } else if (ev.key === "ArrowRight") {
+            ev.preventDefault();
+            applyWidth(listWidth + 16);
+          }
+        });
+      }
+
+      let dragFromId = null;
+      let suppressClick = false;
+
+      document.querySelectorAll(".alt-card[data-select]").forEach((card) => {
+        card.addEventListener("click", () => {
+          if (suppressClick) {
+            suppressClick = false;
+            return;
+          }
+          selectedId = card.getAttribute("data-select");
+          render();
+        });
+        card.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            selectedId = card.getAttribute("data-select");
+            render();
+          }
+        });
+        card.addEventListener("dragstart", (ev) => {
+          dragFromId = card.getAttribute("data-vp-id");
+          card.classList.add("dragging");
+          if (ev.dataTransfer) {
+            ev.dataTransfer.effectAllowed = "move";
+            ev.dataTransfer.setData("text/plain", dragFromId);
+          }
+        });
+        card.addEventListener("dragend", () => {
+          card.classList.remove("dragging");
+          document
+            .querySelectorAll(".alt-card.drag-over")
+            .forEach((el) => el.classList.remove("drag-over"));
+          dragFromId = null;
+        });
+        card.addEventListener("dragover", (ev) => {
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+          document
+            .querySelectorAll(".alt-card.drag-over")
+            .forEach((el) => el.classList.remove("drag-over"));
+          if (card.getAttribute("data-vp-id") !== dragFromId) {
+            card.classList.add("drag-over");
+          }
+        });
+        card.addEventListener("dragleave", () => {
+          card.classList.remove("drag-over");
+        });
+        card.addEventListener("drop", (ev) => {
+          ev.preventDefault();
+          const fromId =
+            (ev.dataTransfer && ev.dataTransfer.getData("text/plain")) || dragFromId;
+          const toId = card.getAttribute("data-vp-id");
+          card.classList.remove("drag-over");
+          if (moveAlt(fromId, toId)) {
+            suppressClick = true;
+            render();
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-desc-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.getAttribute("data-desc-mode");
+          if (next !== "view" && next !== "edit") return;
+          const ta = document.getElementById("altDesc");
+          const cur = selected();
+          if (ta && cur) cur.description = ta.value;
+          descMode = next;
+          render();
+        });
+      });
+
+      document.querySelectorAll("[data-add]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const name = window.prompt("View point name", `Perspective ${viewpoints.length + 1}`);
+          if (name === null) return;
+          const trimmed = name.trim() || `Perspective ${viewpoints.length + 1}`;
+          const id = `vp_${nextId++}`;
+          viewpoints.push({
+            id,
+            name: trimmed,
+            description: "",
+            files: [],
+          });
+          selectedId = id;
+          render();
+        });
+      });
+
+      const removeAlt = document.querySelector("[data-remove-vp]");
+      if (removeAlt) {
+        removeAlt.addEventListener("click", () => {
+          const cur = selected();
+          if (!cur) return;
+          if (!window.confirm(`Remove view point “${cur.name || "Untitled"}”?`)) return;
+          const idx = viewpoints.findIndex((x) => x.id === cur.id);
+          if (idx >= 0) viewpoints.splice(idx, 1);
+          selectedId = viewpoints[Math.min(idx, viewpoints.length - 1)]?.id ?? null;
+          render();
+        });
+      }
+
+      const addFile = document.querySelector("[data-add-file]");
+      if (addFile) {
+        addFile.addEventListener("click", () => {
+          const cur = selected();
+          if (!cur) return;
+          const name = window.prompt("File name", "notes.pdf");
+          if (!name || !name.trim()) return;
+          cur.files.push({
+            id: `file_${nextId++}`,
+            name: name.trim(),
+            kind: kindFromName(name.trim()),
+          });
+          render();
+        });
+      }
+
+      document.querySelectorAll("[data-remove-file]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cur = selected();
+          if (!cur) return;
+          const fid = btn.getAttribute("data-remove-file");
+          cur.files = cur.files.filter((f) => f.id !== fid);
+          render();
+        });
+      });
+
+      const name = document.getElementById("altName");
+      const desc = document.getElementById("altDesc");
+      if (name && a) {
+        name.addEventListener("input", () => {
+          a.name = name.value;
+          const title = document.querySelector(".edit-pane .pane-title");
+          const cardName = document.querySelector(".alt-card.on .name");
+          if (title) title.textContent = a.name || "Untitled";
+          if (cardName) cardName.textContent = a.name || "Untitled";
+        });
+      }
+      if (desc && a) {
+        desc.addEventListener("input", () => {
+          a.description = desc.value;
+          const meta = document.querySelector(".alt-card.on .meta");
+          if (meta) {
+            meta.textContent = plainFromMarkdown(a.description) || "Add a short description";
+          }
+        });
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

@@ -30,7 +30,11 @@ def test_add_alternative(window, qtbot) -> None:
     window.setup_panel.show_sub("alts")
     window.api.add_alternative("Electric")
     window.setup_panel.refresh()
-    assert window.setup_panel.alt_list.count() == 1
+    # List host keeps a trailing stretch item after the cards.
+    assert window.setup_panel.alt_list_host.count() == 2
+    assert window.setup_panel._selected_alt_id is not None
+    assert not window.setup_panel.alt_detail.isHidden()
+    assert window.setup_panel.alt_empty.isHidden()
 
 
 def test_connect_nodes_on_canvas(window, qtbot) -> None:

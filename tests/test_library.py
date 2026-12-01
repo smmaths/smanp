@@ -51,6 +51,26 @@ def test_unique_names() -> None:
         api.add_alternative("A")
 
 
+def test_reorder_and_remove_alternative_attachments() -> None:
+    api = DecisionAPI()
+    api.new("X")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    c = api.add_alternative("Diesel")
+    api.add_attachment("notes.txt", b"n", owner=f"alt:{a.id}")
+    api.reorder_alternatives([c.id, a.id, b.id])
+    names = [n.name for n in api.decision.root.alternatives_cluster().nodes]
+    assert names == ["Diesel", "Electric", "Hybrid"]
+    assert len(api.alternative_attachments(a.id)) == 1
+    api.remove_alternative(a.id)
+    assert api.alternative_attachments(a.id) == []
+    assert all(att.owner != f"alt:{a.id}" for att in api.decision.attachments)
+    assert [n.name for n in api.decision.root.alternatives_cluster().nodes] == [
+        "Diesel",
+        "Hybrid",
+    ]
+
+
 def test_subnetwork_indexes() -> None:
     api = DecisionAPI()
     api.new("X")

@@ -193,7 +193,7 @@ Recorded from the first design pass.
 23. Structure has no substeps. Connections and subnetworks are created on the canvas and opened there. A breadcrumb at the top of the canvas shows where you are.
 24. The chosen layout is `mocks/rail-top.html`: stage rail on the left, substeps in a bar across the top, Configuration at the bottom of the rail.
 25. Setup context is one markdown file. A toggle switches it between Edit and View.
-26. The Setup substeps are Context, Alternatives, View Points, then Attachments.
+26. The Setup substeps are Context, Alternatives, View Points, then Attachments. Alternatives is a list + detail pane (reorderable cards with name, two-line description preview, paperclip if files; detail has name, markdown description with View|Edit, and per-alternative attachments).
 27. Data has no substeps. Clicking a comparison opens the judgment input for that comparison. The method is a pill on the right of each comparison. Clicking the pill changes the method for every view point.
 28. Analysis is instance-based like synthesizers: named analyses created from pluggable types; synthesizer required only when the type says so. Analyses that need a supermatrix use that synthesizer’s group-average supermatrix (perspectives in the synthesizer only), not one matrix per perspective.
 29. Analysis results expand in place (hide list + options). Compact and expanded results may be different type-owned views (synopsis vs full); they need not be the same layout at two sizes.

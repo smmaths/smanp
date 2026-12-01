@@ -160,7 +160,27 @@ class DecisionAPI:
         return node
 
     def remove_alternative(self, node_id: str, network_id: str | None = None) -> None:
+        owner = f"alt:{node_id}"
+        for att in list(self.decision.attachments):
+            if att.owner == owner:
+                self.remove_attachment(att.id)
         self.remove_node(node_id, network_id=network_id or self.decision.root.id)
+
+    def reorder_alternatives(
+        self,
+        ordered_ids: list[str],
+        network_id: str | None = None,
+    ) -> None:
+        net = self._net(network_id or self.decision.root.id)
+        cluster = net.alternatives_cluster()
+        by_id = {n.id: n for n in cluster.nodes}
+        if set(ordered_ids) != set(by_id):
+            raise ValueError("ordered_ids must list each alternative exactly once")
+        cluster.nodes = [by_id[i] for i in ordered_ids]
+
+    def alternative_attachments(self, node_id: str) -> list[AttachmentRef]:
+        owner = f"alt:{node_id}"
+        return [a for a in self.decision.attachments if a.owner == owner]
 
     def add_cluster(
         self,

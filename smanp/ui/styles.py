@@ -331,4 +331,90 @@ QPushButton#subTab:checked {
   color: #0e6b56;
   border-bottom-color: #0e6b56;
 }
+QWidget#altListPane {
+  background: #ffffff;
+}
+QLabel#altListTitle {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1d2430;
+}
+QFrame#altCard {
+  background: #f7f6f3;
+  border: 1px solid #e2ddd4;
+  border-radius: 10px;
+}
+QFrame#altCard[selected="true"] {
+  background: #e4f2ed;
+  border-color: #0e6b56;
+}
+QFrame#altCard[dragOver="true"] {
+  border-top: 2px solid #0e6b56;
+}
+QLabel#altGrip {
+  color: #b0a89c;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  min-width: 14px;
+  max-width: 14px;
+}
+QFrame#altSwatch {
+  background: #e6eef8;
+  border-radius: 8px;
+}
+QLabel#altCardName {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1d2430;
+}
+QLabel#altCardMeta {
+  color: #6e675f;
+  font-size: 13px;
+}
+QLabel#altClip {
+  background: #ffffff;
+  border: 1px solid #e2ddd4;
+  border-radius: 999px;
+  color: #6e675f;
+  font-size: 11px;
+}
+QFrame#altCard[selected="true"] QLabel#altClip {
+  border-color: rgba(14, 107, 86, 0.28);
+  color: #0e6b56;
+}
+QFrame#fileRow {
+  background: #ffffff;
+  border: 1px solid #e2ddd4;
+  border-radius: 10px;
+}
+QPushButton#ghostButton {
+  background: transparent;
+  border: 1px dashed #cfc8bc;
+  border-radius: 8px;
+  color: #6e675f;
+  padding: 7px 12px;
+  font-weight: 650;
+}
+QPushButton#ghostButton:hover {
+  border-color: #0e6b56;
+  color: #0e6b56;
+}
+QToolButton#linkButton {
+  background: transparent;
+  border: none;
+  color: #6e675f;
+  font-weight: 650;
+  padding: 4px 6px;
+}
+QToolButton#linkButton:hover {
+  color: #9b2c2c;
+}
+QSplitter#altSplitter::handle {
+  background: #e2ddd4;
+  width: 6px;
+}
+QSplitter#altSplitter::handle:hover {
+  background: #0e6b56;
+}
 """
