@@ -342,12 +342,12 @@ class SetupPanel(QWidget):
         self.alt_list_host.addStretch(1)
         list_scroll.setWidget(list_inner)
         list_lay.addWidget(list_scroll, stretch=1)
-        hint = QLabel(
+        self.alt_hint = QLabel(
             "Drag a card to reorder. Select one to edit its name, description, and files."
         )
-        hint.setObjectName("hintLabel")
-        hint.setWordWrap(True)
-        list_lay.addWidget(hint)
+        self.alt_hint.setObjectName("hintLabel")
+        self.alt_hint.setWordWrap(True)
+        list_lay.addWidget(self.alt_hint)
         self.alt_splitter.addWidget(list_wrap)
 
         # Detail pane
@@ -495,18 +495,33 @@ class SetupPanel(QWidget):
                 self._clear_layout(child)
 
     def _alts(self):
-        return self.api.decision.root.alternatives_cluster().nodes
+        net_id = self.api.alternatives_network_id()
+        net = self.api.decision.network(net_id)
+        try:
+            return net.alternatives_cluster().nodes
+        except KeyError:
+            return []
 
     def _selected_alt(self):
         if self._selected_alt_id is None:
             return None
+        net_id = self.api.alternatives_network_id()
         try:
-            _, node = self.api.decision.root.find_node(self._selected_alt_id)
+            _, node = self.api.decision.network(net_id).find_node(self._selected_alt_id)
             return node
         except KeyError:
             return None
 
     def _refresh_alt_list(self) -> None:
+        if self.api.uses_leaf_alternatives():
+            self.alt_hint.setText(
+                "v1 leaf alternatives: edits sync across every leaf subnetwork. "
+                "Drag a card to reorder. Select one to edit name, description, and files."
+            )
+        else:
+            self.alt_hint.setText(
+                "Drag a card to reorder. Select one to edit its name, description, and files."
+            )
         # Keep stretch at end.
         while self.alt_list_host.count() > 1:
             item = self.alt_list_host.takeAt(0)

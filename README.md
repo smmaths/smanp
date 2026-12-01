@@ -70,9 +70,10 @@ One decision is stored as a single zip package with the extension `.smanp` (Sain
 * Structure has no substeps. Connections and subnetworks are created on the canvas, and a subnetwork opens on that same canvas. A breadcrumb at the top of the canvas shows where you are.
 * Connections: idle canvas shows cluster-level links. Left-click a node (or a cluster body/title) to select source(s); node-level links appear and unrelated ones fade. Right-click a destination node or cluster to toggle links. Esc clears the selection. Drag clusters only by the left handle (body click selects for connecting, it does not move).
 * Node to node connections should be visualized as follows.  For each node->cluster (i.e. for node to all of the nodes in a destination cluster it connects to) there is a single line going from the source node that goes about 1/2 way to the destination cluster.  Then that line splits into one line for each node to connect to in the destination cluster.
-* For v1 versus v2 subnetworks, there should be a toggle somewhere to define, for this model, which kind of subnetworks to define. The toggle can be changed after subnetworks and judgments exist. Both the v1 and v2 subnetwork representations are kept and kept up to date. Only the selected mode is used.
-* If v2 subnetworks as setup, we see the subnetwork indicator on the node->cluster connection line at the point it splits into the the lines for each of the destination nodes.  There should be a circle there always.  If the circle is empty, the node->cluster connection has no subnetwork.  If the circle has something in it, there is a subnetwork.  Double-click the circle to open the subnetwork in the current canvas. Change this gesture later if it does not work well.
-* Whether in v1 or v2, there needs to be a breadcrumb at the top of the area indicating where in the subnetworks you are at.
+* For v1 versus v2 subnetworks, the Structure toolbar has a mode toggle. Switching is non-destructive: both the v1 (node→network) and v2 (connection→network) indexes are kept. Only the selected mode drives Structure gestures and synthesis.
+* **v2:** subnetwork indicator on the node→cluster connection split circle. Empty circle = no subnet; filled = has subnet. Double-click the circle to open/create the child network.
+* **v1:** subnetwork indicator on the host node. Context menu Add/Remove subnetwork; double-click the node badge to open/create. Control networks (parents with v1 children) do not use Alternatives for synthesis—alternatives live only in leaf subnetworks. Setup → Alternatives edits the shared leaf set and syncs every leaf.
+* Breadcrumb at the top of Structure shows Root → host → …; click a crumb to jump to that network.
 
 ## 3. Data
 * The point of this section is to input the data or judgment information.
@@ -100,7 +101,8 @@ One decision is stored as a single zip package with the extension `.smanp` (Sain
 * Each synthesizer chooses how to combine perspectives. At least two orders are supported: average local priorities across the selected perspectives then take one limit matrix, or take a limit matrix per perspective then average the alternative scores.
 * The limit-matrix calculation options are the same options pyanp exposes.
 * You can configure a new synthesizer by choosing the perspectives to restrict to, the combine order, and the limit-matrix method.
-* Free-form synthesis formulas (e.g. multiplicative BOCR over named components) are deferred. They mainly matter for v1-style subnetwork components; Synthesis for now targets the usual ANP global priorities (v2-friendly).
+* In **v1** mode, non-Standard synthesizers may set a subnet formula: `none` (additive default when hosts exist), `additive`, `multiplicative`, or `custom` with an expression over **host node names** (e.g. `Benefits + Costs + Risks` with Costs/Risks marked inverted). Leaf subnets are scored first; host weights come from the control network. Polarity is **`Network.is_inverted`** (Structure red vs green badge), not host names. Synthesizer **Invert mode** is `normal` or `probabilistic`; **Weight binding** is `multiply` / `power` / `raw` for custom. See [docs/v1-formula-synthesis.md](docs/v1-formula-synthesis.md).
+* Manual verification example: `examples/CarPurchase-BCR.smanp` (see `agent-instructions/create-car-purchase-bcr.md`).
 * Once you have defined the syntheses here, there should be a tab/section/place to quickly compare and contrast the results.
 * You can compare in several ways:
   * Looking at scoring differences
@@ -181,7 +183,7 @@ Recorded from the first design pass.
 11. The default synthesis combines perspectives by averaging priorities. Other combination options will exist.
 12. Limit-matrix options match pyanp.
 13. A synthesizer may average locals then limit, or limit per perspective then average scores.
-14. Free-form synthesis formulas / BOCR expressions are deferred (v1-oriented); not part of the current Synthesis UI.
+14. v1 synthesizers support additive / multiplicative / custom formulas over host subnet scores with explicit `is_inverted` polarity and synthesizer invert mode; see `docs/v1-formula-synthesis.md`. v2 ignores formulas.
 15. AI agents control the model through a command-line tool. Each command performs one checked change and saves a valid model. The tool calls the same Python library as the desktop app. Jupyter uses that library directly. The library imports without starting the Qt window.
 16. The app stores the report brief. The user runs the AI agent outside the app.
 17. Report briefs live in Reports.

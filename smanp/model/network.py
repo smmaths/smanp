@@ -110,6 +110,8 @@ class Network:
     comparison_methods: dict[str, str] = field(default_factory=dict)
     # Judgments: {comparison_key: {viewpoint_id: payload}}
     judgments: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # v1 host subnetwork polarity for formula synthesis (cost/risk-like when True).
+    is_inverted: bool = False
 
     def cluster(self, cluster_id: str) -> Cluster:
         for cluster in self.clusters:
@@ -239,6 +241,7 @@ class Network:
             "connections": [c.to_dict() for c in self.connections],
             "comparison_methods": dict(self.comparison_methods),
             "judgments": dict(self.judgments),
+            "is_inverted": bool(self.is_inverted),
         }
 
     @classmethod
@@ -250,6 +253,7 @@ class Network:
             connections=[Connection.from_dict(c) for c in data.get("connections", [])],
             comparison_methods={str(k): str(v) for k, v in data.get("comparison_methods", {}).items()},
             judgments=dict(data.get("judgments", {})),
+            is_inverted=bool(data.get("is_inverted", False)),
         )
 
     @classmethod

@@ -23,12 +23,42 @@ from PySide6.QtWidgets import (
 
 from smanp.library import DecisionAPI
 from smanp.model.decision import (
+    BINDING_MULTIPLY,
+    BINDING_POWER,
+    BINDING_RAW,
     COMBINE_AVERAGE_THEN_LIMIT,
     COMBINE_LIMIT_THEN_AVERAGE,
+    FORMULA_ADDITIVE,
+    FORMULA_BINDINGS,
+    FORMULA_CUSTOM,
+    FORMULA_INVERT_MODES,
+    FORMULA_KINDS,
+    FORMULA_MULTIPLICATIVE,
+    FORMULA_NONE,
+    INVERT_NORMAL,
+    INVERT_PROBABILISTIC,
     LIMIT_METHODS,
     Synthesizer,
 )
 from smanp.synthesis import LIMIT_METHOD_LABELS
+
+_FORMULA_LABELS = {
+    FORMULA_NONE: "None (flat / additive default)",
+    FORMULA_ADDITIVE: "Additive",
+    FORMULA_MULTIPLICATIVE: "Multiplicative",
+    FORMULA_CUSTOM: "Custom expression",
+}
+
+_BINDING_LABELS = {
+    BINDING_MULTIPLY: "Multiply (score × weight)",
+    BINDING_POWER: "Power (score ^ weight)",
+    BINDING_RAW: "Raw (ignore host weights)",
+}
+
+_INVERT_LABELS = {
+    INVERT_NORMAL: "Normal (signed / reciprocal)",
+    INVERT_PROBABILISTIC: "Probabilistic (1 − score)",
+}
 
 
 class _Choice:
@@ -50,7 +80,17 @@ def _meta_for(api: DecisionAPI, syn: Synthesizer) -> str:
         else "Limit per VP → average"
     )
     limit = LIMIT_METHOD_LABELS.get(syn.limit_method, syn.limit_method)
-    return f"{who} · {combine} · {limit}"
+    parts = [who, combine, limit]
+    if syn.formula_kind != FORMULA_NONE:
+        label = _FORMULA_LABELS.get(syn.formula_kind, syn.formula_kind)
+        if syn.formula_kind == FORMULA_CUSTOM and syn.formula_expr.strip():
+            parts.append(f"{label}: {syn.formula_expr.strip()}")
+            bind = _BINDING_LABELS.get(syn.formula_binding, syn.formula_binding)
+            parts.append(bind)
+        else:
+            parts.append(label)
+        parts.append(_INVERT_LABELS.get(syn.formula_invert_mode, syn.formula_invert_mode))
+    return " · ".join(parts)
 
 
 def _delta_label(delta: int) -> tuple[str, str]:
@@ -138,10 +178,10 @@ class SynthesisPanel(QWidget):
         list_scroll.setWidget(list_inner)
         list_lay.addWidget(list_scroll, stretch=1)
 
-        note = QLabel("Root network only. v1/v2 subnetwork synthesis is deferred.")
-        note.setObjectName("noteBox")
-        note.setWordWrap(True)
-        list_lay.addWidget(note)
+        self.list_note = QLabel("")
+        self.list_note.setObjectName("noteBox")
+        self.list_note.setWordWrap(True)
+        list_lay.addWidget(self.list_note)
         lay.addWidget(list_wrap)
 
         # Editor pane
@@ -205,6 +245,42 @@ class SynthesisPanel(QWidget):
             self.limit_combo.addItem(LIMIT_METHOD_LABELS.get(mid, mid), mid)
         self.limit_combo.currentIndexChanged.connect(self._on_limit_changed)
         self.edit_lay.addWidget(self.limit_combo)
+
+        self.formula_label = QLabel("v1 subnet formula")
+        self.formula_label.setObjectName("fieldLabel")
+        self.edit_lay.addWidget(self.formula_label)
+        self.formula_kind = QComboBox()
+        for kind in FORMULA_KINDS:
+            self.formula_kind.addItem(_FORMULA_LABELS.get(kind, kind), kind)
+        self.formula_kind.currentIndexChanged.connect(self._on_formula_kind_changed)
+        self.edit_lay.addWidget(self.formula_kind)
+        self.expr_label = QLabel("Custom expression")
+        self.expr_label.setObjectName("fieldLabel")
+        self.edit_lay.addWidget(self.expr_label)
+        self.formula_expr = QLineEdit()
+        self.formula_expr.setPlaceholderText("e.g. Benefits + Costs + Risks")
+        self.formula_expr.editingFinished.connect(self._on_formula_expr_changed)
+        self.edit_lay.addWidget(self.formula_expr)
+        self.binding_label = QLabel("Weight binding")
+        self.binding_label.setObjectName("fieldLabel")
+        self.edit_lay.addWidget(self.binding_label)
+        self.formula_binding = QComboBox()
+        for binding in FORMULA_BINDINGS:
+            self.formula_binding.addItem(_BINDING_LABELS.get(binding, binding), binding)
+        self.formula_binding.currentIndexChanged.connect(self._on_formula_binding_changed)
+        self.edit_lay.addWidget(self.formula_binding)
+        self.invert_label = QLabel("Invert mode")
+        self.invert_label.setObjectName("fieldLabel")
+        self.edit_lay.addWidget(self.invert_label)
+        self.formula_invert_mode = QComboBox()
+        for mode in FORMULA_INVERT_MODES:
+            self.formula_invert_mode.addItem(_INVERT_LABELS.get(mode, mode), mode)
+        self.formula_invert_mode.currentIndexChanged.connect(self._on_formula_invert_mode_changed)
+        self.edit_lay.addWidget(self.formula_invert_mode)
+        self.formula_hint = QLabel("")
+        self.formula_hint.setObjectName("hintLabel")
+        self.formula_hint.setWordWrap(True)
+        self.edit_lay.addWidget(self.formula_hint)
 
         self.remove_btn = QPushButton("Remove synthesizer")
         self.remove_btn.clicked.connect(self._remove_synthesizer)
@@ -338,6 +414,18 @@ class SynthesisPanel(QWidget):
                 self._clear_layout(child)
 
     def _refresh_list(self) -> None:
+        mode = self.api.decision.subnetwork_mode
+        if mode == "v1":
+            hosts = self.api.v1_hosts_in_network(self.api.decision.root.id)
+            names = ", ".join(h.name for h in hosts) if hosts else "(none yet)"
+            self.list_note.setText(
+                f"v1 mode: leaf subnetworks synthesize first, then combine with the "
+                f"synthesizer formula. Root hosts: {names}."
+            )
+        else:
+            self.list_note.setText(
+                "v2 mode: root network limit matrix. Formula fields are ignored until you switch to v1."
+            )
         self._clear_layout(self.list_host)
         for syn in self.api.list_synthesizers():
             btn = QPushButton()
@@ -435,6 +523,76 @@ class SynthesisPanel(QWidget):
         idx = self.limit_combo.findData(syn.limit_method)
         if idx >= 0:
             self.limit_combo.setCurrentIndex(idx)
+
+        v1 = self.api.decision.subnetwork_mode == "v1"
+        self.formula_label.setEnabled(v1 and not syn.locked)
+        self.formula_kind.setEnabled(v1 and not syn.locked)
+        fidx = self.formula_kind.findData(syn.formula_kind)
+        if fidx < 0:
+            fidx = self.formula_kind.findData(FORMULA_NONE)
+        if fidx >= 0:
+            self.formula_kind.setCurrentIndex(fidx)
+        self.formula_expr.setText(syn.formula_expr)
+        custom = syn.formula_kind == FORMULA_CUSTOM
+        # Expression + binding only for custom; invert mode for additive/multiplicative/custom.
+        self.expr_label.setVisible(custom)
+        self.formula_expr.setVisible(custom)
+        self.formula_expr.setEnabled(v1 and (not syn.locked) and custom)
+        self.binding_label.setVisible(custom)
+        self.formula_binding.setVisible(custom)
+        bidx = self.formula_binding.findData(syn.formula_binding or BINDING_MULTIPLY)
+        if bidx < 0:
+            bidx = self.formula_binding.findData(BINDING_MULTIPLY)
+        if bidx >= 0:
+            self.formula_binding.setCurrentIndex(bidx)
+        self.formula_binding.setEnabled(v1 and (not syn.locked) and custom)
+        show_invert = (
+            v1
+            and (not syn.locked)
+            and syn.formula_kind in (FORMULA_ADDITIVE, FORMULA_MULTIPLICATIVE, FORMULA_CUSTOM)
+        )
+        self.invert_label.setVisible(show_invert)
+        self.formula_invert_mode.setVisible(show_invert)
+        iidx = self.formula_invert_mode.findData(syn.formula_invert_mode or INVERT_NORMAL)
+        if iidx < 0:
+            iidx = self.formula_invert_mode.findData(INVERT_NORMAL)
+        if iidx >= 0:
+            self.formula_invert_mode.setCurrentIndex(iidx)
+        self.formula_invert_mode.setEnabled(show_invert)
+        hosts = self.api.v1_hosts_in_network(self.api.decision.root.id)
+        host_names = ", ".join(h.name for h in hosts) if hosts else "none yet"
+        if not v1:
+            self.formula_hint.setText("Switch Structure to v1 mode to use subnet formulas.")
+        elif syn.locked:
+            self.formula_hint.setText(
+                "Standard has no formula. With v1 hosts it uses additive "
+                "(Σ bound hosts; red Structure badges are inverted). "
+                f"Hosts: {host_names}."
+            )
+        elif syn.formula_kind == FORMULA_NONE:
+            self.formula_hint.setText(
+                "None: root limit when there are no hosts; with hosts, additive "
+                "(Σ bound values). Mark cost/risk subnets inverted (red) in Structure. "
+                f"Hosts: {host_names}."
+            )
+        elif syn.formula_kind == FORMULA_ADDITIVE:
+            self.formula_hint.setText(
+                "Additive: Σ bound host values (multiply binding). "
+                "Inverted hosts use −score×w or (1−score)×w per invert mode. "
+                f"Hosts: {host_names}."
+            )
+        elif syn.formula_kind == FORMULA_MULTIPLICATIVE:
+            self.formula_hint.setText(
+                "Multiplicative: Π bound host values (power binding). "
+                "Inverted hosts use (1/score)^w or (1−score)^w per invert mode. "
+                f"Hosts: {host_names}."
+            )
+        else:
+            self.formula_hint.setText(
+                "Custom: identifiers are host names after invert+binding. "
+                "Prefer Benefits + Costs + Risks with Costs/Risks marked inverted (red). "
+                f"Hosts: {host_names}."
+            )
         self._loading = False
 
     def _refresh_results(self) -> None:
@@ -582,6 +740,10 @@ class SynthesisPanel(QWidget):
         view_point_weights: dict[str, float] | None = None,
         combine: str | None = None,
         limit_method: str | None = None,
+        formula_kind: str | None = None,
+        formula_expr: str | None = None,
+        formula_binding: str | None = None,
+        formula_invert_mode: str | None = None,
         name: str | None = None,
     ) -> Synthesizer | None:
         syn = self._selected()
@@ -600,11 +762,90 @@ class SynthesisPanel(QWidget):
             ),
             combine=combine or syn.combine,
             limit_method=limit_method or syn.limit_method,
+            formula_kind=formula_kind if formula_kind is not None else syn.formula_kind,
+            formula_expr=formula_expr if formula_expr is not None else syn.formula_expr,
+            formula_binding=(
+                formula_binding if formula_binding is not None else syn.formula_binding
+            ),
+            formula_invert_mode=(
+                formula_invert_mode
+                if formula_invert_mode is not None
+                else syn.formula_invert_mode
+            ),
         )
         self._selected_id = new.id
         self.changed.emit()
         self.refresh()
         return new
+
+    def _on_formula_kind_changed(self) -> None:
+        if self._loading:
+            return
+        syn = self._selected()
+        if syn is None:
+            return
+        kind = str(self.formula_kind.currentData() or FORMULA_NONE)
+        if kind == syn.formula_kind:
+            return
+        if syn.locked:
+            self._fork_from_standard(formula_kind=kind)
+            return
+        self.api.update_synthesizer(syn.id, formula_kind=kind)
+        self.changed.emit()
+        self._refresh_editor()
+        self._refresh_list()
+        self._refresh_results()
+
+    def _on_formula_expr_changed(self) -> None:
+        if self._loading:
+            return
+        syn = self._selected()
+        if syn is None or syn.locked:
+            return
+        expr = self.formula_expr.text()
+        if expr == syn.formula_expr:
+            return
+        self.api.update_synthesizer(syn.id, formula_expr=expr)
+        self.changed.emit()
+        self._refresh_list()
+        self._refresh_results()
+
+    def _on_formula_binding_changed(self) -> None:
+        if self._loading:
+            return
+        syn = self._selected()
+        if syn is None:
+            return
+        binding = str(self.formula_binding.currentData() or BINDING_MULTIPLY)
+        if binding == syn.formula_binding:
+            return
+        if syn.locked:
+            self._fork_from_standard(formula_binding=binding)
+            return
+        if syn.formula_kind != FORMULA_CUSTOM:
+            self._refresh_editor()
+            return
+        self.api.update_synthesizer(syn.id, formula_binding=binding)
+        self.changed.emit()
+        self._refresh_list()
+        self._refresh_results()
+
+    def _on_formula_invert_mode_changed(self) -> None:
+        if self._loading:
+            return
+        syn = self._selected()
+        if syn is None:
+            return
+        mode = str(self.formula_invert_mode.currentData() or INVERT_NORMAL)
+        if mode == syn.formula_invert_mode:
+            return
+        if syn.locked:
+            self._fork_from_standard(formula_invert_mode=mode)
+            return
+        self.api.update_synthesizer(syn.id, formula_invert_mode=mode)
+        self.changed.emit()
+        self._refresh_list()
+        self._refresh_results()
 
     def _vp_rows(self) -> list[tuple[QCheckBox, QSlider]]:
         rows: list[tuple[QCheckBox, QSlider]] = []

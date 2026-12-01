@@ -120,7 +120,24 @@ def cmd_create_subnet(args: argparse.Namespace) -> int:
         network_id=args.network,
     )
     api.save()
-    _print({"id": net.id, "name": net.name})
+    _print({"id": net.id, "name": net.name, "is_inverted": net.is_inverted})
+    return 0
+
+
+def cmd_set_subnet_inverted(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    inverted = args.inverted if isinstance(args.inverted, bool) else str(args.inverted).lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    net = api.set_subnetwork_inverted(
+        inverted=inverted,
+        parent_node_id=args.parent_node,
+        connection_id=args.connection,
+    )
+    api.save()
+    _print({"id": net.id, "name": net.name, "is_inverted": net.is_inverted})
     return 0
 
 
@@ -341,6 +358,10 @@ def cmd_add_synthesizer(args: argparse.Namespace) -> int:
         view_point_ids=vps,
         combine=args.combine,
         limit_method=args.limit_method,
+        formula_kind=args.formula_kind,
+        formula_expr=args.formula_expr or "",
+        formula_binding=args.formula_binding,
+        formula_invert_mode=args.formula_invert_mode,
     )
     api.save()
     _print(syn.to_dict())
@@ -356,6 +377,14 @@ def cmd_update_synthesizer(args: argparse.Namespace) -> int:
         kwargs["combine"] = args.combine
     if args.limit_method is not None:
         kwargs["limit_method"] = args.limit_method
+    if args.formula_kind is not None:
+        kwargs["formula_kind"] = args.formula_kind
+    if args.formula_expr is not None:
+        kwargs["formula_expr"] = args.formula_expr
+    if args.formula_binding is not None:
+        kwargs["formula_binding"] = args.formula_binding
+    if args.formula_invert_mode is not None:
+        kwargs["formula_invert_mode"] = args.formula_invert_mode
     if args.view_points is not None:
         resolved: list[str] = []
         for token in args.view_points:
@@ -463,6 +492,17 @@ def build_parser() -> argparse.ArgumentParser:
     sn.add_argument("--network")
     sn.set_defaults(func=cmd_create_subnet)
 
+    inv = sub.add_parser("set-subnet-inverted")
+    inv.add_argument("path")
+    inv.add_argument(
+        "inverted",
+        choices=["true", "false"],
+        help="Whether the child subnetwork is inverted in v1 formulas",
+    )
+    inv.add_argument("--parent-node")
+    inv.add_argument("--connection")
+    inv.set_defaults(func=cmd_set_subnet_inverted)
+
     sm = sub.add_parser("set-method")
     sm.add_argument("path")
     sm.add_argument("comparison")
@@ -554,6 +594,24 @@ def build_parser() -> argparse.ArgumentParser:
         default="calculus",
         choices=["calculus", "hierarchy", "limit_sinks", "new_hierarchy"],
     )
+    asyn.add_argument(
+        "--formula-kind",
+        default="none",
+        choices=["none", "additive", "multiplicative", "custom"],
+    )
+    asyn.add_argument("--formula-expr", default="", help="Custom formula using host node names")
+    asyn.add_argument(
+        "--formula-binding",
+        default="multiply",
+        choices=["multiply", "power", "raw"],
+        help="How host weights bind into custom expressions (additive=multiply, multiplicative=power)",
+    )
+    asyn.add_argument(
+        "--formula-invert-mode",
+        default="normal",
+        choices=["normal", "probabilistic"],
+        help="How inverted host subnets transform scores before weighting",
+    )
     asyn.set_defaults(func=cmd_add_synthesizer)
 
     usyn = sub.add_parser("update-synthesizer")
@@ -568,6 +626,21 @@ def build_parser() -> argparse.ArgumentParser:
     usyn.add_argument(
         "--limit-method",
         choices=["calculus", "hierarchy", "limit_sinks", "new_hierarchy"],
+    )
+    usyn.add_argument(
+        "--formula-kind",
+        choices=["none", "additive", "multiplicative", "custom"],
+    )
+    usyn.add_argument("--formula-expr", help="Custom formula using host node names")
+    usyn.add_argument(
+        "--formula-binding",
+        choices=["multiply", "power", "raw"],
+        help="How host weights bind into custom expressions",
+    )
+    usyn.add_argument(
+        "--formula-invert-mode",
+        choices=["normal", "probabilistic"],
+        help="How inverted host subnets transform scores before weighting",
     )
     usyn.set_defaults(func=cmd_update_synthesizer)
 

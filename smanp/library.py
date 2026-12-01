@@ -13,7 +13,15 @@ from smanp.methods import registry
 from smanp.analysis import get as get_analysis_type
 from smanp.analysis import list_types as list_analysis_types
 from smanp.model.decision import (
+    COMBINE_LIMIT_THEN_AVERAGE,
     COMBINE_ORDERS,
+    BINDING_MULTIPLY,
+    FORMULA_ADDITIVE,
+    FORMULA_BINDINGS,
+    FORMULA_INVERT_MODES,
+    FORMULA_KINDS,
+    FORMULA_NONE,
+    INVERT_NORMAL,
     LIMIT_METHODS,
     AnalysisInstance,
     AttachmentRef,
@@ -24,9 +32,21 @@ from smanp.model.decision import (
     ViewPoint,
 )
 from smanp.model.ids import new_id
-from smanp.model.network import Cluster, Connection, Network, Node
+from smanp.model.network import ALTERNATIVES_CLUSTER, Cluster, Connection, Network, Node
 from smanp.storage.package import load_package, save_package
 from smanp.synthesis import compare_synthesizers, run_synthesizer
+from smanp.synthesis.formula import FormulaError, combine_subnet_scores
+from smanp.synthesis.engine import (
+    _averaged_local_priority,
+    _build_unscaled,
+    _node_order,
+    _ranked_rows,
+    _scale_supermatrix,
+    resolve_limit_fn,
+    resolve_view_point_ids,
+    resolve_view_point_weights,
+)
+from pyanp.limitmatrix import priority_from_limit
 
 
 class DecisionAPI:
@@ -101,6 +121,190 @@ class DecisionAPI:
             raise ValueError("subnetwork_mode must be v1 or v2")
         self.decision.subnetwork_mode = mode
 
+    def has_any_subnetworks(self) -> bool:
+        return bool(self.decision.v1_subnetworks) or bool(self.decision.v2_subnetworks)
+
+    def network_is_v1_control(self, network_id: str | None = None) -> bool:
+        """True when this network has at least one v1 child subnet."""
+        net = self._net(network_id)
+        child_ids = set(self.decision.v1_subnetworks.values())
+        # A network is a control if any of its nodes host a v1 subnet.
+        for node_id, child_id in self.decision.v1_subnetworks.items():
+            try:
+                net.find_node(node_id)
+            except KeyError:
+                continue
+            if child_id in self.decision.networks:
+                return True
+        return False
+
+    def v1_child_network_id(self, parent_node_id: str) -> str | None:
+        return self.decision.v1_subnetworks.get(parent_node_id)
+
+    def v1_hosts_in_network(self, network_id: str | None = None) -> list[Node]:
+        net = self._net(network_id)
+        hosts: list[Node] = []
+        for cluster in net.clusters:
+            for node in cluster.nodes:
+                if node.id in self.decision.v1_subnetworks:
+                    hosts.append(node)
+        return hosts
+
+    def v1_leaf_network_ids(self) -> list[str]:
+        """Networks that have Alternatives and no further v1 children (from their nodes)."""
+        if self.decision.subnetwork_mode != "v1" or not self.decision.v1_subnetworks:
+            return [self.decision.root.id]
+        child_ids = set(self.decision.v1_subnetworks.values())
+        leaves: list[str] = []
+        for nid, net in self.decision.networks.items():
+            hosts_here = any(
+                node.id in self.decision.v1_subnetworks
+                for cluster in net.clusters
+                for node in cluster.nodes
+            )
+            if hosts_here:
+                continue
+            # Prefer networks that appear as v1 children, or root if flat.
+            if nid in child_ids or nid == self.decision.root.id:
+                try:
+                    alts = net.alternatives_cluster()
+                except KeyError:
+                    continue
+                if alts.nodes or nid in child_ids:
+                    leaves.append(nid)
+        # All child leaf networks that are not themselves hosts
+        for child_id in child_ids:
+            if child_id in leaves:
+                continue
+            child = self.decision.networks.get(child_id)
+            if child is None:
+                continue
+            hosts_here = any(
+                node.id in self.decision.v1_subnetworks
+                for cluster in child.clusters
+                for node in cluster.nodes
+            )
+            if not hosts_here:
+                leaves.append(child_id)
+        # Deduplicate preserving order
+        seen: set[str] = set()
+        out: list[str] = []
+        for nid in leaves:
+            if nid not in seen:
+                seen.add(nid)
+                out.append(nid)
+        return out or [self.decision.root.id]
+
+    def uses_leaf_alternatives(self) -> bool:
+        return (
+            self.decision.subnetwork_mode == "v1"
+            and bool(self.decision.v1_subnetworks)
+        )
+
+    def alternatives_network_id(self) -> str:
+        """Network whose Alternatives cluster Setup should edit."""
+        if not self.uses_leaf_alternatives():
+            return self.decision.root.id
+        leaves = self.v1_leaf_network_ids()
+        return leaves[0] if leaves else self.decision.root.id
+
+    def sync_v1_leaf_alternatives(self, canonical_network_id: str | None = None) -> None:
+        """Copy alternative names/order from one leaf to all other v1 leaves."""
+        if not self.uses_leaf_alternatives():
+            return
+        leaves = self.v1_leaf_network_ids()
+        if len(leaves) < 2:
+            return
+        source_id = canonical_network_id or leaves[0]
+        source = self.decision.network(source_id)
+        try:
+            source_alts = source.alternatives_cluster()
+        except KeyError:
+            return
+        names = [n.name for n in source_alts.nodes]
+        descriptions = {n.name: n.description for n in source_alts.nodes}
+        for leaf_id in leaves:
+            if leaf_id == source_id:
+                continue
+            leaf = self.decision.network(leaf_id)
+            try:
+                alts = leaf.alternatives_cluster()
+            except KeyError:
+                alts = Cluster(id=new_id("cl_"), name=ALTERNATIVES_CLUSTER, x=520.0, y=80.0)
+                leaf.clusters.append(alts)
+            by_name = {n.name: n for n in alts.nodes}
+            new_nodes: list[Node] = []
+            for name in names:
+                if name in by_name:
+                    node = by_name[name]
+                    node.description = descriptions.get(name, node.description)
+                    new_nodes.append(node)
+                else:
+                    new_nodes.append(
+                        Node(
+                            id=new_id("nd_"),
+                            name=name,
+                            description=descriptions.get(name, ""),
+                        )
+                    )
+            removed = {n.id for n in alts.nodes if n.name not in set(names)}
+            alts.nodes = new_nodes
+            if removed:
+                leaf.connections = [
+                    c
+                    for c in leaf.connections
+                    if c.source_node_id not in removed
+                ]
+                for conn in leaf.connections:
+                    conn.dest_node_ids = [d for d in conn.dest_node_ids if d not in removed]
+                leaf.connections = [c for c in leaf.connections if c.dest_node_ids]
+                self._cleanup_judgments(leaf)
+
+    def network_breadcrumb(self, network_id: str | None = None) -> list[tuple[str, str]]:
+        """Return [(network_id, label), ...] from root to the given network."""
+        target = network_id or self.decision.root.id
+        root = self.decision.root
+        if target == root.id:
+            return [(root.id, root.name)]
+
+        # Build reverse map: child_net_id -> (parent_net_id, host_label)
+        parent_of: dict[str, tuple[str, str]] = {}
+        for parent_net in self.decision.networks.values():
+            for cluster in parent_net.clusters:
+                for node in cluster.nodes:
+                    child_id = self.decision.v1_subnetworks.get(node.id)
+                    if child_id:
+                        parent_of[child_id] = (parent_net.id, node.name)
+            for conn in parent_net.connections:
+                child_id = self.decision.v2_subnetworks.get(conn.id)
+                if child_id:
+                    try:
+                        _, src = parent_net.find_node(conn.source_node_id)
+                        dest = parent_net.cluster(conn.dest_cluster_id)
+                        label = f"{src.name} → {dest.name}"
+                    except KeyError:
+                        label = conn.id
+                    parent_of[child_id] = (parent_net.id, label)
+
+        chain: list[tuple[str, str]] = []
+        cur = target
+        guard = 0
+        while cur != root.id and guard < 64:
+            guard += 1
+            net = self.decision.networks.get(cur)
+            label = net.name if net else cur
+            chain.append((cur, label))
+            parent = parent_of.get(cur)
+            if parent is None:
+                break
+            parent_id, host_label = parent
+            # Replace child label with host label for clearer crumbs
+            chain[-1] = (cur, host_label)
+            cur = parent_id
+        chain.append((root.id, root.name))
+        chain.reverse()
+        return chain
+
     def set_prefer_settings(self, prefer: float | None = None, strongly_prefer: float | None = None) -> None:
         if prefer is not None:
             self.decision.prefer = float(prefer)
@@ -161,11 +365,17 @@ class DecisionAPI:
     # --- alternatives / clusters / nodes ---
 
     def add_alternative(self, name: str, description: str = "", network_id: str | None = None) -> Node:
-        net = self._net(network_id or self.decision.root.id)
+        target = network_id or self.alternatives_network_id()
+        net = self._net(target)
         net.ensure_unique_node_name(name)
-        cluster = net.alternatives_cluster()
+        try:
+            cluster = net.alternatives_cluster()
+        except KeyError:
+            cluster = Cluster(id=new_id("cl_"), name=ALTERNATIVES_CLUSTER, x=520.0, y=80.0)
+            net.clusters.append(cluster)
         node = Node(id=new_id("nd_"), name=name, description=description)
         cluster.nodes.append(node)
+        self.sync_v1_leaf_alternatives(canonical_network_id=target)
         return node
 
     def update_alternative(
@@ -176,33 +386,39 @@ class DecisionAPI:
         description: str | None = None,
         network_id: str | None = None,
     ) -> Node:
-        net = self._net(network_id or self.decision.root.id)
+        target = network_id or self.alternatives_network_id()
+        net = self._net(target)
         _, node = net.find_node(node_id)
         if name is not None:
             net.ensure_unique_node_name(name, exclude_id=node_id)
             node.name = name
         if description is not None:
             node.description = description
+        self.sync_v1_leaf_alternatives(canonical_network_id=target)
         return node
 
     def remove_alternative(self, node_id: str, network_id: str | None = None) -> None:
+        target = network_id or self.alternatives_network_id()
         owner = f"alt:{node_id}"
         for att in list(self.decision.attachments):
             if att.owner == owner:
                 self.remove_attachment(att.id)
-        self.remove_node(node_id, network_id=network_id or self.decision.root.id)
+        self.remove_node(node_id, network_id=target)
+        self.sync_v1_leaf_alternatives(canonical_network_id=target)
 
     def reorder_alternatives(
         self,
         ordered_ids: list[str],
         network_id: str | None = None,
     ) -> None:
-        net = self._net(network_id or self.decision.root.id)
+        target = network_id or self.alternatives_network_id()
+        net = self._net(target)
         cluster = net.alternatives_cluster()
         by_id = {n.id: n for n in cluster.nodes}
         if set(ordered_ids) != set(by_id):
             raise ValueError("ordered_ids must list each alternative exactly once")
         cluster.nodes = [by_id[i] for i in ordered_ids]
+        self.sync_v1_leaf_alternatives(canonical_network_id=target)
 
     def alternative_attachments(self, node_id: str) -> list[AttachmentRef]:
         owner = f"alt:{node_id}"
@@ -355,7 +571,6 @@ class DecisionAPI:
 
         _, parent = net.find_node(parent_node_id)
         child = Network.new_root(name or f"{parent.name} factors")
-        # Child starts with Alternatives empty; user builds it
         self.decision.networks[child.id] = child
         index[key] = child.id
 
@@ -367,7 +582,71 @@ class DecisionAPI:
             for conn in net.connections:
                 if conn.source_node_id == parent_node_id and conn.id not in self.decision.v2_subnetworks:
                     self.decision.v2_subnetworks[conn.id] = child.id
+            # v1: copy parent (or sibling leaf) alternatives into the new leaf,
+            # then clear parent alts once this parent becomes a control network.
+            self._seed_v1_leaf_alternatives(parent_net=net, child=child)
+            canonical = child.id
+            if not child.alternatives_cluster().nodes:
+                for leaf_id in self.v1_leaf_network_ids():
+                    if leaf_id == child.id:
+                        continue
+                    try:
+                        other = self.decision.network(leaf_id).alternatives_cluster()
+                    except KeyError:
+                        continue
+                    if other.nodes:
+                        canonical = leaf_id
+                        break
+            self.sync_v1_leaf_alternatives(canonical_network_id=canonical)
         return child
+
+    def _seed_v1_leaf_alternatives(self, *, parent_net: Network, child: Network) -> None:
+        """Copy alternatives into child; clear parent Alternatives if it is now a control."""
+        try:
+            parent_alts = parent_net.alternatives_cluster()
+        except KeyError:
+            parent_alts = None
+        child_alts = child.alternatives_cluster()
+        if parent_alts and parent_alts.nodes and not child_alts.nodes:
+            for node in parent_alts.nodes:
+                child_alts.nodes.append(
+                    Node(id=new_id("nd_"), name=node.name, description=node.description)
+                )
+        elif not child_alts.nodes:
+            # Later sibling leaves: copy names from an existing populated leaf.
+            for leaf_id, leaf_net in self.decision.networks.items():
+                if leaf_id == child.id:
+                    continue
+                try:
+                    other = leaf_net.alternatives_cluster()
+                except KeyError:
+                    continue
+                if not other.nodes:
+                    continue
+                for node in other.nodes:
+                    child_alts.nodes.append(
+                        Node(id=new_id("nd_"), name=node.name, description=node.description)
+                    )
+                break
+        # Parent with any v1 host is a control network: drop decision alternatives there.
+        if any(
+            n.id in self.decision.v1_subnetworks
+            for c in parent_net.clusters
+            for n in c.nodes
+        ):
+            if parent_alts is not None and parent_alts.nodes:
+                removed = {n.id for n in parent_alts.nodes}
+                parent_alts.nodes = []
+                parent_net.connections = [
+                    c
+                    for c in parent_net.connections
+                    if c.source_node_id not in removed
+                    and c.dest_cluster_id != parent_alts.id
+                ]
+                for conn in parent_net.connections:
+                    conn.dest_node_ids = [d for d in conn.dest_node_ids if d not in removed]
+                parent_net.connections = [c for c in parent_net.connections if c.dest_node_ids]
+                self._cleanup_judgments(parent_net)
 
     def open_subnetwork(
         self,
@@ -399,6 +678,20 @@ class DecisionAPI:
         still_used = nid in self.decision.v1_subnetworks.values() or nid in self.decision.v2_subnetworks.values()
         if not still_used and nid != self.decision.root.id:
             self.decision.networks.pop(nid, None)
+
+    def set_subnetwork_inverted(
+        self,
+        *,
+        inverted: bool,
+        parent_node_id: str | None = None,
+        connection_id: str | None = None,
+    ) -> Network:
+        """Set is_inverted on the child network of a v1 host (or v2 connection)."""
+        child = self.open_subnetwork(parent_node_id=parent_node_id, connection_id=connection_id)
+        if child is None:
+            raise ValueError("No subnetwork found for the given host/connection")
+        child.is_inverted = bool(inverted)
+        return child
 
     # --- documents / attachments ---
 
@@ -668,12 +961,22 @@ class DecisionAPI:
         view_point_weights: dict[str, float] | None = None,
         combine: str = "average_then_limit",
         limit_method: str = "calculus",
+        formula_kind: str = FORMULA_NONE,
+        formula_expr: str = "",
+        formula_binding: str = BINDING_MULTIPLY,
+        formula_invert_mode: str = INVERT_NORMAL,
     ) -> Synthesizer:
         self.decision.ensure_unique_synthesizer_name(name)
         if combine not in COMBINE_ORDERS:
             raise ValueError(f"Unknown combine order: {combine}")
         if limit_method not in LIMIT_METHODS:
             raise ValueError(f"Unknown limit method: {limit_method}")
+        if formula_kind not in FORMULA_KINDS:
+            raise ValueError(f"Unknown formula kind: {formula_kind}")
+        if formula_binding not in FORMULA_BINDINGS:
+            raise ValueError(f"Unknown formula binding: {formula_binding}")
+        if formula_invert_mode not in FORMULA_INVERT_MODES:
+            raise ValueError(f"Unknown formula invert mode: {formula_invert_mode}")
         vps = list(view_point_ids) if view_point_ids is not None else []
         known = {vp.id for vp in self.decision.view_points}
         for vp_id in vps:
@@ -692,6 +995,10 @@ class DecisionAPI:
             combine=combine,
             limit_method=limit_method,
             locked=False,
+            formula_kind=formula_kind,
+            formula_expr=formula_expr,
+            formula_binding=formula_binding,
+            formula_invert_mode=formula_invert_mode,
         )
         self.decision.synthesizers.append(syn)
         return syn
@@ -705,6 +1012,10 @@ class DecisionAPI:
         view_point_weights: dict[str, float] | None = None,
         combine: str | None = None,
         limit_method: str | None = None,
+        formula_kind: str | None = None,
+        formula_expr: str | None = None,
+        formula_binding: str | None = None,
+        formula_invert_mode: str | None = None,
     ) -> Synthesizer:
         syn = self._resolve_synthesizer(synthesizer_id)
         if name is not None:
@@ -736,6 +1047,28 @@ class DecisionAPI:
             if limit_method not in LIMIT_METHODS:
                 raise ValueError(f"Unknown limit method: {limit_method}")
             syn.limit_method = limit_method
+        if formula_kind is not None:
+            if syn.locked and formula_kind != FORMULA_NONE:
+                raise ValueError("Cannot set a formula on the Standard synthesizer")
+            if formula_kind not in FORMULA_KINDS:
+                raise ValueError(f"Unknown formula kind: {formula_kind}")
+            syn.formula_kind = formula_kind
+        if formula_expr is not None:
+            if syn.locked and formula_expr:
+                raise ValueError("Cannot set a formula on the Standard synthesizer")
+            syn.formula_expr = formula_expr
+        if formula_binding is not None:
+            if syn.locked and formula_binding != BINDING_MULTIPLY:
+                raise ValueError("Cannot set a formula binding on the Standard synthesizer")
+            if formula_binding not in FORMULA_BINDINGS:
+                raise ValueError(f"Unknown formula binding: {formula_binding}")
+            syn.formula_binding = formula_binding
+        if formula_invert_mode is not None:
+            if syn.locked and formula_invert_mode != INVERT_NORMAL:
+                raise ValueError("Cannot set formula invert mode on the Standard synthesizer")
+            if formula_invert_mode not in FORMULA_INVERT_MODES:
+                raise ValueError(f"Unknown formula invert mode: {formula_invert_mode}")
+            syn.formula_invert_mode = formula_invert_mode
         return syn
 
     def remove_synthesizer(self, synthesizer_id: str) -> None:
@@ -746,9 +1079,17 @@ class DecisionAPI:
         self.decision.ensure_standard_synthesizer()
 
     def synthesize(self, synthesizer_id: str | None = None) -> dict[str, Any]:
-        """Synthesize alternative scores for the root network."""
+        """Synthesize alternative scores (root limit matrix, or v1 formula flow)."""
         syn = self._resolve_synthesizer(synthesizer_id)
         vp_ids = [vp.id for vp in self.decision.view_points]
+        hosts = self.v1_hosts_in_network(self.decision.root.id)
+        use_v1 = (
+            self.decision.subnetwork_mode == "v1"
+            and bool(self.decision.v1_subnetworks)
+            and bool(hosts)
+        )
+        if use_v1:
+            return self._synthesize_v1_formula(syn, vp_ids)
 
         def _local(comparison_key: str, view_point_id: str | None) -> dict[str, float]:
             return self.local_priority(comparison_key, view_point_id, network_id=self.decision.root.id)
@@ -759,6 +1100,154 @@ class DecisionAPI:
             view_point_ids=vp_ids,
             local_priority=_local,
         )
+
+    def _local_priority_fn(self, network_id: str):
+        def _local(comparison_key: str, view_point_id: str | None) -> dict[str, float]:
+            return self.local_priority(comparison_key, view_point_id, network_id=network_id)
+
+        return _local
+
+    def _network_global_by_name(
+        self,
+        net: Network,
+        syn: Synthesizer,
+        vp_ids: list[str],
+    ) -> dict[str, float]:
+        """Map node name -> global priority from a single-network limit path."""
+        from smanp.synthesis.engine import _average_priority_dicts
+
+        vps = resolve_view_point_ids(syn, vp_ids)
+        if not vps:
+            return {}
+        weight_map = resolve_view_point_weights(syn, vp_ids)
+        weight_list = [weight_map[vp] for vp in vps]
+        local = self._local_priority_fn(net.id)
+        limit_fn = resolve_limit_fn(syn.limit_method)
+        ordered = _node_order(net)
+
+        def globals_for(lp, vp: str | None) -> dict[str, float]:
+            unscaled = _build_unscaled(net, lp, vp)
+            scaled = _scale_supermatrix(net, unscaled, lp, vp)
+            g = priority_from_limit(limit_fn(scaled))
+            return {node.name: float(g[i]) for i, (_, node) in enumerate(ordered)}
+
+        if syn.combine == COMBINE_LIMIT_THEN_AVERAGE:
+            per = [globals_for(local, vp) for vp in vps]
+            return _average_priority_dicts(per, weights=weight_list)
+
+        averaged = _averaged_local_priority(local, vps, weights=weight_list)
+        return globals_for(averaged, None)
+
+    def _synthesize_network_alts(
+        self,
+        net: Network,
+        syn: Synthesizer,
+        vp_ids: list[str],
+    ) -> dict[str, float]:
+        """Limit-matrix alternative scores for one network (no formula recursion)."""
+        # If this network itself has v1 hosts and formula, recurse as control.
+        hosts = [
+            node
+            for cluster in net.clusters
+            for node in cluster.nodes
+            if node.id in self.decision.v1_subnetworks
+        ]
+        if hosts and self.decision.subnetwork_mode == "v1":
+            return self._synthesize_v1_formula_at(net, syn, vp_ids, hosts)
+
+        local = self._local_priority_fn(net.id)
+        flat = Synthesizer(
+            id=syn.id,
+            name=syn.name,
+            view_point_ids=list(syn.view_point_ids),
+            view_point_weights=dict(syn.view_point_weights),
+            combine=syn.combine,
+            limit_method=syn.limit_method,
+            locked=syn.locked,
+            formula_kind=FORMULA_NONE,
+            formula_expr="",
+        )
+        result = run_synthesizer(
+            net=net,
+            synthesizer=flat,
+            view_point_ids=vp_ids,
+            local_priority=local,
+        )
+        return dict(result["scores"])
+
+    def _synthesize_v1_formula(self, syn: Synthesizer, vp_ids: list[str]) -> dict[str, Any]:
+        scores = self._synthesize_v1_formula_at(
+            self.decision.root,
+            syn,
+            vp_ids,
+            self.v1_hosts_in_network(self.decision.root.id),
+        )
+        return {
+            "synthesizer_id": syn.id,
+            "synthesizer_name": syn.name,
+            "combine": syn.combine,
+            "limit_method": syn.limit_method,
+            "formula_kind": syn.formula_kind,
+            "formula_expr": syn.formula_expr,
+            "formula_binding": syn.formula_binding,
+            "formula_invert_mode": syn.formula_invert_mode,
+            "view_point_ids": resolve_view_point_ids(syn, vp_ids),
+            "view_point_weights": resolve_view_point_weights(syn, vp_ids),
+            "scores": scores,
+            "ranks": _ranked_rows(scores),
+        }
+
+    def _synthesize_v1_formula_at(
+        self,
+        net: Network,
+        syn: Synthesizer,
+        vp_ids: list[str],
+        hosts: list[Node],
+    ) -> dict[str, float]:
+        if not hosts:
+            return self._synthesize_network_alts(net, syn, vp_ids)
+
+        globals_by_name = self._network_global_by_name(net, syn, vp_ids)
+        host_weights = {h.name: float(globals_by_name.get(h.name, 0.0)) for h in hosts}
+        alt_scores: dict[str, dict[str, float]] = {}
+        host_inverted: dict[str, bool] = {}
+        alt_names: list[str] = []
+        for host in hosts:
+            child_id = self.decision.v1_subnetworks[host.id]
+            child = self.decision.network(child_id)
+            scores = self._synthesize_network_alts(child, syn, vp_ids)
+            alt_scores[host.name] = scores
+            host_inverted[host.name] = bool(child.is_inverted)
+            if not alt_names:
+                alt_names = list(scores.keys())
+            else:
+                for name in scores:
+                    if name not in alt_names:
+                        alt_names.append(name)
+        if not alt_names:
+            # Fall back to any leaf alternatives listing
+            for leaf_id in self.v1_leaf_network_ids():
+                try:
+                    alts = self.decision.network(leaf_id).alternatives_cluster()
+                except KeyError:
+                    continue
+                alt_names = [n.name for n in alts.nodes]
+                if alt_names:
+                    break
+        kind = syn.formula_kind if syn.formula_kind != FORMULA_NONE else FORMULA_ADDITIVE
+        try:
+            return combine_subnet_scores(
+                formula_kind=kind,
+                formula_expr=syn.formula_expr,
+                host_weights=host_weights,
+                alt_scores=alt_scores,
+                alt_names=alt_names,
+                formula_binding=syn.formula_binding,
+                host_inverted=host_inverted,
+                formula_invert_mode=syn.formula_invert_mode,
+            )
+        except FormulaError as exc:
+            raise ValueError(str(exc)) from exc
 
     def compare_synthesizers(
         self,

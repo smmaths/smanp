@@ -5,6 +5,7 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QGraphicsEllipseItem,
@@ -41,6 +42,9 @@ NODE_FILL = QColor("#f7f6f3")
 NODE_PEN = QColor("#e2ddd4")
 NODE_SELECTED_FILL = QColor("#d8eee7")
 NODE_SELECTED_PEN = QColor("#0e6b56")
+SUBNET_FILL = QColor("#0e6b56")  # present, not inverted
+SUBNET_INVERTED = QColor("#b42318")  # present, inverted (cost/risk-like)
+SUBNET_EMPTY = QColor("#ffffff")
 HEADER_HEIGHT = 28
 ARROW_SIZE = 9.0
 HANDLE_WIDTH = 16
@@ -51,6 +55,7 @@ HANDLE_PEN = QColor("#d2ccc1")
 HANDLE_DOT = QColor("#9a9388")
 MENU_BTN = 22
 MENU_COLOR = QColor("#6e675f")
+SUBNET_BADGE = 12
 
 
 def point_on_rect_edge(rect: QRectF, toward: QPointF) -> QPointF:
@@ -298,6 +303,7 @@ class ClusterItem(QGraphicsRectItem):
         self.node_items.clear()
         y = 36
         selected = self.canvas._connect_sources
+        v1_mode = self.canvas.api.decision.subnetwork_mode == "v1"
         for node in self.cluster.nodes:
             box = QGraphicsRectItem(0, 0, CONTENT_WIDTH - 16, 28, self)
             box.setPos(HANDLE_WIDTH + 8, y)
@@ -310,6 +316,15 @@ class ClusterItem(QGraphicsRectItem):
             EllipsisMenuItem(box, self.canvas, "node", node.id).setPos(
                 CONTENT_WIDTH - 16 - MENU_BTN - 2, (28 - MENU_BTN) / 2
             )
+            if v1_mode:
+                child_id = self.canvas.api.decision.v1_subnetworks.get(node.id)
+                filled = child_id is not None
+                inverted = False
+                if child_id is not None:
+                    child = self.canvas.api.decision.networks.get(child_id)
+                    inverted = bool(child.is_inverted) if child is not None else False
+                badge = NodeSubnetBadge(node.id, filled, inverted, self.canvas, box)
+                badge.setPos(CONTENT_WIDTH - 16 - MENU_BTN - SUBNET_BADGE - 8, (28 - SUBNET_BADGE) / 2)
             self.node_items.append(box)
             y += 34
         height = max(40, y + 8)
@@ -363,10 +378,49 @@ class JunctionItem(QGraphicsEllipseItem):
         self.setPen(QPen(QColor("#0e6b56"), 2))
         self.setZValue(10)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+        self.setData(1, "subnet")
 
     def mouseDoubleClickEvent(self, event) -> None:
         self.canvas.open_connection_subnet(self.connection_id)
         super().mouseDoubleClickEvent(event)
+
+
+class NodeSubnetBadge(QGraphicsEllipseItem):
+    """v1 host-node subnetwork indicator (green=normal, red=inverted when filled)."""
+
+    def __init__(
+        self,
+        node_id: str,
+        filled: bool,
+        inverted: bool,
+        canvas: "StructureCanvas",
+        parent=None,
+    ) -> None:
+        super().__init__(0, 0, SUBNET_BADGE, SUBNET_BADGE, parent)
+        self.node_id = node_id
+        self.canvas = canvas
+        fill = SUBNET_EMPTY
+        pen = SUBNET_FILL
+        if filled:
+            fill = SUBNET_INVERTED if inverted else SUBNET_FILL
+            pen = fill
+        self.setBrush(QBrush(fill))
+        self.setPen(QPen(pen, 1.6))
+        self.setZValue(7)
+        self.setData(1, "subnet")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        self.canvas.open_node_subnet(self.node_id)
+        event.accept()
+
+    def mousePressEvent(self, event) -> None:
+        # Consume so connect-mode left-click does not treat badge as the node.
+        if event.button() == Qt.MouseButton.LeftButton:
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
 
 class ConnectionVisual:
@@ -380,6 +434,7 @@ class ConnectionVisual:
         faded: bool,
         filled_junction: bool,
         canvas: "StructureCanvas",
+        show_junction: bool = True,
     ) -> None:
         self.connection = connection
         self.src_cluster_id = src_cluster_id
@@ -407,10 +462,11 @@ class ConnectionVisual:
             arrow = make_arrow_item(color, faded=faded)
             canvas.scene.addItem(arrow)
             self.arrows.append(arrow)
-        self.junction = JunctionItem(connection.id, filled_junction, canvas)
-        if faded:
-            self.junction.setOpacity(FADED_LINK_ALPHA)
-        canvas.scene.addItem(self.junction)
+        if show_junction:
+            self.junction = JunctionItem(connection.id, filled_junction, canvas)
+            if faded:
+                self.junction.setOpacity(FADED_LINK_ALPHA)
+            canvas.scene.addItem(self.junction)
 
         self.layout(canvas)
 
@@ -532,10 +588,22 @@ class StructureCanvas(QWidget):
         bar.setContentsMargins(16, 10, 16, 0)
         self.crumbs = QLabel()
         bar.addWidget(self.crumbs, stretch=1)
+        mode_lab = QLabel("Subnetworks")
+        mode_lab.setObjectName("sheetLead")
+        bar.addWidget(mode_lab)
+        self.mode_combo = QComboBox()
+        self.mode_combo.addItem("v2 · on connections", "v2")
+        self.mode_combo.addItem("v1 · on nodes", "v1")
+        self.mode_combo.setToolTip(
+            "Choose whether subnetworks attach to nodes (v1) or node→cluster connections (v2)."
+        )
+        self.mode_combo.currentIndexChanged.connect(self._mode_changed)
+        bar.addWidget(self.mode_combo)
         self.add_btn = add_button("Add cluster")
         self.add_btn.clicked.connect(self._add_clusters_loop)
         bar.addWidget(self.add_btn)
         root.addLayout(bar)
+        self._loading_mode = False
 
         self.lead = QLabel()
         self.lead.setObjectName("sheetLead")
@@ -571,8 +639,15 @@ class StructureCanvas(QWidget):
         self._cluster_items.clear()
         self.scene.clear()
         net = self.api.decision.network(self.network_id)
+        self._sync_mode_combo()
         self._update_crumbs()
+        hide_alts = (
+            self.api.decision.subnetwork_mode == "v1"
+            and self.api.network_is_v1_control(self.network_id)
+        )
         for cluster in net.clusters:
+            if hide_alts and cluster.name == "Alternatives":
+                continue
             item = ClusterItem(cluster, self)
             self.scene.addItem(item)
             self._cluster_items[cluster.id] = item
@@ -596,9 +671,11 @@ class StructureCanvas(QWidget):
                 )
                 faded = not involved
                 filled = (
-                    conn.id in self.api.decision.v2_subnetworks
-                    and self.api.decision.subnetwork_mode == "v2"
+                    self.api.decision.subnetwork_mode == "v2"
+                    and conn.id in self.api.decision.v2_subnetworks
                 )
+                # Connection-circle subnet UX is v2-only.
+                show_junction = self.api.decision.subnetwork_mode == "v2"
                 self._connection_visuals.append(
                     ConnectionVisual(
                         connection=conn,
@@ -606,6 +683,7 @@ class StructureCanvas(QWidget):
                         faded=faded,
                         filled_junction=filled,
                         canvas=self,
+                        show_junction=show_junction,
                     )
                 )
         else:
@@ -647,35 +725,90 @@ class StructureCanvas(QWidget):
         for visual in self._connection_visuals:
             visual.layout(self)
 
+    def _sync_mode_combo(self) -> None:
+        mode = self.api.decision.subnetwork_mode
+        idx = self.mode_combo.findData(mode)
+        if idx < 0:
+            return
+        self._loading_mode = True
+        self.mode_combo.setCurrentIndex(idx)
+        self._loading_mode = False
+
+    def _mode_changed(self, _index: int) -> None:
+        if self._loading_mode:
+            return
+        mode = str(self.mode_combo.currentData())
+        if mode == self.api.decision.subnetwork_mode:
+            return
+        label = "v1 (subnetworks on nodes)" if mode == "v1" else "v2 (subnetworks on connections)"
+        other = "v2" if mode == "v1" else "v1"
+        msg = (
+            f"Switch this decision to {label}?\n\n"
+            "Structure gestures and synthesis follow the selected mode. "
+            "Existing subnetworks are kept and remain available if you switch back "
+            f"to {other}."
+        )
+        reply = QMessageBox.question(
+            self,
+            "Change subnetwork mode",
+            msg,
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        if reply != QMessageBox.StandardButton.Ok:
+            self._sync_mode_combo()
+            return
+        self.api.set_subnetwork_mode(mode)
+        self.changed.emit()
+        self.refresh()
+
     def _update_crumbs(self) -> None:
-        root = self.api.decision.root
         self.crumbs.setTextFormat(Qt.TextFormat.RichText)
         self.crumbs.setOpenExternalLinks(False)
         if not getattr(self, "_crumbs_connected", False):
             self.crumbs.linkActivated.connect(self._crumb_activated)
             self._crumbs_connected = True
-        if self.network_id == root.id:
-            self.crumbs.setText(f"<b>{root.name}</b>")
-        else:
-            child = self.api.decision.network(self.network_id)
-            self.crumbs.setText(
-                f'<a href="root">{root.name}</a> / <b>{child.name}</b>'
-            )
+        crumbs = self.api.network_breadcrumb(self.network_id)
+        parts: list[str] = []
+        for i, (nid, label) in enumerate(crumbs):
+            safe = label.replace("&", "&amp;").replace("<", "&lt;")
+            if i == len(crumbs) - 1:
+                parts.append(f"<b>{safe}</b>")
+            else:
+                parts.append(f'<a href="{nid}">{safe}</a>')
+        self.crumbs.setText(" / ".join(parts))
 
     def _update_lead(self) -> None:
         n = len(self._connect_sources)
+        mode = self.api.decision.subnetwork_mode
+        if self.api.network_is_v1_control(self.network_id) and mode == "v1":
+            control_note = " Control network: alternatives live in leaf subnetworks."
+        else:
+            control_note = ""
         if n == 0:
-            self.lead.setText(
-                "Left-click a node or cluster to connect from. "
-                "Drag a cluster by the handle in its title. Esc clears a selection."
-            )
+            if mode == "v1":
+                hint = (
+                    "Left-click a node or cluster to connect from. "
+                    "Double-click a node’s circle to open its subnetwork "
+                    "(green = normal, red = inverted in formulas). "
+                    "Drag a cluster by the handle in its title. Esc clears a selection."
+                )
+            else:
+                hint = (
+                    "Left-click a node or cluster to connect from. "
+                    "While linking, double-click a connection circle for a subnetwork. "
+                    "Drag a cluster by the handle in its title. Esc clears a selection."
+                )
+            self.lead.setText(hint + control_note)
         elif n == 1:
             self.lead.setText(
                 "Source selected. Right-click a destination node or cluster. Esc clears."
+                + control_note
             )
         else:
             self.lead.setText(
                 f"{n} sources selected. Right-click a destination node or cluster. Esc clears."
+                + control_note
             )
 
     def begin_cluster_drag(self) -> None:
@@ -748,6 +881,32 @@ class StructureCanvas(QWidget):
             menu.addAction("Remove", lambda: self._remove_cluster(target_id))
         elif kind == "node":
             menu.addAction("Edit…", lambda: self._edit_node(target_id))
+            if self.api.decision.subnetwork_mode == "v1":
+                has = target_id in self.api.decision.v1_subnetworks
+                if has:
+                    menu.addAction("Open subnetwork", lambda: self.open_node_subnet(target_id))
+                    child_id = self.api.decision.v1_subnetworks[target_id]
+                    child = self.api.decision.networks.get(child_id)
+                    inverted = bool(child.is_inverted) if child is not None else False
+                    if inverted:
+                        menu.addAction(
+                            "Mark not inverted",
+                            lambda: self._set_node_subnet_inverted(target_id, False),
+                        )
+                    else:
+                        menu.addAction(
+                            "Mark inverted",
+                            lambda: self._set_node_subnet_inverted(target_id, True),
+                        )
+                    menu.addAction(
+                        "Remove subnetwork…",
+                        lambda: self._remove_node_subnet(target_id),
+                    )
+                else:
+                    menu.addAction(
+                        "Add subnetwork",
+                        lambda: self.open_node_subnet(target_id),
+                    )
             menu.addSeparator()
             menu.addAction("Remove", lambda: self._remove_node(target_id))
         else:
@@ -825,10 +984,21 @@ class StructureCanvas(QWidget):
         self.changed.emit()
         self.refresh()
 
-    def _crumb_activated(self, _href: str) -> None:
-        self.set_network(self.api.decision.root.id)
+    def _crumb_activated(self, href: str) -> None:
+        if href == "root":
+            self.set_network(self.api.decision.root.id)
+            return
+        if href in self.api.decision.networks:
+            self.set_network(href)
 
     def open_connection_subnet(self, connection_id: str) -> None:
+        if self.api.decision.subnetwork_mode != "v2":
+            QMessageBox.information(
+                self,
+                "Subnetwork",
+                "Connection subnetworks are used in v2 mode. Switch mode from the Structure toolbar.",
+            )
+            return
         try:
             child = self.api.create_subnetwork(connection_id=connection_id, network_id=self.network_id)
         except ValueError as exc:
@@ -836,6 +1006,47 @@ class StructureCanvas(QWidget):
             return
         self.changed.emit()
         self.set_network(child.id)
+
+    def open_node_subnet(self, node_id: str) -> None:
+        if self.api.decision.subnetwork_mode != "v1":
+            QMessageBox.information(
+                self,
+                "Subnetwork",
+                "Node subnetworks are used in v1 mode. Switch mode from the Structure toolbar.",
+            )
+            return
+        try:
+            child = self.api.create_subnetwork(parent_node_id=node_id, network_id=self.network_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Subnetwork", str(exc))
+            return
+        self.changed.emit()
+        self.set_network(child.id)
+
+    def _remove_node_subnet(self, node_id: str) -> None:
+        try:
+            _, node = self.api.decision.network(self.network_id).find_node(node_id)
+        except KeyError:
+            return
+        reply = QMessageBox.question(
+            self,
+            "Remove subnetwork",
+            f"Remove the subnetwork under “{node.name}”? The child network will be deleted if unused.",
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        self.api.delete_subnetwork(parent_node_id=node_id)
+        self.changed.emit()
+        self.refresh()
+
+    def _set_node_subnet_inverted(self, node_id: str, inverted: bool) -> None:
+        try:
+            self.api.set_subnetwork_inverted(inverted=inverted, parent_node_id=node_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Subnetwork", str(exc))
+            return
+        self.changed.emit()
+        self.refresh()
 
     def clear_connection_selection(self, *, refresh: bool = True) -> None:
         if not self._connect_sources:
@@ -901,7 +1112,7 @@ class StructureCanvas(QWidget):
         item = self.scene.itemAt(scene_pos, self.view.transform())
         while item is not None:
             tag = item.data(1)
-            if tag in ("handle", "menu"):
+            if tag in ("handle", "menu", "subnet"):
                 return None, None
             node_id = item.data(0)
             if node_id:

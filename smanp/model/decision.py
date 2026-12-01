@@ -112,6 +112,27 @@ LIMIT_METHODS = (LIMIT_CALCULUS, LIMIT_HIERARCHY, LIMIT_SINKS, LIMIT_NEW_HIERARC
 
 STANDARD_SYNTHESIZER_NAME = "Standard"
 
+FORMULA_NONE = "none"
+FORMULA_ADDITIVE = "additive"
+FORMULA_MULTIPLICATIVE = "multiplicative"
+FORMULA_CUSTOM = "custom"
+FORMULA_KINDS = (
+    FORMULA_NONE,
+    FORMULA_ADDITIVE,
+    FORMULA_MULTIPLICATIVE,
+    FORMULA_CUSTOM,
+)
+
+# How host weights bind into custom (and document additive/multiplicative) formulas.
+BINDING_MULTIPLY = "multiply"  # score * w  (additive Ideal)
+BINDING_POWER = "power"  # score ** w  (multiplicative Ideal)
+BINDING_RAW = "raw"  # unweighted leaf score
+FORMULA_BINDINGS = (BINDING_MULTIPLY, BINDING_POWER, BINDING_RAW)
+
+INVERT_NORMAL = "normal"  # signed / reciprocal invert
+INVERT_PROBABILISTIC = "probabilistic"  # complement (1 - score)
+FORMULA_INVERT_MODES = (INVERT_NORMAL, INVERT_PROBABILISTIC)
+
 
 @dataclass
 class Synthesizer:
@@ -127,6 +148,13 @@ class Synthesizer:
     combine: str = COMBINE_AVERAGE_THEN_LIMIT
     limit_method: str = LIMIT_CALCULUS
     locked: bool = False
+    # v1-only: combine alternative scores from host-node subnetworks.
+    formula_kind: str = FORMULA_NONE
+    formula_expr: str = ""
+    # Used by custom; additive uses multiply, multiplicative uses power.
+    formula_binding: str = BINDING_MULTIPLY
+    # How inverted host subnetworks transform scores before weighting.
+    formula_invert_mode: str = INVERT_NORMAL
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -137,6 +165,10 @@ class Synthesizer:
             "combine": self.combine,
             "limit_method": self.limit_method,
             "locked": self.locked,
+            "formula_kind": self.formula_kind,
+            "formula_expr": self.formula_expr,
+            "formula_binding": self.formula_binding,
+            "formula_invert_mode": self.formula_invert_mode,
         }
 
     @classmethod
@@ -147,6 +179,16 @@ class Synthesizer:
         limit_method = str(data.get("limit_method", LIMIT_CALCULUS))
         if limit_method not in LIMIT_METHODS:
             limit_method = LIMIT_CALCULUS
+        formula_kind = str(data.get("formula_kind", FORMULA_NONE))
+        if formula_kind not in FORMULA_KINDS:
+            formula_kind = FORMULA_NONE
+        # Older packages used power binding for custom; default multiply for new Ideal BOCR.
+        formula_binding = str(data.get("formula_binding", BINDING_MULTIPLY))
+        if formula_binding not in FORMULA_BINDINGS:
+            formula_binding = BINDING_MULTIPLY
+        formula_invert_mode = str(data.get("formula_invert_mode", INVERT_NORMAL))
+        if formula_invert_mode not in FORMULA_INVERT_MODES:
+            formula_invert_mode = INVERT_NORMAL
         raw_weights = data.get("view_point_weights", {}) or {}
         weights = {str(k): max(0.0, float(v)) for k, v in raw_weights.items()}
         return cls(
@@ -157,6 +199,10 @@ class Synthesizer:
             combine=combine,
             limit_method=limit_method,
             locked=bool(data.get("locked", False)),
+            formula_kind=formula_kind,
+            formula_expr=str(data.get("formula_expr", "")),
+            formula_binding=formula_binding,
+            formula_invert_mode=formula_invert_mode,
         )
 
 
