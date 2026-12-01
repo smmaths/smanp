@@ -42,6 +42,7 @@ from smanp.synthesis.engine import (
     _node_order,
     _ranked_rows,
     _scale_supermatrix,
+    compute_synthesis_matrices,
     resolve_limit_fn,
     resolve_view_point_ids,
     resolve_view_point_weights,
@@ -1188,6 +1189,36 @@ class DecisionAPI:
         )
         return dict(result["scores"])
 
+    def _synthesis_network_packs(
+        self,
+        syn: Synthesizer,
+        vp_ids: list[str],
+        *,
+        include_v1_leaves: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Matrices for root, and optionally each distinct v1 leaf under root hosts."""
+        packs: list[dict[str, Any]] = []
+        seen: set[str] = set()
+
+        def add_net(net: Network) -> None:
+            if net.id in seen:
+                return
+            seen.add(net.id)
+            packs.append(
+                compute_synthesis_matrices(
+                    net=net,
+                    synthesizer=syn,
+                    view_point_ids=vp_ids,
+                    local_priority=self._local_priority_fn(net.id),
+                )
+            )
+
+        add_net(self.decision.root)
+        if include_v1_leaves:
+            for leaf_id in self.v1_leaf_network_ids():
+                add_net(self.decision.network(leaf_id))
+        return packs
+
     def _synthesize_v1_formula(self, syn: Synthesizer, vp_ids: list[str]) -> dict[str, Any]:
         scores = self._synthesize_v1_formula_at(
             self.decision.root,
@@ -1208,6 +1239,7 @@ class DecisionAPI:
             "view_point_weights": resolve_view_point_weights(syn, vp_ids),
             "scores": scores,
             "ranks": _ranked_rows(scores),
+            "networks": self._synthesis_network_packs(syn, vp_ids, include_v1_leaves=True),
         }
 
     def _synthesize_v1_formula_at(

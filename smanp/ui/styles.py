@@ -180,6 +180,16 @@ QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {
   border-radius: 8px;
   padding: 6px 8px;
 }
+QTableWidget#synthMatrix {
+  background: #ffffff;
+  border: 1px solid #e2ddd4;
+  border-radius: 12px;
+  gridline-color: #e2ddd4;
+  font-variant-numeric: tabular-nums;
+}
+QTableWidget#synthMatrix::item {
+  padding: 4px 6px;
+}
 QListWidget, QTableWidget {
   background: #ffffff;
   border: 1px solid #e2ddd4;

@@ -90,6 +90,41 @@ def test_rail_stage_buttons(window, qtbot) -> None:
     assert window.stack.currentWidget() is window.structure_panel
 
 
+def test_synthesis_expand_hides_edit_keeps_list(window, qtbot) -> None:
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    vp = api.decision.view_points[0].id
+    key = api.decision.root.comparison_key_node_cluster(
+        price.id, api.decision.root.alternatives_cluster().id
+    )
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 4.0})
+
+    window.show_stage("synthesis")
+    panel = window.synthesis_panel
+    panel.refresh()
+    assert not panel.list_wrap.isHidden()
+    assert not panel.edit_scroll.isHidden()
+    assert panel.expand_btn.isEnabled()
+    assert not panel._expanded
+
+    panel._toggle_expand()
+    assert panel._expanded
+    assert not panel.list_wrap.isHidden()
+    assert panel.edit_scroll.isHidden()
+    assert panel.expand_btn.text() == "Collapse"
+    assert panel._last_result is not None
+    assert panel._last_result.get("networks")
+
+    panel._on_escape()
+    assert not panel._expanded
+    assert not panel.edit_scroll.isHidden()
+
+
 def test_import_sdmod_loads_untitled(window, qtbot) -> None:
     src = Path(__file__).resolve().parents[1] / "examples" / "SuperDecisions" / "Car.sdmod"
     assert src.exists()

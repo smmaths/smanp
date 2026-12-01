@@ -68,6 +68,29 @@ def test_synthesize_sums_to_one() -> None:
     assert result["ranks"][0]["name"] == "Electric"
 
 
+def test_synthesize_includes_matrices() -> None:
+    api = DecisionAPI()
+    api.new("Fleet")
+    _tiny_hierarchy(api)
+    result = api.synthesize()
+    nets = result["networks"]
+    assert len(nets) == 1
+    pack = nets[0]
+    labels = pack["labels"]
+    assert "Electric" in labels
+    assert "Price" in labels
+    n = len(labels)
+    for key in ("unscaled", "scaled", "limit"):
+        mat = pack[key]
+        assert len(mat) == n
+        assert all(len(row) == n for row in mat)
+    # Unscaled should place Price → Electric preference in the alts block
+    i_price = labels.index("Price")
+    i_electric = labels.index("Electric")
+    i_hybrid = labels.index("Hybrid")
+    assert pack["unscaled"][i_electric][i_price] > pack["unscaled"][i_hybrid][i_price]
+
+
 def test_weighted_view_points_change_scores() -> None:
     api = DecisionAPI()
     api.new("Fleet")

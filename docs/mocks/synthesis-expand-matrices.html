@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SMAnp mock · Synthesis Expand / matrices</title>
+  <style>
+    :root {
+      --bg: #f7f6f3;
+      --ink: #1d2430;
+      --muted: #6e675f;
+      --line: #e2ddd4;
+      --rail: #1d2430;
+      --rail-muted: #c9c3b8;
+      --teal: #0e6b56;
+      --teal-soft: #e4f2ed;
+      --white: #ffffff;
+      --warn: #8a5a12;
+      --warn-bg: #f6edd9;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+    }
+    body { display: flex; flex-direction: column; min-height: 100%; }
+
+    .menubar {
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex: 0 0 auto;
+    }
+    .brand { font-weight: 650; }
+    .brand span { color: var(--muted); font-weight: 500; margin-left: 8px; }
+    .shell { display: flex; flex: 1; min-height: 0; }
+
+    .rail {
+      width: 72px;
+      background: var(--rail);
+      color: var(--rail-muted);
+      padding: 16px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+    .rail-item {
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    .rail-item.active {
+      background: #2a3342;
+      color: #fff;
+      font-weight: 650;
+    }
+
+    .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .subbar {
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font: inherit;
+    }
+    .pill.on {
+      background: var(--teal-soft);
+      color: var(--teal);
+      font-weight: 650;
+    }
+
+    /*
+      App layout (Synthesis / Analysis):
+      - List: fixed ~260px
+      - Edit: stretch=1 (largest)
+      - Results: preferred, min ~280px
+      Expand (this mock): hide Edit only; Results spans former Edit+Results.
+      (Analyses today hides list+edit; Synthesis keeps the list.)
+    */
+    .body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    .list-pane {
+      flex: 0 0 260px;
+      width: 260px;
+      border-right: 1px solid var(--line);
+      padding: 16px;
+      overflow: auto;
+      background: var(--bg);
+    }
+
+    .edit-pane {
+      flex: 1 1 0;
+      min-width: 280px;
+      border-right: 1px solid var(--line);
+      padding: 16px 18px 24px;
+      overflow: auto;
+      background: var(--bg);
+    }
+
+    .result-pane {
+      flex: 0 1 320px;
+      min-width: 280px;
+      max-width: 420px;
+      padding: 16px 18px 24px;
+      overflow: auto;
+      background: #fbfaf8;
+      display: flex;
+      flex-direction: column;
+      transition: max-width 160ms ease, flex-basis 160ms ease;
+    }
+
+    .body.is-expanded .edit-pane {
+      display: none;
+    }
+    .body.is-expanded .result-pane {
+      flex: 1 1 0;
+      max-width: none;
+      min-width: 0;
+    }
+
+    .kicker {
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+    .title { font-size: 20px; font-weight: 650; margin: 0 0 4px; }
+    .lead { color: var(--muted); margin: 0 0 14px; }
+
+    .list-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      font: inherit;
+      color: inherit;
+    }
+    .list-item:hover { background: #f0eeea; }
+    .list-item.on {
+      background: var(--teal-soft);
+      border-color: rgba(14,107,86,.28);
+    }
+    .list-item strong { display: block; font-weight: 650; }
+    .list-item small { color: var(--muted); }
+
+    .field { margin: 0 0 12px; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .field input, .field select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: var(--white);
+      font: inherit;
+    }
+    .choice {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: var(--white);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .choice.on { border-color: #8fbfb0; background: var(--teal-soft); }
+    .choice strong { display: block; }
+    .choice span { color: var(--muted); font-size: 12px; }
+
+    .result-head {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 8px;
+      flex: 0 0 auto;
+    }
+    .result-head .text { flex: 1; min-width: 0; }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--white);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font: inherit;
+      cursor: pointer;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .btn:hover { background: #f3f1eb; }
+    .btn.primary {
+      background: var(--teal);
+      color: #fff;
+      border-color: var(--teal);
+      font-weight: 650;
+    }
+
+    .result-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .score-row {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .score-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .rank {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--teal-soft);
+      color: var(--teal);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+    .score-name { flex: 1; font-weight: 650; }
+    .score-val { font-weight: 700; }
+    .bar {
+      height: 8px;
+      background: #ece8e1;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar > i {
+      display: block;
+      height: 100%;
+      background: var(--teal);
+      border-radius: 999px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 3px 10px;
+      background: var(--teal-soft);
+      color: var(--teal);
+      font-weight: 650;
+      font-size: 12px;
+    }
+    .chip.muted {
+      background: #f0eeea;
+      color: var(--muted);
+    }
+
+    .expand-block {
+      display: none;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+    .body.is-expanded .expand-block { display: block; }
+    .body.is-expanded .summary-hint { display: none; }
+
+    /* Expanded: scores as a compact strip beside matrices when space allows */
+    .expanded-layout {
+      display: block;
+    }
+    .body.is-expanded .expanded-layout {
+      display: grid;
+      grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin: 0 0 12px;
+    }
+    .seg {
+      display: inline-flex;
+      border: 1px solid #cfc8bc;
+      border-radius: 999px;
+      background: var(--white);
+      overflow: hidden;
+    }
+    .seg button {
+      border: none;
+      background: #f3f1eb;
+      color: var(--muted);
+      padding: 6px 12px;
+      font: inherit;
+      cursor: pointer;
+    }
+    .seg button.on {
+      background: var(--white);
+      color: var(--ink);
+      font-weight: 650;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 0 0 12px;
+    }
+
+    .matrix-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--white);
+      max-height: min(62vh, 640px);
+    }
+    table.matrix {
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      min-width: 100%;
+    }
+    table.matrix th, table.matrix td {
+      border-bottom: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      padding: 6px 8px;
+      text-align: right;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    table.matrix th {
+      background: #f3f1eb;
+      font-weight: 650;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    table.matrix th.corner,
+    table.matrix td.rowhead {
+      text-align: left;
+      font-weight: 650;
+      background: #f7f6f3;
+      position: sticky;
+      left: 0;
+      z-index: 1;
+    }
+    table.matrix th.corner { z-index: 3; }
+    table.matrix td.cell:hover {
+      outline: 2px solid rgba(14,107,86,.45);
+      outline-offset: -2px;
+    }
+
+    .note {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--warn-bg);
+      color: var(--warn);
+      border: 1px solid #e5d5b0;
+      font-size: 12px;
+    }
+    .note strong { color: var(--ink); }
+    .note ul { margin: 8px 0 0; padding-left: 18px; }
+    .note li { margin: 4px 0; }
+
+    .footer-ideas {
+      border-top: 1px solid var(--line);
+      background: var(--white);
+      padding: 10px 18px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .footer-ideas b { color: var(--ink); }
+
+    .layout-caption {
+      font-size: 11px;
+      color: var(--muted);
+      margin: 0 0 10px;
+      padding: 6px 8px;
+      background: #f0eeea;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="menubar">
+    <div class="brand">Saint Martin ANP <span>mock · Synthesis Expand</span></div>
+    <div style="margin-left:auto;color:var(--muted);font-size:12px;">
+      Matches app: list 260 · edit stretch · results ~320 — Expand hides Edit, Results fills the rest
+    </div>
+  </div>
+
+  <div class="shell">
+    <aside class="rail" aria-label="Stages">
+      <div class="rail-item">Setup</div>
+      <div class="rail-item">Structure</div>
+      <div class="rail-item">Data</div>
+      <div class="rail-item active">Synthesis</div>
+      <div class="rail-item">Analysis</div>
+    </aside>
+
+    <main class="stage">
+      <div class="subbar">
+        <button class="pill on" type="button">Synthesizers</button>
+        <button class="pill" type="button" disabled>Compare</button>
+      </div>
+
+      <div class="body" id="body">
+        <!-- LIST: fixed 260 like synthesis_panel list_wrap -->
+        <section class="list-pane">
+          <p class="kicker">Synthesizers</p>
+          <button class="btn primary" type="button" style="margin-bottom:12px;">+ New</button>
+          <button class="list-item on" type="button">
+            <strong>Standard</strong>
+            <small>Average then limit · Calculus</small>
+          </button>
+          <button class="list-item" type="button">
+            <strong>Imported Ideal</strong>
+            <small>Additive · Normal invert</small>
+          </button>
+          <p class="hint" style="margin-top:12px;">
+            v1 mode: leaf subnetworks synthesize first, then combine with the synthesizer formula.
+          </p>
+        </section>
+
+        <!-- EDIT: stretch=1, largest pane -->
+        <section class="edit-pane" id="editPane">
+          <p class="layout-caption">Edit pane · flex grow (largest) — hidden on Expand</p>
+          <h2 class="title">Standard</h2>
+          <p class="lead">Definition drives the scores on the right.</p>
+          <div class="field">
+            <label>Name</label>
+            <input value="Standard" disabled />
+          </div>
+          <div class="field">
+            <label>Perspectives</label>
+            <div class="choice on">
+              <input type="checkbox" checked disabled />
+              <div>
+                <strong>Default</strong>
+                <span>Weight 1.0</span>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label>How to combine perspectives</label>
+            <div class="choice on">
+              <input type="radio" checked disabled />
+              <div>
+                <strong>Average locals, then one limit matrix</strong>
+                <span>Average each comparison across perspectives, then a single limit.</span>
+              </div>
+            </div>
+            <div class="choice">
+              <input type="radio" disabled />
+              <div>
+                <strong>Limit per view point, then average scores</strong>
+                <span>Synthesize each perspective, then average alternative scores.</span>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Limit method</label>
+            <select disabled>
+              <option selected>Calculus</option>
+              <option>Power</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- RESULTS: preferred width; grows into Edit space when expanded -->
+        <section class="result-pane" id="resultPane">
+          <div class="result-head">
+            <div class="text">
+              <p class="kicker">Results</p>
+              <h2 class="title" id="resultTitle">Alternative scores</h2>
+              <p class="lead" id="resultMeta">
+                Standard · Average then limit · Calculus · Default
+              </p>
+            </div>
+            <button class="btn" type="button" id="expandBtn">Expand</button>
+          </div>
+
+          <div class="result-scroll">
+            <p class="layout-caption" id="resultCaption">Results pane · preferred ~320px — expands across Edit+Results on Expand</p>
+
+            <div class="expanded-layout">
+              <div class="summary-block">
+                <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                  <span class="chip">Limit priorities</span>
+                  <span class="chip muted" id="scopeChip">Root network</span>
+                </div>
+                <div id="scoreList"></div>
+                <p class="hint summary-hint" id="summaryHint" style="margin-top:12px;">
+                  Expand hides Edit and widens this pane so you can inspect Limit / Scaled / Unscaled matrices. Esc collapses.
+                </p>
+              </div>
+
+              <div class="expand-block" id="expandBlock">
+                <div class="toolbar">
+                  <div class="seg" role="tablist" aria-label="Matrix kind">
+                    <button type="button" class="on" data-matrix="limit">Limit matrix</button>
+                    <button type="button" data-matrix="scaled">Scaled</button>
+                    <button type="button" data-matrix="unscaled">Unscaled</button>
+                  </div>
+                  <label style="display:flex;align-items:center;gap:6px;color:var(--muted);">
+                    Network
+                    <select id="netSelect">
+                      <option value="root" selected>Root (Car)</option>
+                      <option value="benefits">Leaf · Benefits</option>
+                      <option value="costs">Leaf · Costs (inverted)</option>
+                    </select>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:6px;color:var(--muted);">
+                    Digits
+                    <select id="digits">
+                      <option>2</option>
+                      <option selected>3</option>
+                      <option>4</option>
+                    </select>
+                  </label>
+                  <button class="btn" type="button" id="copyBtn">Copy CSV</button>
+                </div>
+                <p class="hint" id="matrixHint"></p>
+                <div class="matrix-wrap">
+                  <table class="matrix" id="matrixTable"></table>
+                </div>
+                <div class="note">
+                  <strong>Layout vs Analyses</strong>
+                  <ul>
+                    <li><b>Collapsed:</b> List (260) · Edit (grow) · Results (~320) — same proportions as the live Synthesis page.</li>
+                    <li><b>Expanded:</b> List stays; Edit hides; Results spans the former Edit+Results region (unlike Analyses, which currently hides list+edit).</li>
+                    <li><b>Content:</b> ranked scores remain; matrices are the audit trail (Limit / Scaled / Unscaled).</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="footer-ideas">
+        <span><b>A:</b> Keep list visible on Expand (this mock) vs hide list too (current Analyses)?</span>
+        <span><b>B:</b> Scores column beside matrices when expanded, or scores stacked above full-width matrix?</span>
+        <span><b>C:</b> Heatmap vs plain numbers?</span>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const LABELS = ["Goal", "Prestige", "Price", "MPG", "Comfort", "Acura", "Camry", "Civic"];
+
+    function zeros(n) {
+      return Array.from({ length: n }, () => Array(n).fill(0));
+    }
+    function withNoise(base, scale) {
+      const n = base.length;
+      const out = zeros(n);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          out[i][j] = Math.max(0, base[i][j] * scale + ((i * 17 + j * 13) % 7) * 0.001);
+        }
+      }
+      return out;
+    }
+
+    const N = LABELS.length;
+    const UNSCALED = zeros(N);
+    UNSCALED[1][0] = 0.35; UNSCALED[2][0] = 0.25; UNSCALED[3][0] = 0.20; UNSCALED[4][0] = 0.20;
+    const critBlocks = [
+      [0.55, 0.30, 0.15],
+      [0.15, 0.35, 0.50],
+      [0.20, 0.30, 0.50],
+      [0.50, 0.35, 0.15],
+    ];
+    for (let c = 0; c < 4; c++) {
+      for (let a = 0; a < 3; a++) UNSCALED[5 + a][1 + c] = critBlocks[c][a];
+    }
+    const SCALED = withNoise(UNSCALED, 0.92);
+    const LIMIT = zeros(N);
+    const altPri = [0.41, 0.33, 0.26];
+    for (let j = 0; j < N; j++) {
+      for (let c = 0; c < 4; c++) LIMIT[1 + c][j] = [0.34, 0.24, 0.22, 0.20][c] * (j === 0 ? 1 : 0.15);
+      for (let a = 0; a < 3; a++) LIMIT[5 + a][j] = altPri[a];
+    }
+
+    const SCORES = [
+      { rank: 1, name: "1Acura TL", score: 0.41 },
+      { rank: 2, name: "2Toyota Camry", score: 0.33 },
+      { rank: 3, name: "3Honda Civic", score: 0.26 },
+    ];
+
+    const MATRICES = {
+      root: { unscaled: UNSCALED, scaled: SCALED, limit: LIMIT, labels: LABELS },
+      benefits: {
+        labels: ["Speed", "Features", "Chrome", "Firefox", "Safari"],
+        unscaled: [
+          [0, 0, 0.4, 0.35, 0.25],
+          [0, 0, 0.3, 0.4, 0.3],
+          [0.55, 0.45, 0, 0, 0],
+          [0.30, 0.35, 0, 0, 0],
+          [0.15, 0.20, 0, 0, 0],
+        ],
+      },
+      costs: {
+        labels: ["Price", "Lock-in", "Chrome", "Firefox", "Safari"],
+        unscaled: [
+          [0, 0, 0.2, 0.35, 0.45],
+          [0, 0, 0.25, 0.4, 0.35],
+          [0.5, 0.55, 0, 0, 0],
+          [0.3, 0.25, 0, 0, 0],
+          [0.2, 0.2, 0, 0, 0],
+        ],
+      },
+    };
+    for (const key of ["benefits", "costs"]) {
+      const m = MATRICES[key];
+      m.scaled = m.unscaled.map((row) => row.map((v) => v * 0.9));
+      const n = m.labels.length;
+      m.limit = Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, () => (i >= n - 3 ? [0.42, 0.33, 0.25][i - (n - 3)] : 0.1 / (n - 3)))
+      );
+    }
+
+    const state = { expanded: false, matrix: "limit", net: "root", digits: 3 };
+
+    function heat(v, max) {
+      if (!(v > 0) || !(max > 0)) return "#f3f1eb";
+      const t = Math.min(1, v / max);
+      return `rgba(14, 107, 86, ${(0.08 + t * 0.42).toFixed(3)})`;
+    }
+
+    function renderScores() {
+      const max = Math.max(...SCORES.map((s) => s.score));
+      document.getElementById("scoreList").innerHTML = SCORES.map((s) => `
+        <div class="score-row">
+          <div class="score-top">
+            <div class="rank">${s.rank}</div>
+            <div class="score-name">${s.name}</div>
+            <div class="score-val">${s.score.toFixed(2)}</div>
+          </div>
+          <div class="bar"><i style="width:${(100 * s.score / max).toFixed(1)}%"></i></div>
+        </div>
+      `).join("");
+    }
+
+    function currentMatrix() {
+      const pack = MATRICES[state.net];
+      return { labels: pack.labels, data: pack[state.matrix] };
+    }
+
+    function renderMatrix() {
+      const { labels, data } = currentMatrix();
+      const digits = state.digits;
+      let max = 0;
+      for (const row of data) for (const v of row) if (v > max) max = v;
+      const hints = {
+        limit: "Limit matrix · long-run priorities. Scores at left come from the Alternatives block.",
+        scaled: "Scaled supermatrix · unscaled blocks × cluster weights.",
+        unscaled: "Unscaled · local priorities in destination blocks; · = no link.",
+      };
+      document.getElementById("matrixHint").textContent = hints[state.matrix];
+      const thead = `<tr><th class="corner"></th>${labels.map((l) => `<th>${l}</th>`).join("")}</tr>`;
+      const body = labels.map((lab, i) => {
+        const cells = data[i].map((v) => {
+          const shown = v === 0 ? "·" : v.toFixed(digits);
+          return `<td class="cell" style="background:${heat(v, max)}">${shown}</td>`;
+        }).join("");
+        return `<tr><td class="rowhead">${lab}</td>${cells}</tr>`;
+      }).join("");
+      document.getElementById("matrixTable").innerHTML = `<thead>${thead}</thead><tbody>${body}</tbody>`;
+    }
+
+    function applyExpand() {
+      const body = document.getElementById("body");
+      const btn = document.getElementById("expandBtn");
+      body.classList.toggle("is-expanded", state.expanded);
+      btn.textContent = state.expanded ? "Collapse" : "Expand";
+      document.getElementById("resultTitle").textContent = state.expanded
+        ? "Scores + matrices"
+        : "Alternative scores";
+      document.getElementById("resultCaption").textContent = state.expanded
+        ? "Results pane · expanded across Edit+Results (list stays)"
+        : "Results pane · preferred ~320px — expands across Edit+Results on Expand";
+      if (state.expanded) renderMatrix();
+    }
+
+    document.getElementById("expandBtn").addEventListener("click", () => {
+      state.expanded = !state.expanded;
+      applyExpand();
+    });
+
+    document.querySelectorAll(".seg button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".seg button").forEach((b) => b.classList.remove("on"));
+        btn.classList.add("on");
+        state.matrix = btn.dataset.matrix;
+        renderMatrix();
+      });
+    });
+
+    document.getElementById("netSelect").addEventListener("change", (e) => {
+      state.net = e.target.value;
+      document.getElementById("scopeChip").textContent =
+        state.net === "root" ? "Root network" :
+        state.net === "costs" ? "Leaf · Costs (inverted)" : "Leaf · Benefits";
+      renderMatrix();
+    });
+
+    document.getElementById("digits").addEventListener("change", (e) => {
+      state.digits = Number(e.target.value);
+      renderMatrix();
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      const { labels, data } = currentMatrix();
+      const lines = ["," + labels.join(",")].concat(
+        data.map((row, i) => labels[i] + "," + row.map((v) => v.toFixed(state.digits)).join(","))
+      );
+      navigator.clipboard?.writeText(lines.join("\n"));
+      const btn = document.getElementById("copyBtn");
+      const old = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = old; }, 900);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.expanded) {
+        state.expanded = false;
+        applyExpand();
+      }
+    });
+
+    renderScores();
+    applyExpand();
+  </script>
+</body>
+</html>

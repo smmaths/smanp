@@ -3,6 +3,7 @@
 from smanp.synthesis.engine import (
     LIMIT_METHOD_LABELS,
     compare_synthesizers,
+    compute_synthesis_matrices,
     group_average_supermatrix,
     resolve_limit_fn,
     resolve_view_point_ids,
@@ -13,6 +14,7 @@ from smanp.synthesis.engine import (
 __all__ = [
     "LIMIT_METHOD_LABELS",
     "compare_synthesizers",
+    "compute_synthesis_matrices",
     "group_average_supermatrix",
     "resolve_limit_fn",
     "resolve_view_point_ids",

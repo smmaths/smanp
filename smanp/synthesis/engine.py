@@ -251,15 +251,58 @@ def group_average_supermatrix(
     Always averages (with weights) local priorities of the synthesizer's view points
     into one matrix — even when the synthesizer's combine order is limit-then-average.
     """
+    pack = compute_synthesis_matrices(
+        net=net,
+        synthesizer=synthesizer,
+        view_point_ids=view_point_ids,
+        local_priority=local_priority,
+    )
+    return np.asarray(pack["scaled"], dtype=float)
+
+
+def compute_synthesis_matrices(
+    *,
+    net: Network,
+    synthesizer: Synthesizer,
+    view_point_ids: list[str],
+    local_priority: LocalPriorityFn,
+) -> dict[str, Any]:
+    """
+    Unscaled / scaled / limit matrices for display (group-average locals path).
+
+    Even when the synthesizer combines as limit-then-average, the matrices shown
+    here use weighted-averaged locals → one scaled SM → one limit (same path as
+    ``group_average_supermatrix``). Alternative scores may still come from the
+    synthesizer's combine order.
+    """
+    ordered = _node_order(net)
+    labels = [node.name for _, node in ordered]
+    n = len(ordered)
+    empty = {
+        "network_id": net.id,
+        "network_name": net.name,
+        "labels": labels,
+        "unscaled": np.zeros((n, n), dtype=float).tolist(),
+        "scaled": np.zeros((n, n), dtype=float).tolist(),
+        "limit": np.zeros((n, n), dtype=float).tolist(),
+    }
     vps = resolve_view_point_ids(synthesizer, view_point_ids)
-    if not vps:
-        n = len(_node_order(net))
-        return np.zeros((n, n), dtype=float)
+    if not vps or n == 0:
+        return empty
     weight_map = resolve_view_point_weights(synthesizer, view_point_ids)
     weight_list = [weight_map[vp] for vp in vps]
     averaged = _averaged_local_priority(local_priority, vps, weights=weight_list)
     unscaled = _build_unscaled(net, averaged, None)
-    return _scale_supermatrix(net, unscaled, averaged, None)
+    scaled = _scale_supermatrix(net, unscaled, averaged, None)
+    limit = resolve_limit_fn(synthesizer.limit_method)(scaled)
+    return {
+        "network_id": net.id,
+        "network_name": net.name,
+        "labels": labels,
+        "unscaled": np.asarray(unscaled, dtype=float).tolist(),
+        "scaled": np.asarray(scaled, dtype=float).tolist(),
+        "limit": np.asarray(limit, dtype=float).tolist(),
+    }
 
 
 def run_synthesizer(
@@ -276,6 +319,12 @@ def run_synthesizer(
     """
     vps = resolve_view_point_ids(synthesizer, view_point_ids)
     weight_map = resolve_view_point_weights(synthesizer, view_point_ids)
+    matrices = compute_synthesis_matrices(
+        net=net,
+        synthesizer=synthesizer,
+        view_point_ids=view_point_ids,
+        local_priority=local_priority,
+    )
     if not vps:
         alts = {n.name: 0.0 for n in net.alternatives_cluster().nodes}
         return {
@@ -287,6 +336,7 @@ def run_synthesizer(
             "view_point_weights": {},
             "scores": alts,
             "ranks": _ranked_rows(alts),
+            "networks": [matrices],
         }
 
     weight_list = [weight_map[vp] for vp in vps]
@@ -317,6 +367,7 @@ def run_synthesizer(
         "view_point_weights": dict(weight_map),
         "scores": scores,
         "ranks": _ranked_rows(scores),
+        "networks": [matrices],
     }
 
 

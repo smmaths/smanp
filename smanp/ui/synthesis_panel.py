@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+from typing import Any
+
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QCheckBox,
     QComboBox,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -17,6 +22,8 @@ from PySide6.QtWidgets import (
     QSlider,
     QSpinBox,
     QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -110,6 +117,11 @@ class SynthesisPanel(QWidget):
         self._sub = "synthesizers"
         self._selected_id: str | None = None
         self._loading = False
+        self._expanded = False
+        self._last_result: dict[str, Any] | None = None
+        self._matrix_kind = "limit"
+        self._matrix_digits = 3
+        self._matrix_network_id: str | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -151,12 +163,13 @@ class SynthesisPanel(QWidget):
         lay = QHBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
+        self._synth_body_lay = lay
 
-        # List pane (scrollable so many synthesizers do not grow the window)
-        list_wrap = QWidget()
-        list_wrap.setFixedWidth(260)
-        list_wrap.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
-        list_lay = QVBoxLayout(list_wrap)
+        # List pane (fixed 260 — matches Analysis/Synthesis app layout)
+        self.list_wrap = QWidget()
+        self.list_wrap.setFixedWidth(260)
+        self.list_wrap.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        list_lay = QVBoxLayout(self.list_wrap)
         list_lay.setContentsMargins(16, 16, 16, 16)
         kicker = QLabel("Synthesizers")
         kicker.setObjectName("paneKicker")
@@ -182,12 +195,12 @@ class SynthesisPanel(QWidget):
         self.list_note.setObjectName("noteBox")
         self.list_note.setWordWrap(True)
         list_lay.addWidget(self.list_note)
-        lay.addWidget(list_wrap)
+        lay.addWidget(self.list_wrap)
 
-        # Editor pane
-        edit_scroll = QScrollArea()
-        edit_scroll.setWidgetResizable(True)
-        edit_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        # Editor pane (stretch=1 — largest)
+        self.edit_scroll = QScrollArea()
+        self.edit_scroll.setWidgetResizable(True)
+        self.edit_scroll.setFrameShape(QFrame.Shape.NoFrame)
         edit_inner = QWidget()
         self.edit_lay = QVBoxLayout(edit_inner)
         self.edit_lay.setContentsMargins(18, 16, 18, 24)
@@ -286,37 +299,49 @@ class SynthesisPanel(QWidget):
         self.remove_btn.clicked.connect(self._remove_synthesizer)
         self.edit_lay.addWidget(self.remove_btn, alignment=Qt.AlignmentFlag.AlignLeft)
         self.edit_lay.addStretch(1)
-        edit_scroll.setWidget(edit_inner)
-        lay.addWidget(edit_scroll, stretch=1)
+        self.edit_scroll.setWidget(edit_inner)
+        lay.addWidget(self.edit_scroll, stretch=1)
 
-        # Results pane (scrollable)
-        result_wrap = QWidget()
-        result_wrap.setMinimumWidth(280)
-        result_wrap.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
-        result_lay = QVBoxLayout(result_wrap)
+        # Results pane (preferred width; grows into Edit space when expanded)
+        self.result_wrap = QWidget()
+        self.result_wrap.setMinimumWidth(280)
+        self.result_wrap.setMaximumWidth(420)
+        self.result_wrap.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+        result_lay = QVBoxLayout(self.result_wrap)
         result_lay.setContentsMargins(18, 16, 18, 24)
+
+        head = QHBoxLayout()
+        head_text = QVBoxLayout()
         rk = QLabel("Results")
         rk.setObjectName("paneKicker")
-        result_lay.addWidget(rk)
+        head_text.addWidget(rk)
         self.result_title = QLabel("Alternative scores")
         self.result_title.setObjectName("sheetTitle")
-        result_lay.addWidget(self.result_title)
+        head_text.addWidget(self.result_title)
         self.result_meta = QLabel("")
         self.result_meta.setObjectName("sheetLead")
         self.result_meta.setWordWrap(True)
-        result_lay.addWidget(self.result_meta)
+        head_text.addWidget(self.result_meta)
+        head.addLayout(head_text, stretch=1)
+        self.expand_btn = QPushButton("Expand")
+        self.expand_btn.clicked.connect(self._toggle_expand)
+        head.addWidget(self.expand_btn, alignment=Qt.AlignmentFlag.AlignTop)
+        result_lay.addLayout(head)
 
-        result_scroll = QScrollArea()
-        result_scroll.setWidgetResizable(True)
-        result_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        result_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.result_scroll = QScrollArea()
+        self.result_scroll.setWidgetResizable(True)
+        self.result_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.result_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         result_inner = QWidget()
         self.score_host = QVBoxLayout(result_inner)
         self.score_host.setContentsMargins(0, 0, 0, 0)
         self.score_host.setSpacing(0)
-        result_scroll.setWidget(result_inner)
-        result_lay.addWidget(result_scroll, stretch=1)
-        lay.addWidget(result_wrap)
+        self.result_scroll.setWidget(result_inner)
+        result_lay.addWidget(self.result_scroll, stretch=1)
+        lay.addWidget(self.result_wrap)
+
+        esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), page)
+        esc.activated.connect(self._on_escape)
         return page
 
     def _choice_radio(self, title: str, hint: str, value: str) -> _Choice:
@@ -394,8 +419,12 @@ class SynthesisPanel(QWidget):
         synths = self.api.list_synthesizers()
         if not synths:
             return
+        previous = self._selected_id
         if self._selected_id is None or not any(s.id == self._selected_id for s in synths):
             self._selected_id = synths[0].id
+        if self._selected_id != previous:
+            self._expanded = False
+            self._apply_expand_layout()
         if self._sub == "compare":
             self._refresh_compare()
         else:
@@ -441,6 +470,10 @@ class SynthesisPanel(QWidget):
         self.list_host.addStretch(1)
 
     def _select(self, syn_id: str) -> None:
+        if syn_id != self._selected_id:
+            self._expanded = False
+            self._matrix_network_id = None
+            self._apply_expand_layout()
         self._selected_id = syn_id
         self._refresh_list()
         self._refresh_editor()
@@ -595,24 +628,58 @@ class SynthesisPanel(QWidget):
             )
         self._loading = False
 
-    def _refresh_results(self) -> None:
-        self._clear_layout(self.score_host)
-        syn = self._selected()
-        if syn is None:
+    def _apply_expand_layout(self) -> None:
+        self.edit_scroll.setVisible(not self._expanded)
+        if self._expanded:
+            self.result_wrap.setMaximumWidth(16777215)
+            self.result_wrap.setSizePolicy(
+                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+            )
+            self._synth_body_lay.setStretchFactor(self.result_wrap, 1)
+            self.expand_btn.setText("Collapse")
+            self.result_title.setText("Scores + matrices")
+        else:
+            self.result_wrap.setMaximumWidth(420)
+            self.result_wrap.setSizePolicy(
+                QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding
+            )
+            self._synth_body_lay.setStretchFactor(self.result_wrap, 0)
+            self.expand_btn.setText("Expand")
+            self.result_title.setText("Alternative scores")
+
+    def _toggle_expand(self) -> None:
+        if self._last_result is None:
             return
-        try:
-            result = self.api.synthesize(syn.id)
-        except Exception as exc:  # noqa: BLE001
-            err = QLabel(f"Could not synthesize: {exc}")
-            err.setObjectName("hintLabel")
-            err.setWordWrap(True)
-            self.score_host.addWidget(err)
-            return
-        self.result_meta.setText(_meta_for(self.api, syn))
-        rows = result["ranks"]
-        max_score = max((r["score"] for r in rows), default=1.0) or 1.0
-        for row in rows:
+        self._expanded = not self._expanded
+        self._apply_expand_layout()
+        self._refresh_results()
+
+    def _on_escape(self) -> None:
+        if self._expanded:
+            self._expanded = False
+            self._apply_expand_layout()
+            self._refresh_results()
+
+    def _score_list_widget(self, ranks: list[dict[str, Any]]) -> QWidget:
+        wrap = QWidget()
+        # Hug content height so expanded view does not stretch rows to match the matrix.
+        wrap.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        lay = QVBoxLayout(wrap)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        chips = QHBoxLayout()
+        pri = QLabel("Limit priorities")
+        pri.setStyleSheet(
+            "background:#e4f2ed;color:#0e6b56;font-weight:650;font-size:12px;"
+            "border-radius:999px;padding:3px 10px;"
+        )
+        chips.addWidget(pri)
+        chips.addStretch(1)
+        lay.addLayout(chips)
+        max_score = max((r["score"] for r in ranks), default=1.0) or 1.0
+        for row in ranks:
             item = QWidget()
+            item.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
             grid = QVBoxLayout(item)
             grid.setContentsMargins(0, 8, 0, 8)
             top = QHBoxLayout()
@@ -643,8 +710,226 @@ class SynthesisPanel(QWidget):
             line.setFrameShape(QFrame.Shape.HLine)
             line.setStyleSheet("color: #e2ddd4;")
             grid.addWidget(line)
-            self.score_host.addWidget(item)
-        self.score_host.addStretch(1)
+            lay.addWidget(item)
+        return wrap
+
+    def _matrix_heat(self, value: float, peak: float) -> QColor:
+        if value <= 0 or peak <= 0:
+            return QColor("#f3f1eb")
+        t = min(1.0, float(value) / peak)
+        alpha = int(20 + t * 110)
+        return QColor(14, 107, 86, alpha)
+
+    def _current_network_pack(self) -> dict[str, Any] | None:
+        if not self._last_result:
+            return None
+        nets = self._last_result.get("networks") or []
+        if not nets:
+            return None
+        nid = self._matrix_network_id
+        if nid:
+            for pack in nets:
+                if pack.get("network_id") == nid:
+                    return pack
+        self._matrix_network_id = nets[0].get("network_id")
+        return nets[0]
+
+    def _build_matrix_table(self, pack: dict[str, Any]) -> QTableWidget:
+        labels = list(pack.get("labels") or [])
+        kind = self._matrix_kind
+        data = pack.get(kind) or []
+        n = len(labels)
+        table = QTableWidget(n, n)
+        table.setObjectName("synthMatrix")
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        table.setHorizontalHeaderLabels(labels)
+        table.setVerticalHeaderLabels(labels)
+        peak = 0.0
+        for row in data:
+            for v in row:
+                peak = max(peak, float(v))
+        digits = self._matrix_digits
+        for i in range(n):
+            row = data[i] if i < len(data) else []
+            for j in range(n):
+                raw = float(row[j]) if j < len(row) else 0.0
+                text = "·" if raw == 0.0 else f"{raw:.{digits}f}"
+                item = QTableWidgetItem(text)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                item.setBackground(QBrush(self._matrix_heat(raw, peak)))
+                item.setToolTip(f"{labels[i]} ← {labels[j]}: {raw}")
+                table.setItem(i, j, item)
+        table.setMinimumHeight(min(420, 48 + n * 28))
+        return table
+
+    def _matrix_hint_text(self) -> str:
+        if self._matrix_kind == "limit":
+            return (
+                "Limit matrix · long-run priorities. Alternative scores come from "
+                "the Alternatives block (group-average locals path)."
+            )
+        if self._matrix_kind == "scaled":
+            return "Scaled supermatrix · unscaled blocks × cluster weights."
+        return "Unscaled · local priorities in destination blocks; · = no link."
+
+    def _build_expand_panel(self) -> QWidget:
+        wrap = QWidget()
+        lay = QVBoxLayout(wrap)
+        lay.setContentsMargins(0, 12, 0, 0)
+        lay.setSpacing(8)
+
+        toolbar = QHBoxLayout()
+        seg = QFrame()
+        seg.setObjectName("viewToggleWrap")
+        seg_lay = QHBoxLayout(seg)
+        seg_lay.setContentsMargins(2, 2, 2, 2)
+        seg_lay.setSpacing(0)
+        self.matrix_kind_group = QButtonGroup(wrap)
+        self.matrix_kind_group.setExclusive(True)
+        for key, label in (
+            ("limit", "Limit matrix"),
+            ("scaled", "Scaled"),
+            ("unscaled", "Unscaled"),
+        ):
+            btn = QPushButton(label)
+            btn.setObjectName("modeToggle")
+            btn.setCheckable(True)
+            btn.setChecked(key == self._matrix_kind)
+            btn.setProperty("matrix_kind", key)
+            self.matrix_kind_group.addButton(btn)
+            seg_lay.addWidget(btn)
+        self.matrix_kind_group.buttonClicked.connect(self._on_matrix_kind_clicked)
+        toolbar.addWidget(seg)
+
+        net_lab = QLabel("Network")
+        net_lab.setObjectName("fieldLabel")
+        toolbar.addWidget(net_lab)
+        self.matrix_net_combo = QComboBox()
+        nets = self._last_result.get("networks") or []
+        for pack in nets:
+            name = pack.get("network_name") or pack.get("network_id")
+            self.matrix_net_combo.addItem(str(name), pack.get("network_id"))
+        if self._matrix_network_id:
+            nix = self.matrix_net_combo.findData(self._matrix_network_id)
+            if nix >= 0:
+                self.matrix_net_combo.setCurrentIndex(nix)
+            elif nets:
+                self._matrix_network_id = nets[0].get("network_id")
+        elif nets:
+            self._matrix_network_id = nets[0].get("network_id")
+        self.matrix_net_combo.currentIndexChanged.connect(self._on_matrix_net_changed)
+        toolbar.addWidget(self.matrix_net_combo)
+
+        dig_lab = QLabel("Digits")
+        dig_lab.setObjectName("fieldLabel")
+        toolbar.addWidget(dig_lab)
+        self.matrix_digits_combo = QComboBox()
+        for d in (2, 3, 4):
+            self.matrix_digits_combo.addItem(str(d), d)
+        idx = self.matrix_digits_combo.findData(self._matrix_digits)
+        self.matrix_digits_combo.setCurrentIndex(max(0, idx))
+        self.matrix_digits_combo.currentIndexChanged.connect(self._on_matrix_digits_changed)
+        toolbar.addWidget(self.matrix_digits_combo)
+
+        copy_btn = QPushButton("Copy CSV")
+        copy_btn.clicked.connect(self._copy_matrix_csv)
+        toolbar.addWidget(copy_btn)
+        toolbar.addStretch(1)
+        lay.addLayout(toolbar)
+
+        hint = QLabel(self._matrix_hint_text())
+        hint.setObjectName("hintLabel")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+
+        pack = self._current_network_pack()
+        if pack is None:
+            lay.addWidget(QLabel("No matrix data."))
+        else:
+            lay.addWidget(self._build_matrix_table(pack), stretch=1)
+        return wrap
+
+    def _on_matrix_kind_clicked(self, btn: QPushButton) -> None:
+        kind = btn.property("matrix_kind")
+        if kind in ("limit", "scaled", "unscaled"):
+            self._matrix_kind = str(kind)
+            self._refresh_results()
+
+    def _on_matrix_net_changed(self, _index: int) -> None:
+        nid = self.matrix_net_combo.currentData()
+        if nid and nid != self._matrix_network_id:
+            self._matrix_network_id = str(nid)
+            self._refresh_results()
+
+    def _on_matrix_digits_changed(self, _index: int) -> None:
+        data = self.matrix_digits_combo.currentData()
+        if data is not None:
+            self._matrix_digits = int(data)
+            self._refresh_results()
+
+    def _copy_matrix_csv(self) -> None:
+        pack = self._current_network_pack()
+        if pack is None:
+            return
+        labels = list(pack.get("labels") or [])
+        data = pack.get(self._matrix_kind) or []
+        lines = ["," + ",".join(labels)]
+        for i, lab in enumerate(labels):
+            row = data[i] if i < len(data) else []
+            cells = [
+                f"{float(row[j]):.{self._matrix_digits}f}" if j < len(row) else "0"
+                for j in range(len(labels))
+            ]
+            lines.append(lab + "," + ",".join(cells))
+        QApplication.clipboard().setText("\n".join(lines))
+
+    def _refresh_results(self) -> None:
+        self._clear_layout(self.score_host)
+        syn = self._selected()
+        if syn is None:
+            self._last_result = None
+            self.expand_btn.setEnabled(False)
+            return
+        try:
+            result = self.api.synthesize(syn.id)
+        except Exception as exc:  # noqa: BLE001
+            self._last_result = None
+            self.expand_btn.setEnabled(False)
+            err = QLabel(f"Could not synthesize: {exc}")
+            err.setObjectName("hintLabel")
+            err.setWordWrap(True)
+            self.score_host.addWidget(err)
+            return
+        self._last_result = result
+        self.expand_btn.setEnabled(True)
+        self.result_meta.setText(_meta_for(self.api, syn))
+        self._apply_expand_layout()
+
+        ranks = result.get("ranks") or []
+        if self._expanded:
+            row = QWidget()
+            row_lay = QHBoxLayout(row)
+            row_lay.setContentsMargins(0, 0, 0, 0)
+            row_lay.setSpacing(16)
+            row_lay.setAlignment(Qt.AlignmentFlag.AlignTop)
+            scores = self._score_list_widget(ranks)
+            scores.setMaximumWidth(280)
+            row_lay.addWidget(scores, 0, Qt.AlignmentFlag.AlignTop)
+            row_lay.addWidget(self._build_expand_panel(), stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
+            self.score_host.addWidget(row, stretch=1)
+        else:
+            self.score_host.addWidget(self._score_list_widget(ranks))
+            hint = QLabel(
+                "Expand hides Edit and widens Results so you can inspect "
+                "Limit / Scaled / Unscaled matrices. Esc collapses."
+            )
+            hint.setObjectName("hintLabel")
+            hint.setWordWrap(True)
+            self.score_host.addWidget(hint)
+            self.score_host.addStretch(1)
 
     def _refresh_compare(self) -> None:
         if self._loading:
