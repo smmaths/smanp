@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SMAnp mock · Rail option 2 — leading indicator</title>
+  <style>
+    :root {
+      --bg: #f7f6f3;
+      --ink: #1d2430;
+      --muted: #6e675f;
+      --line: #e2ddd4;
+      --rail: #1d2430;
+      --rail-muted: #c9c3b8;
+      --teal: #0e6b56;
+      --white: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+    body { display: flex; flex-direction: column; min-height: 100%; }
+    .banner {
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px;
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      flex: 0 0 auto;
+    }
+    .banner strong { font-weight: 650; }
+    .banner span { color: var(--muted); font-size: 12px; }
+    .shell { display: flex; flex: 1; min-height: 0; }
+
+    .rail {
+      width: 84px;
+      background: var(--rail);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 0 0 auto;
+    }
+    .rail-btn {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--rail-muted);
+      border-radius: 10px;
+      padding: 8px 4px 6px;
+      min-height: 64px;
+      cursor: pointer;
+      font: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .rail-btn svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .rail-btn .lbl { font-size: 10px; line-height: 1.15; text-align: center; max-width: 72px; }
+    .rail-btn:hover { background: rgba(255, 255, 255, 0.06); }
+    /* Option 2: leading indicator + flat glass wash (no raised/bubble shadow) */
+    .rail-btn.on {
+      color: #ffffff;
+      font-weight: 650;
+      background: linear-gradient(
+        165deg,
+        rgba(255, 255, 255, 0.20) 0%,
+        rgba(255, 255, 255, 0.08) 45%,
+        rgba(255, 255, 255, 0.05) 100%
+      );
+      backdrop-filter: blur(12px) saturate(1.25);
+      -webkit-backdrop-filter: blur(12px) saturate(1.25);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .rail-btn.on::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--teal);
+      z-index: 1;
+    }
+    .rail-btn.on svg { stroke-width: 2.1; }
+    .rail-btn.on .lbl { position: relative; z-index: 1; }
+    .rail-spacer { flex: 1; }
+
+    .stage {
+      flex: 1;
+      padding: 24px 28px;
+      min-width: 0;
+    }
+    .stage h1 { margin: 0 0 6px; font-size: 22px; font-weight: 650; }
+    .stage p { margin: 0; color: var(--muted); max-width: 42rem; }
+    .callout {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border: 1px solid #e5d5b0;
+      background: #f6edd9;
+      border-radius: 12px;
+      color: #8a5a12;
+      font-size: 12px;
+      max-width: 36rem;
+    }
+    .callout b { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>Option 2 · Leading indicator + glass</strong>
+    <span>Teal edge bar plus a flat frosted glass wash over the icon—no raised bubble or drop shadow.</span>
+  </div>
+  <div class="shell">
+    <nav class="rail" id="rail" aria-label="Stages"></nav>
+    <main class="stage">
+      <h1 id="title">Structure</h1>
+      <p id="lead">Click another rail item to see the leading indicator move. Selection is a positional mark, not a light plate on the dark tray.</p>
+      <div class="callout">
+        <b>What to notice:</b> selection stays flush with the rail. The glass is only a frosted wash + thin inset rim; the teal bar is the “you are here” mark.
+      </div>
+    </main>
+  </div>
+  <script>
+    const STAGES = [
+      { id: "setup", label: "Setup", path: "M6 8h16M6 14h16M6 20h10" },
+      { id: "structure", label: "Structure", path: "M8 6h8v6H8zM6 16h12v4H6zM10 12v4" },
+      { id: "data", label: "Data", path: "M5 7h14v3H5zM5 12h14v3H5zM5 17h9v3H5z" },
+      { id: "synthesis", label: "Synthesis", path: "M7 18V9l5-4 5 4v9M10 18v-5h4v5" },
+      { id: "analysis", label: "Analysis", path: "M6 18V11M12 18V7M18 18v-8" },
+      { id: "reports", label: "Reports", path: "M7 5h10v16H7zM10 9h4M10 13h4M10 17h3" },
+    ];
+    let active = "structure";
+    const leads = {
+      setup: "Context, alternatives, and view points.",
+      structure: "Clusters, nodes, and connections.",
+      data: "Comparisons and judgments.",
+      synthesis: "Limit priorities and synthesizer settings.",
+      analysis: "Saved analyses and sensitivity.",
+      reports: "Exports and narratives (later).",
+    };
+    function render() {
+      const rail = document.getElementById("rail");
+      rail.innerHTML = STAGES.map((s) => `
+        <button type="button" class="rail-btn${s.id === active ? " on" : ""}" data-id="${s.id}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s.path}" /></svg>
+          <span class="lbl">${s.label}</span>
+        </button>
+      `).join("") + '<div class="rail-spacer"></div>';
+      document.getElementById("title").textContent = STAGES.find((s) => s.id === active).label;
+      document.getElementById("lead").textContent = leads[active] + " Click another rail item to preview selection.";
+      rail.querySelectorAll(".rail-btn").forEach((btn) => {
+        btn.addEventListener("click", () => { active = btn.dataset.id; render(); });
+      });
+    }
+    render();
+  </script>
+</body>
+</html>

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QIcon, QMouseEvent, QPixmap
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 
 class RailButton(QWidget):
-    """Centered icon-over-label control matching the HTML rail mock."""
+    """Centered icon-over-label control; selected = flat glass wash + teal leading bar."""
 
     clicked = Signal()
 
@@ -21,6 +21,7 @@ class RailButton(QWidget):
         self._checked = False
         self._checkable = False
         self._auto_exclusive = False
+        self._hovered = False
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 6, 4, 4)
@@ -31,12 +32,13 @@ class RailButton(QWidget):
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.icon_label.setFixedSize(30, 30)
         self.icon_label.setScaledContents(False)
+        self.icon_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         lay.addWidget(self.icon_label, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self.text_label = QLabel(label)
         self.text_label.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         self.text_label.setWordWrap(True)
-        self.text_label.setStyleSheet("font-size: 10px; background: transparent;")
+        self.text_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         lay.addWidget(self.text_label, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self.setIcon(icon)
@@ -51,6 +53,7 @@ class RailButton(QWidget):
     def setChecked(self, checked: bool) -> None:
         self._checked = checked
         self._apply_style()
+        self.update()
 
     def isChecked(self) -> bool:
         return self._checked
@@ -69,6 +72,16 @@ class RailButton(QWidget):
             )
         self.icon_label.setPixmap(pix)
 
+    def enterEvent(self, event) -> None:  # noqa: ANN001 - Qt signature
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: ANN001 - Qt signature
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
             if self._checkable:
@@ -82,15 +95,39 @@ class RailButton(QWidget):
             self.clicked.emit()
         super().mouseReleaseEvent(event)
 
-    def _apply_style(self) -> None:
+    def paintEvent(self, event: QPaintEvent) -> None:
+        del event
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        path = QPainterPath()
+        path.addRoundedRect(rect, 10.0, 10.0)
+
         if self._checked:
-            self.setStyleSheet(
-                "QWidget#railButton { background: #2c3544; border-radius: 10px; color: white; }"
-                "QLabel { color: white; background: transparent; }"
+            # Flat frosted glass wash (no drop shadow / raised bubble).
+            grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
+            grad.setColorAt(0.0, QColor(255, 255, 255, 51))  # ~0.20
+            grad.setColorAt(0.45, QColor(255, 255, 255, 20))  # ~0.08
+            grad.setColorAt(1.0, QColor(255, 255, 255, 13))  # ~0.05
+            painter.fillPath(path, grad)
+            painter.setPen(QColor(255, 255, 255, 31))  # ~0.12 inset rim
+            painter.drawPath(path)
+            # Teal leading indicator
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#0e6b56"))
+            bar = QRectF(0.0, 10.0, 3.0, max(8.0, self.height() - 20.0))
+            painter.drawRoundedRect(bar, 1.5, 1.5)
+        elif self._hovered:
+            painter.fillPath(path, QColor(255, 255, 255, 15))  # ~0.06
+
+    def _apply_style(self) -> None:
+        # Background is painted; stylesheet only colors the label text.
+        if self._checked:
+            self.text_label.setStyleSheet(
+                "font-size: 10px; font-weight: 650; color: #ffffff; background: transparent;"
             )
         else:
-            self.setStyleSheet(
-                "QWidget#railButton { background: transparent; border-radius: 10px; color: #c9c3b8; }"
-                "QWidget#railButton:hover { background: #2c3544; }"
-                "QLabel { color: #c9c3b8; background: transparent; }"
+            self.text_label.setStyleSheet(
+                "font-size: 10px; font-weight: 500; color: #c9c3b8; background: transparent;"
             )
+        self.setStyleSheet("QWidget#railButton { background: transparent; }")
