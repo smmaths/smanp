@@ -115,6 +115,30 @@ smanp_fetch_python() {
   fi
 }
 
+# Replace pip console scripts with relocatable wrappers (shebangs otherwise
+# bake in the staging path, e.g. /tmp/.../bin/python3).
+smanp_fix_unix_entrypoints() {
+  local dest="${1:?dest}"
+  local bindir="$dest/bin"
+  [[ -d "$bindir" ]] || return 0
+  if [[ -f "$bindir/smanp" ]]; then
+    cat > "$bindir/smanp" <<'EOF'
+#!/bin/sh
+HERE="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
+exec "$HERE/python3" -m smanp.cli.main "$@"
+EOF
+    chmod 755 "$bindir/smanp"
+  fi
+  if [[ -f "$bindir/smanp-ui" ]]; then
+    cat > "$bindir/smanp-ui" <<'EOF'
+#!/bin/sh
+HERE="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
+exec "$HERE/python3" -m smanp.ui.app "$@"
+EOF
+    chmod 755 "$bindir/smanp-ui"
+  fi
+}
+
 # Install the local smanp project into an embedded Python prefix at DEST.
 smanp_pip_install_project() {
   local dest="${1:?dest}"
@@ -125,6 +149,7 @@ smanp_pip_install_project() {
   "$py" -m ensurepip --upgrade 2>/dev/null || true
   "$py" -m pip install -U pip wheel
   "$py" -m pip install --no-cache-dir "$root"
+  smanp_fix_unix_entrypoints "$dest"
 }
 
 # Materialize app-icon.png inside site-packages after install.

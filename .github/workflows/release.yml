@@ -29,7 +29,8 @@ jobs:
 
       - name: Smoke CLI
         run: |
-          sudo dpkg -i dist/smanp_*.deb || sudo apt-get install -f -y
+          sudo dpkg -i dist/smanp_*.deb || true
+          sudo apt-get install -f -y
           smanp --help
           EXAMPLE=$(ls /usr/share/smanp/examples/*.smanp | head -n1)
           smanp info "$EXAMPLE"

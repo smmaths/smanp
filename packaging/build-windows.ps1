@@ -124,13 +124,14 @@ set "PATH=%RUNTIME%;%RUNTIME%\Scripts;%PATH%"
 "@ | Set-Content -Encoding ASCII -Path $Bat
 
     # CLI wrappers
+    # Use -m so launchers stay relocatable (pip .exe scripts embed build paths).
     @"
 @echo off
 setlocal
 set "ROOT=%~dp0.."
 set "RUNTIME=%ROOT%\runtime"
 set "PATH=%RUNTIME%;%RUNTIME%\Scripts;%PATH%"
-"%RUNTIME%\Scripts\smanp.exe" %*
+"%RUNTIME%\python.exe" -m smanp.cli.main %*
 "@ | Set-Content -Encoding ASCII -Path (Join-Path $StageRoot "bin\smanp.cmd")
 
     @"
@@ -139,7 +140,7 @@ setlocal
 set "ROOT=%~dp0.."
 set "RUNTIME=%ROOT%\runtime"
 set "PATH=%RUNTIME%;%RUNTIME%\Scripts;%PATH%"
-"%RUNTIME%\Scripts\smanp-ui.exe" %*
+"%RUNTIME%\python.exe" -m smanp.ui.app %*
 "@ | Set-Content -Encoding ASCII -Path (Join-Path $StageRoot "bin\smanp-ui.cmd")
 
     Copy-Examples (Join-Path $StageRoot "examples")
@@ -168,8 +169,8 @@ This build is unsigned. Windows SmartScreen may warn on first run; choose More i
     Compress-Archive -Path $StageRoot -DestinationPath $ZipPath -CompressionLevel Optimal
     Write-Host "Built $ZipPath"
 
-    # Smoke CLI
-    & (Join-Path $Scripts "smanp.exe") --help | Out-Null
+    # Smoke CLI via relocatable launcher
+    & $Python -m smanp.cli.main --help | Out-Null
     Write-Host "Smoke: smanp --help OK"
 }
 finally {
