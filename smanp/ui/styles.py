@@ -363,6 +363,10 @@ QFrame#altSwatch {
   background: #e6eef8;
   border-radius: 8px;
 }
+QFrame#vpSwatch {
+  background: #e5f2ea;
+  border-radius: 8px;
+}
 QLabel#altCardName {
   font-size: 15px;
   font-weight: 700;

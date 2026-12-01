@@ -109,20 +109,46 @@ class DecisionAPI:
 
     # --- view points ---
 
-    def add_view_point(self, name: str) -> ViewPoint:
+    def add_view_point(self, name: str, description: str = "") -> ViewPoint:
         self.decision.ensure_unique_view_point_name(name)
-        vp = ViewPoint(id=new_id("vp_"), name=name)
+        vp = ViewPoint(id=new_id("vp_"), name=name, description=description)
         self.decision.view_points.append(vp)
         return vp
 
     def rename_view_point(self, vp_id: str, name: str) -> ViewPoint:
-        self.decision.ensure_unique_view_point_name(name, exclude_id=vp_id)
+        return self.update_view_point(vp_id, name=name)
+
+    def update_view_point(
+        self,
+        vp_id: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+    ) -> ViewPoint:
         vp = self.decision.view_point(vp_id)
-        vp.name = name
+        if name is not None:
+            self.decision.ensure_unique_view_point_name(name, exclude_id=vp_id)
+            vp.name = name
+        if description is not None:
+            vp.description = description
         return vp
+
+    def reorder_view_points(self, ordered_ids: list[str]) -> None:
+        by_id = {vp.id: vp for vp in self.decision.view_points}
+        if set(ordered_ids) != set(by_id):
+            raise ValueError("ordered_ids must list each view point exactly once")
+        self.decision.view_points = [by_id[i] for i in ordered_ids]
+
+    def viewpoint_attachments(self, vp_id: str) -> list[AttachmentRef]:
+        owner = f"vp:{vp_id}"
+        return [a for a in self.decision.attachments if a.owner == owner]
 
     def remove_view_point(self, vp_id: str) -> None:
         self.decision.view_point(vp_id)
+        owner = f"vp:{vp_id}"
+        for att in list(self.decision.attachments):
+            if att.owner == owner:
+                self.remove_attachment(att.id)
         self.decision.view_points = [vp for vp in self.decision.view_points if vp.id != vp_id]
         for net in self.decision.networks.values():
             for key, by_vp in list(net.judgments.items()):

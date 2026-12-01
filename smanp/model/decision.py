@@ -11,13 +11,18 @@ from smanp.model.network import Network
 class ViewPoint:
     id: str
     name: str
+    description: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "name": self.name}
+        return {"id": self.id, "name": self.name, "description": self.description}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ViewPoint:
-        return cls(id=str(data["id"]), name=str(data["name"]))
+        return cls(
+            id=str(data["id"]),
+            name=str(data["name"]),
+            description=str(data.get("description", "")),
+        )
 
 
 @dataclass
@@ -25,7 +30,7 @@ class DocumentRef:
     id: str
     title: str
     role: str  # setup | report
-    owner: str  # model | alt:<node_id> | doc:<id>
+    owner: str  # model | alt:<node_id> | vp:<id> | doc:<id>
     filename: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -53,7 +58,7 @@ class AttachmentRef:
     id: str
     title: str
     role: str
-    owner: str
+    owner: str  # model | alt:<node_id> | vp:<id> | doc:<id>
     original_filename: str
 
     def to_dict(self) -> dict[str, Any]:

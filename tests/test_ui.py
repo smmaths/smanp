@@ -37,6 +37,22 @@ def test_add_alternative(window, qtbot) -> None:
     assert window.setup_panel.alt_empty.isHidden()
 
 
+def test_view_points_list_detail(window, qtbot) -> None:
+    window.show_stage("setup")
+    window.setup_panel.show_sub("viewpoints")
+    # Seeded Default view point is already present.
+    assert window.setup_panel.vp_list_host.count() >= 2
+    vp = window.api.add_view_point("Operations", "Ops lens")
+    window.setup_panel.refresh()
+    assert window.setup_panel._selected_vp_id is not None
+    assert not window.setup_panel.vp_detail.isHidden()
+    window.setup_panel._select_vp(vp.id)
+    assert window.setup_panel.vp_name.text() == "Operations"
+    window.setup_panel.vp_desc_edit.setPlainText("Updated **markdown**")
+    window.setup_panel._flush_vp_fields()
+    assert window.api.decision.view_point(vp.id).description.startswith("Updated")
+
+
 def test_connect_nodes_on_canvas(window, qtbot) -> None:
     api = window.api
     costs = api.add_cluster("Costs", x=40, y=40)

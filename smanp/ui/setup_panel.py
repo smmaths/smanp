@@ -30,6 +30,7 @@ from smanp.library import DecisionAPI
 from smanp.ui.widgets import add_button
 
 ALT_MIME = "application/x-smanp-alt-id"
+VP_MIME = "application/x-smanp-vp-id"
 LIST_MIN_WIDTH = 220
 LIST_DEFAULT_WIDTH = 280
 
@@ -43,24 +44,28 @@ def _plain_from_markdown(md: str) -> str:
     return text
 
 
-class AltCard(QFrame):
-    """Selectable, draggable alternative row for the Setup list."""
+class SetupListCard(QFrame):
+    """Selectable, draggable Setup list row (alternatives or view points)."""
 
     selected = Signal(str)
     reorder_requested = Signal(str, str)  # from_id, to_id
 
     def __init__(
         self,
-        node_id: str,
+        item_id: str,
         name: str,
         description: str,
         *,
         has_files: bool,
         checked: bool,
+        mime_type: str,
+        swatch_object_name: str = "altSwatch",
         parent=None,
     ) -> None:
         super().__init__(parent)
-        self.node_id = node_id
+        self.item_id = item_id
+        self.node_id = item_id  # alias used by alternatives helpers
+        self._mime_type = mime_type
         self._press_pos = None
         self.setObjectName("altCard")
         self.setProperty("selected", "true" if checked else "false")
@@ -77,7 +82,7 @@ class AltCard(QFrame):
         root.addWidget(grip, alignment=Qt.AlignmentFlag.AlignVCenter)
 
         swatch = QFrame()
-        swatch.setObjectName("altSwatch")
+        swatch.setObjectName(swatch_object_name)
         swatch.setFixedSize(28, 28)
         root.addWidget(swatch, alignment=Qt.AlignmentFlag.AlignTop)
 
@@ -109,7 +114,7 @@ class AltCard(QFrame):
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self._press_pos = event.position().toPoint()
-            self.selected.emit(self.node_id)
+            self.selected.emit(self.item_id)
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
@@ -120,7 +125,7 @@ class AltCard(QFrame):
         ):
             drag = QDrag(self)
             mime = QMimeData()
-            mime.setData(ALT_MIME, self.node_id.encode("utf-8"))
+            mime.setData(self._mime_type, self.item_id.encode("utf-8"))
             drag.setMimeData(mime)
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             drag.exec(Qt.DropAction.MoveAction)
@@ -134,7 +139,7 @@ class AltCard(QFrame):
         super().mouseReleaseEvent(event)
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
-        if event.mimeData().hasFormat(ALT_MIME):
+        if event.mimeData().hasFormat(self._mime_type):
             event.acceptProposedAction()
             self.setProperty("dragOver", "true")
             self.style().unpolish(self)
@@ -152,12 +157,16 @@ class AltCard(QFrame):
         self.setProperty("dragOver", "false")
         self.style().unpolish(self)
         self.style().polish(self)
-        raw = bytes(event.mimeData().data(ALT_MIME)).decode("utf-8")
-        if raw and raw != self.node_id:
-            self.reorder_requested.emit(raw, self.node_id)
+        raw = bytes(event.mimeData().data(self._mime_type)).decode("utf-8")
+        if raw and raw != self.item_id:
+            self.reorder_requested.emit(raw, self.item_id)
             event.acceptProposedAction()
         else:
             event.ignore()
+
+
+# Back-compat alias used in older references during transition.
+AltCard = SetupListCard
 
 
 class SetupPanel(QWidget):
@@ -170,6 +179,9 @@ class SetupPanel(QWidget):
         self._selected_alt_id: str | None = None
         self._desc_mode = "edit"
         self._loading_alt = False
+        self._selected_vp_id: str | None = None
+        self._vp_desc_mode = "edit"
+        self._loading_vp = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -506,12 +518,14 @@ class SetupPanel(QWidget):
             self._selected_alt_id = alts[0].id if alts else None
         for node in alts:
             has_files = bool(self.api.alternative_attachments(node.id))
-            card = AltCard(
+            card = SetupListCard(
                 node.id,
                 node.name,
                 node.description,
                 has_files=has_files,
                 checked=node.id == self._selected_alt_id,
+                mime_type=ALT_MIME,
+                swatch_object_name="altSwatch",
             )
             card.selected.connect(self._select_alt)
             card.reorder_requested.connect(self._reorder_alt)
@@ -619,7 +633,7 @@ class SetupPanel(QWidget):
             return
         for i in range(self.alt_list_host.count() - 1):
             w = self.alt_list_host.itemAt(i).widget()
-            if isinstance(w, AltCard) and w.node_id == node.id:
+            if isinstance(w, SetupListCard) and w.item_id == node.id:
                 title = w.findChild(QLabel, "altCardName")
                 if title is not None:
                     title.setText(label)
@@ -643,7 +657,7 @@ class SetupPanel(QWidget):
         # Update selected card meta without full rebuild when possible.
         for i in range(self.alt_list_host.count() - 1):
             w = self.alt_list_host.itemAt(i).widget()
-            if isinstance(w, AltCard) and w.node_id == node.id:
+            if isinstance(w, SetupListCard) and w.item_id == node.id:
                 meta = w.findChild(QLabel, "altCardMeta")
                 if meta is not None:
                     meta.setText(
@@ -711,32 +725,415 @@ class SetupPanel(QWidget):
         self._refresh_alt_list()
 
     def _build_viewpoints(self) -> QWidget:
-        page, lay = self._sheet(
-            "View Points",
-            "A unique name. It may be a person or a label. Every view point uses the same method for a comparison.",
-            add_tooltip="Add view point",
-            on_add=self._add_vp,
+        page = QWidget()
+        outer = QHBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self.vp_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.vp_splitter.setObjectName("altSplitter")
+        self.vp_splitter.setChildrenCollapsible(False)
+        outer.addWidget(self.vp_splitter)
+
+        list_wrap = QWidget()
+        list_wrap.setObjectName("altListPane")
+        list_wrap.setMinimumWidth(LIST_MIN_WIDTH)
+        list_lay = QVBoxLayout(list_wrap)
+        list_lay.setContentsMargins(16, 16, 16, 16)
+        list_lay.setSpacing(10)
+        head = QHBoxLayout()
+        head.setContentsMargins(0, 0, 0, 0)
+        head.setSpacing(8)
+        kicker = QLabel("View Points")
+        kicker.setObjectName("altListTitle")
+        head.addWidget(kicker)
+        head.addStretch(1)
+        self.vp_add_btn = QPushButton("+New")
+        self.vp_add_btn.setObjectName("primaryButton")
+        self.vp_add_btn.setToolTip("Add view point")
+        self.vp_add_btn.clicked.connect(self._add_vp)
+        head.addWidget(self.vp_add_btn)
+        list_lay.addLayout(head)
+
+        list_scroll = QScrollArea()
+        list_scroll.setWidgetResizable(True)
+        list_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        list_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        list_inner = QWidget()
+        self.vp_list_host = QVBoxLayout(list_inner)
+        self.vp_list_host.setContentsMargins(0, 0, 0, 0)
+        self.vp_list_host.setSpacing(8)
+        self.vp_list_host.addStretch(1)
+        list_scroll.setWidget(list_inner)
+        list_lay.addWidget(list_scroll, stretch=1)
+        hint = QLabel(
+            "A unique name for a judging perspective. Drag to reorder; select one to edit."
         )
-        self.vp_list = QListWidget()
-        lay.addWidget(self.vp_list, stretch=1)
+        hint.setObjectName("hintLabel")
+        hint.setWordWrap(True)
+        list_lay.addWidget(hint)
+        self.vp_splitter.addWidget(list_wrap)
+
+        edit_scroll = QScrollArea()
+        edit_scroll.setWidgetResizable(True)
+        edit_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        edit_inner = QWidget()
+        self.vp_edit_lay = QVBoxLayout(edit_inner)
+        self.vp_edit_lay.setContentsMargins(18, 16, 18, 24)
+        self.vp_edit_lay.setSpacing(8)
+
+        self.vp_empty = QWidget()
+        empty_lay = QVBoxLayout(self.vp_empty)
+        empty_lay.setContentsMargins(0, 12, 0, 0)
+        empty_title = QLabel("No view points yet")
+        empty_title.setObjectName("sheetTitle")
+        empty_lay.addWidget(empty_title)
+        empty_lead = QLabel(
+            "Add the perspectives that will judge this decision. Each needs a clear name "
+            "and enough description for others to understand whose lens it is."
+        )
+        empty_lead.setObjectName("sheetLead")
+        empty_lead.setWordWrap(True)
+        empty_lay.addWidget(empty_lead)
+        empty_add = QPushButton("+ New view point")
+        empty_add.setObjectName("primaryButton")
+        empty_add.clicked.connect(self._add_vp)
+        empty_lay.addWidget(empty_add, alignment=Qt.AlignmentFlag.AlignLeft)
+        empty_lay.addStretch(1)
+        self.vp_edit_lay.addWidget(self.vp_empty)
+
+        self.vp_detail = QWidget()
+        detail_lay = QVBoxLayout(self.vp_detail)
+        detail_lay.setContentsMargins(0, 0, 0, 0)
+        detail_lay.setSpacing(8)
+
+        self.vp_title = QLabel("View point")
+        self.vp_title.setObjectName("sheetTitle")
+        detail_lay.addWidget(self.vp_title)
+        self.vp_lead = QLabel(
+            "Edit this view point. Attachments here belong to this perspective only; "
+            "decision-wide files stay under the Attachments substep."
+        )
+        self.vp_lead.setObjectName("sheetLead")
+        self.vp_lead.setWordWrap(True)
+        detail_lay.addWidget(self.vp_lead)
+
+        name_label = QLabel("Name")
+        name_label.setObjectName("fieldLabel")
+        detail_lay.addWidget(name_label)
+        self.vp_name = QLineEdit()
+        self.vp_name.textEdited.connect(self._on_vp_name_edited)
+        self.vp_name.editingFinished.connect(self._save_vp_fields)
+        detail_lay.addWidget(self.vp_name)
+
+        desc_head = QHBoxLayout()
+        desc_head.setContentsMargins(0, 4, 0, 0)
+        desc_label = QLabel("Description")
+        desc_label.setObjectName("fieldLabel")
+        desc_head.addWidget(desc_label)
+        desc_head.addStretch(1)
+        self.vp_desc_view_btn = QPushButton("View")
+        self.vp_desc_view_btn.setObjectName("modeToggle")
+        self.vp_desc_view_btn.setCheckable(True)
+        self.vp_desc_edit_btn = QPushButton("Edit")
+        self.vp_desc_edit_btn.setObjectName("modeToggle")
+        self.vp_desc_edit_btn.setCheckable(True)
+        self.vp_desc_view_btn.clicked.connect(lambda: self._set_vp_desc_mode("view"))
+        self.vp_desc_edit_btn.clicked.connect(lambda: self._set_vp_desc_mode("edit"))
+        desc_head.addWidget(self.vp_desc_view_btn)
+        desc_head.addWidget(self.vp_desc_edit_btn)
+        detail_lay.addLayout(desc_head)
+
+        self.vp_desc_edit = QPlainTextEdit()
+        self.vp_desc_edit.setMinimumHeight(120)
+        self.vp_desc_edit.textChanged.connect(self._on_vp_desc_edited)
+        self.vp_desc_view = QTextBrowser()
+        self.vp_desc_view.setMinimumHeight(120)
+        self.vp_desc_stack = QStackedWidget()
+        self.vp_desc_stack.addWidget(self.vp_desc_edit)
+        self.vp_desc_stack.addWidget(self.vp_desc_view)
+        detail_lay.addWidget(self.vp_desc_stack)
+        desc_hint = QLabel(
+            "Markdown is fine. Enough for others to understand this perspective’s "
+            "priorities and constraints."
+        )
+        desc_hint.setObjectName("hintLabel")
+        desc_hint.setWordWrap(True)
+        detail_lay.addWidget(desc_hint)
+
+        files_kicker = QLabel("Attachments")
+        files_kicker.setObjectName("paneKicker")
+        detail_lay.addWidget(files_kicker)
+        files_lead = QLabel(
+            "Files for this view point (notes, scoring rubrics, interview write-ups)."
+        )
+        files_lead.setObjectName("hintLabel")
+        files_lead.setWordWrap(True)
+        detail_lay.addWidget(files_lead)
+        self.vp_files_host = QVBoxLayout()
+        self.vp_files_host.setSpacing(8)
+        detail_lay.addLayout(self.vp_files_host)
+        self.vp_add_file_btn = QPushButton("+ Add file")
+        self.vp_add_file_btn.setObjectName("ghostButton")
+        self.vp_add_file_btn.clicked.connect(self._add_vp_file)
+        detail_lay.addWidget(self.vp_add_file_btn, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        actions = QHBoxLayout()
+        self.vp_remove_btn = QPushButton("Remove view point")
+        self.vp_remove_btn.clicked.connect(self._remove_vp)
+        actions.addWidget(self.vp_remove_btn)
+        actions.addStretch(1)
+        detail_lay.addLayout(actions)
+        detail_lay.addStretch(1)
+
+        self.vp_edit_lay.addWidget(self.vp_detail)
+        self.vp_edit_lay.addStretch(1)
+        edit_scroll.setWidget(edit_inner)
+        self.vp_splitter.addWidget(edit_scroll)
+        self.vp_splitter.setStretchFactor(0, 0)
+        self.vp_splitter.setStretchFactor(1, 1)
+        self.vp_splitter.setSizes([LIST_DEFAULT_WIDTH, 640])
+        self._set_vp_desc_mode("edit")
         return page
+
+    def _set_vp_desc_mode(self, mode: str) -> None:
+        self._vp_desc_mode = mode
+        self.vp_desc_edit_btn.setChecked(mode == "edit")
+        self.vp_desc_view_btn.setChecked(mode == "view")
+        if mode == "view":
+            html = markdown.markdown(self.vp_desc_edit.toPlainText())
+            self.vp_desc_view.setHtml(html)
+            self.vp_desc_stack.setCurrentIndex(1)
+        else:
+            self.vp_desc_stack.setCurrentIndex(0)
+
+    def _selected_vp(self):
+        if self._selected_vp_id is None:
+            return None
+        try:
+            return self.api.decision.view_point(self._selected_vp_id)
+        except KeyError:
+            return None
+
+    def _refresh_vp_list(self) -> None:
+        while self.vp_list_host.count() > 1:
+            item = self.vp_list_host.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+        vps = self.api.decision.view_points
+        if self._selected_vp_id is None or not any(vp.id == self._selected_vp_id for vp in vps):
+            self._selected_vp_id = vps[0].id if vps else None
+        for vp in vps:
+            has_files = bool(self.api.viewpoint_attachments(vp.id))
+            card = SetupListCard(
+                vp.id,
+                vp.name,
+                vp.description,
+                has_files=has_files,
+                checked=vp.id == self._selected_vp_id,
+                mime_type=VP_MIME,
+                swatch_object_name="vpSwatch",
+            )
+            card.selected.connect(self._select_vp)
+            card.reorder_requested.connect(self._reorder_vp)
+            self.vp_list_host.insertWidget(self.vp_list_host.count() - 1, card)
+
+    def _select_vp(self, vp_id: str) -> None:
+        if self._selected_vp_id == vp_id:
+            return
+        self._flush_vp_fields()
+        self._selected_vp_id = vp_id
+        self._refresh_vp_list()
+        self._refresh_vp_detail()
+
+    def _reorder_vp(self, from_id: str, to_id: str) -> None:
+        ids = [vp.id for vp in self.api.decision.view_points]
+        if from_id not in ids or to_id not in ids or from_id == to_id:
+            return
+        ids.remove(from_id)
+        ids.insert(ids.index(to_id), from_id)
+        try:
+            self.api.reorder_view_points(ids)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Reorder view points", str(exc))
+            return
+        self.changed.emit()
+        self._refresh_vp_list()
+
+    def _refresh_vp_detail(self) -> None:
+        vps = self.api.decision.view_points
+        vp = self._selected_vp()
+        self.vp_empty.setVisible(not vps)
+        self.vp_detail.setVisible(bool(vps) and vp is not None)
+        if not vps or vp is None:
+            return
+        self._loading_vp = True
+        self.vp_title.setText(vp.name or "Untitled")
+        self.vp_name.setText(vp.name)
+        self.vp_desc_edit.setPlainText(vp.description)
+        self._loading_vp = False
+        self._set_vp_desc_mode(self._vp_desc_mode)
+        self._refresh_vp_files(vp.id)
+
+    def _refresh_vp_files(self, vp_id: str) -> None:
+        self._clear_layout(self.vp_files_host)
+        atts = self.api.viewpoint_attachments(vp_id)
+        if not atts:
+            empty = QLabel("No files on this view point yet.")
+            empty.setObjectName("hintLabel")
+            self.vp_files_host.addWidget(empty)
+            return
+        for att in atts:
+            row = QFrame()
+            row.setObjectName("fileRow")
+            row_lay = QHBoxLayout(row)
+            row_lay.setContentsMargins(10, 8, 10, 8)
+            row_lay.setSpacing(12)
+            name = QLabel(att.title or att.original_filename)
+            name.setObjectName("altCardName")
+            row_lay.addWidget(name, stretch=1)
+            meta = QLabel(att.original_filename)
+            meta.setObjectName("hintLabel")
+            row_lay.addWidget(meta)
+            remove = QToolButton()
+            remove.setText("Remove")
+            remove.setObjectName("linkButton")
+            remove.clicked.connect(
+                lambda _=False, att_id=att.id: self._remove_vp_file(att_id)
+            )
+            row_lay.addWidget(remove)
+            self.vp_files_host.addWidget(row)
+
+    def _flush_vp_fields(self) -> None:
+        vp = self._selected_vp()
+        if vp is None or self._loading_vp:
+            return
+        name = self.vp_name.text().strip()
+        description = self.vp_desc_edit.toPlainText()
+        if name == vp.name and description == vp.description:
+            return
+        try:
+            self.api.update_view_point(
+                vp.id,
+                name=name or vp.name,
+                description=description,
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "Update view point", str(exc))
+            self._refresh_vp_detail()
+            self._refresh_vp_list()
+            return
+        self.changed.emit()
+
+    def _save_vp_fields(self) -> None:
+        self._flush_vp_fields()
+        self._refresh_vp_list()
+        self._refresh_vp_detail()
+
+    def _on_vp_name_edited(self, text: str) -> None:
+        if self._loading_vp:
+            return
+        label = text.strip() or "Untitled"
+        self.vp_title.setText(label)
+        vp = self._selected_vp()
+        if vp is None:
+            return
+        for i in range(self.vp_list_host.count() - 1):
+            w = self.vp_list_host.itemAt(i).widget()
+            if isinstance(w, SetupListCard) and w.item_id == vp.id:
+                title = w.findChild(QLabel, "altCardName")
+                if title is not None:
+                    title.setText(label)
+                break
+
+    def _on_vp_desc_edited(self) -> None:
+        if self._loading_vp:
+            return
+        vp = self._selected_vp()
+        if vp is None:
+            return
+        try:
+            self.api.update_view_point(
+                vp.id,
+                description=self.vp_desc_edit.toPlainText(),
+            )
+        except ValueError:
+            return
+        self.changed.emit()
+        for i in range(self.vp_list_host.count() - 1):
+            w = self.vp_list_host.itemAt(i).widget()
+            if isinstance(w, SetupListCard) and w.item_id == vp.id:
+                meta = w.findChild(QLabel, "altCardMeta")
+                if meta is not None:
+                    meta.setText(
+                        _plain_from_markdown(self.vp_desc_edit.toPlainText())
+                        or "Add a short description"
+                    )
+                break
 
     def _add_vp(self) -> None:
         name, ok = QInputDialog.getText(self, "Add view point", "Name")
         if not ok or not name.strip():
             return
         try:
-            self.api.add_view_point(name.strip())
+            vp = self.api.add_view_point(name.strip())
         except ValueError as exc:
             QMessageBox.warning(self, "Add view point", str(exc))
             return
+        self._selected_vp_id = vp.id
         self.changed.emit()
         self.refresh()
+
+    def _remove_vp(self) -> None:
+        vp = self._selected_vp()
+        if vp is None:
+            return
+        ans = QMessageBox.question(
+            self,
+            "Remove view point",
+            f"Remove “{vp.name or 'Untitled'}”?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if ans != QMessageBox.StandardButton.Yes:
+            return
+        ids = [x.id for x in self.api.decision.view_points]
+        idx = ids.index(vp.id)
+        self.api.remove_view_point(vp.id)
+        remaining = [x.id for x in self.api.decision.view_points]
+        self._selected_vp_id = remaining[min(idx, len(remaining) - 1)] if remaining else None
+        self.changed.emit()
+        self.refresh()
+
+    def _add_vp_file(self) -> None:
+        vp = self._selected_vp()
+        if vp is None:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Add view point file")
+        if not path:
+            return
+        data = Path(path).read_bytes()
+        self.api.add_attachment(
+            Path(path).name,
+            data,
+            owner=f"vp:{vp.id}",
+        )
+        self.changed.emit()
+        self._refresh_vp_files(vp.id)
+        self._refresh_vp_list()
+
+    def _remove_vp_file(self, att_id: str) -> None:
+        self.api.remove_attachment(att_id)
+        self.changed.emit()
+        vp = self._selected_vp()
+        if vp is not None:
+            self._refresh_vp_files(vp.id)
+        self._refresh_vp_list()
 
     def _build_files(self) -> QWidget:
         page, lay = self._sheet(
             "Attachments",
-            "Files on the decision itself. Alternative files stay on each alternative.",
+            "Files on the decision itself. Alternative and view point files stay on those items.",
             add_tooltip="Add attachment",
             on_add=self._add_file,
         )
@@ -766,9 +1163,8 @@ class SetupPanel(QWidget):
         self._refresh_alt_detail()
 
         # View points
-        self.vp_list.clear()
-        for vp in self.api.decision.view_points:
-            self.vp_list.addItem(vp.name)
+        self._refresh_vp_list()
+        self._refresh_vp_detail()
 
         # Attachments
         self.file_list.clear()

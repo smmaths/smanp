@@ -51,6 +51,25 @@ def test_unique_names() -> None:
         api.add_alternative("A")
 
 
+def test_view_point_description_reorder_and_attachments() -> None:
+    api = DecisionAPI()
+    api.new("X")
+    # Decision.new seeds a Default view point.
+    default = api.decision.view_points[0]
+    ops = api.add_view_point("Operations", "Fleet **ops** lens.")
+    finance = api.add_view_point("Finance")
+    api.update_view_point(finance.id, description="Budget focus.")
+    api.add_attachment("notes.txt", b"n", owner=f"vp:{ops.id}")
+    api.reorder_view_points([finance.id, ops.id, default.id])
+    names = [vp.name for vp in api.decision.view_points]
+    assert names == ["Finance", "Operations", "Default"]
+    assert api.decision.view_point(ops.id).description.startswith("Fleet")
+    assert len(api.viewpoint_attachments(ops.id)) == 1
+    api.remove_view_point(ops.id)
+    assert api.viewpoint_attachments(ops.id) == []
+    assert [vp.name for vp in api.decision.view_points] == ["Finance", "Default"]
+
+
 def test_reorder_and_remove_alternative_attachments() -> None:
     api = DecisionAPI()
     api.new("X")
