@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Build a local .deb that installs Saint Martin ANP under /opt/smanp
-# with /usr/bin/smanp and /usr/bin/smanp-ui on PATH (for AI tools + desktop).
+# Build a .deb that installs Saint Martin ANP under /opt/smanp with a bundled
+# portable CPython (no system Python required), PATH wrappers, desktop entry,
+# and sample models under /usr/share/smanp/examples.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="$(python3 -c "import tomllib; print(tomllib.load(open('$ROOT/pyproject.toml','rb'))['project']['version'])" 2>/dev/null \
-  || python3 -c "import re; print(re.search(r'version\s*=\s*\"([^\"]+)\"', open('$ROOT/pyproject.toml').read()).group(1))")"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/common.sh"
+
+ROOT="$(repo_root)"
+VERSION="$(smanp_version)"
 ARCH="$(dpkg --print-architecture)"
 PKG_NAME="smanp"
 DEB_NAME="${PKG_NAME}_${VERSION}_${ARCH}.deb"
@@ -14,24 +18,19 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/smanp-deb.XXXXXX")"
 cleanup() { rm -rf "$STAGE"; }
 trap cleanup EXIT
 
-PYTHON="${SMANP_DEB_PYTHON:-/usr/bin/python3.11}"
-if [[ ! -x "$PYTHON" ]]; then
-  PYTHON="/usr/bin/python3"
-fi
-if ! "$PYTHON" -c "import sys; assert sys.version_info >= (3, 10)"; then
-  echo "Need Python >= 3.10 (tried $PYTHON)" >&2
-  exit 1
-fi
+case "$ARCH" in
+  amd64) PBS_TRIPLE="x86_64-unknown-linux-gnu" ;;
+  arm64) PBS_TRIPLE="aarch64-unknown-linux-gnu" ;;
+  *)
+    echo "Unsupported Debian arch for bundled Python: $ARCH" >&2
+    exit 1
+    ;;
+esac
 
-ICON_SRC="$ROOT/icons-research/option-chrome-arrows-wave-center.png"
-if [[ ! -f "$ICON_SRC" ]]; then
-  echo "Missing icon: $ICON_SRC" >&2
-  exit 1
-fi
+ICON_SRC="$(smanp_icon_src)"
 
 echo "Staging in $STAGE"
-echo "Python: $PYTHON"
-echo "Version: $VERSION  Arch: $ARCH"
+echo "Version: $VERSION  Arch: $ARCH  Triple: $PBS_TRIPLE"
 
 mkdir -p \
   "$STAGE/DEBIAN" \
@@ -39,41 +38,15 @@ mkdir -p \
   "$STAGE/usr/bin" \
   "$STAGE/usr/share/applications" \
   "$STAGE/usr/share/icons/hicolor/256x256/apps" \
-  "$STAGE/usr/share/doc/${PKG_NAME}"
+  "$STAGE/usr/share/doc/${PKG_NAME}" \
+  "$STAGE/usr/share/smanp/examples"
 
-# Isolated app prefix
-"$PYTHON" -m venv "$STAGE/opt/smanp"
-# shellcheck disable=SC1091
-source "$STAGE/opt/smanp/bin/activate"
-pip install -U pip wheel
-# Faster, smaller .deb: skip unused Qt WebEngine/PDF stacks.
-pip install --no-cache-dir "$ROOT"
-deactivate
+smanp_fetch_python "$STAGE/opt/smanp" "$PBS_TRIPLE"
+smanp_pip_install_project "$STAGE/opt/smanp"
+smanp_materialize_icon "$STAGE/opt/smanp"
+smanp_trim_runtime "$STAGE/opt/smanp"
 
-# Pip wrote shebangs against the staging path; rewrite to the install prefix.
-find "$STAGE/opt/smanp/bin" -type f -print0 | while IFS= read -r -d '' script; do
-  if head -n1 "$script" | grep -qE '^#!.*/opt/smanp/bin/'; then
-    sed -i '1s|^#!.*/opt/smanp/bin/|#!/opt/smanp/bin/|' "$script"
-  fi
-done
-
-# Drop pip caches from the staged venv
-rm -rf "$STAGE/opt/smanp/lib"/python*/site-packages/pip \
-       "$STAGE/opt/smanp/lib"/python*/site-packages/setuptools \
-       "$STAGE/opt/smanp/lib"/python*/site-packages/wheel \
-       "$STAGE/opt/smanp/lib"/python*/site-packages/*dist-info/REQUESTED 2>/dev/null || true
-find "$STAGE/opt/smanp" -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
-
-# Materialize icon inside the installed package (dev tree uses a symlink).
-SITE_ICON="$(find "$STAGE/opt/smanp/lib" -path '*/smanp/resources/app-icon.png' | head -n1)"
-if [[ -z "$SITE_ICON" ]]; then
-  echo "Could not find installed smanp/resources/app-icon.png" >&2
-  exit 1
-fi
-rm -f "$SITE_ICON"
-cp -f "$ICON_SRC" "$SITE_ICON"
-
-# PATH wrappers
+# PATH wrappers (bundled interpreter)
 cat > "$STAGE/usr/bin/smanp" <<'EOF'
 #!/bin/sh
 exec /opt/smanp/bin/smanp "$@"
@@ -84,7 +57,6 @@ exec /opt/smanp/bin/smanp-ui "$@"
 EOF
 chmod 755 "$STAGE/usr/bin/smanp" "$STAGE/usr/bin/smanp-ui"
 
-# Desktop entry + shared icon
 cp -f "$ICON_SRC" "$STAGE/usr/share/icons/hicolor/256x256/apps/smanp.png"
 cat > "$STAGE/usr/share/applications/smanp.desktop" <<EOF
 [Desktop Entry]
@@ -99,7 +71,16 @@ Keywords=ANP;AHP;decision;priority;
 StartupWMClass=smanp-ui
 EOF
 
+"$SCRIPT_DIR/copy-examples.sh" "$STAGE/usr/share/smanp/examples"
+
 cp -f "$ROOT/README.md" "$STAGE/usr/share/doc/${PKG_NAME}/README"
+cat >> "$STAGE/usr/share/doc/${PKG_NAME}/README" <<EOF
+
+## Packaged examples
+Sample \`.smanp\` models and SuperDecisions \`.sdmod\` import sources are installed at:
+  /usr/share/smanp/examples/
+EOF
+
 cat > "$STAGE/usr/share/doc/${PKG_NAME}/copyright" <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Saint Martin ANP
@@ -124,7 +105,8 @@ Recommends: libxcb-xinerama0, libxkbcommon-x11-0
 Description: Saint Martin ANP — decision modeling CLI and desktop UI
  Analytic Network Process tool from Saint Martin Mathematics.
  Provides the \`smanp\` CLI (for agents and scripts) and \`smanp-ui\`
- desktop application. Installs under /opt/smanp with wrappers in /usr/bin.
+ desktop application with a bundled Python runtime under /opt/smanp.
+ Sample models: /usr/share/smanp/examples/
 EOF
 
 cat > "$STAGE/DEBIAN/postinst" <<'EOF'
@@ -141,7 +123,6 @@ EOF
 chmod 755 "$STAGE/DEBIAN/postinst"
 
 mkdir -p "$OUT_DIR"
-# gzip is much faster than xz on a ~Qt-sized tree; fine for local install testing.
 dpkg-deb -Zgzip -z6 --root-owner-group --build "$STAGE" "$OUT_DIR/$DEB_NAME"
 echo "Built $OUT_DIR/$DEB_NAME ($(du -h "$OUT_DIR/$DEB_NAME" | cut -f1))"
 dpkg-deb -I "$OUT_DIR/$DEB_NAME"
@@ -150,3 +131,4 @@ echo "Install with:"
 echo "  sudo dpkg -i $OUT_DIR/$DEB_NAME"
 echo "  sudo apt-get install -f   # if shared library deps are missing"
 echo "Then:  which smanp && smanp --help"
+echo "Examples: /usr/share/smanp/examples/"

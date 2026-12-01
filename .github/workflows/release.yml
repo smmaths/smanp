@@ -1,0 +1,151 @@
+name: Release packages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  linux-deb:
+    name: Linux .deb
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev curl
+
+      - name: Build .deb
+        run: ./packaging/build-deb.sh
+
+      - name: Smoke CLI
+        run: |
+          sudo dpkg -i dist/smanp_*.deb || sudo apt-get install -f -y
+          smanp --help
+          EXAMPLE=$(ls /usr/share/smanp/examples/*.smanp | head -n1)
+          smanp info "$EXAMPLE"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: dist/smanp_*.deb
+          if-no-files-found: error
+
+  macos-arm64:
+    name: macOS arm64 .dmg
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build DMG
+        run: ./packaging/build-macos-app.sh
+
+      - name: Smoke CLI from staged helpers
+        run: |
+          set -euo pipefail
+          DMG=$(ls dist/smanp-*-macos-arm64.dmg | head -n1)
+          MOUNT="/tmp/smanp-dmg-arm64"
+          mkdir -p "$MOUNT"
+          hdiutil attach "$DMG" -nobrowse -mountpoint "$MOUNT"
+          "$MOUNT/bin/smanp" --help
+          hdiutil detach "$MOUNT" -quiet || hdiutil detach "$MOUNT" -force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: dist/smanp-*-macos-arm64.dmg
+          if-no-files-found: error
+
+  macos-x86_64:
+    name: macOS x86_64 .dmg
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build DMG
+        run: ./packaging/build-macos-app.sh
+
+      - name: Smoke CLI from staged helpers
+        run: |
+          set -euo pipefail
+          DMG=$(ls dist/smanp-*-macos-x86_64.dmg | head -n1)
+          MOUNT="/tmp/smanp-dmg-x86_64"
+          mkdir -p "$MOUNT"
+          hdiutil attach "$DMG" -nobrowse -mountpoint "$MOUNT"
+          "$MOUNT/bin/smanp" --help
+          hdiutil detach "$MOUNT" -quiet || hdiutil detach "$MOUNT" -force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-x86_64
+          path: dist/smanp-*-macos-x86_64.dmg
+          if-no-files-found: error
+
+  windows-x64:
+    name: Windows portable zip
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build zip
+        shell: pwsh
+        run: .\packaging\build-windows.ps1
+
+      - name: Smoke CLI
+        shell: pwsh
+        run: |
+          Expand-Archive -Path (Get-ChildItem dist\smanp-*-windows-x64.zip).FullName -DestinationPath smoke
+          $root = Get-ChildItem smoke -Directory | Select-Object -First 1
+          & "$($root.FullName)\bin\smanp.cmd" --help
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/smanp-*-windows-x64.zip
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [linux-deb, macos-arm64, macos-x86_64, windows-x64]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect assets
+        run: |
+          mkdir -p release-assets
+          find artifacts -type f \( -name '*.deb' -o -name '*.dmg' -o -name '*.zip' \) -exec cp -v {} release-assets/ \;
+          ls -la release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          body: |
+            Unsigned installers for Saint Martin ANP (bundled private Python).
+
+            | Platform | Artifact |
+            |---|---|
+            | Linux | `smanp_*_*.deb` |
+            | macOS Apple Silicon | `smanp-*-macos-arm64.dmg` |
+            | macOS Intel | `smanp-*-macos-x86_64.dmg` |
+            | Windows | `smanp-*-windows-x64.zip` |
+
+            See the README **Install** section for Gatekeeper / SmartScreen notes and example model paths.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

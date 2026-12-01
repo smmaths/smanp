@@ -13,21 +13,53 @@
 
 Install editable with `pip install -e ".[dev]"`. Older names (`smmanp`, `.smmanp`, “ANP Prioritizer”) are retired; this tree does not read legacy `.smmanp` files.
 
-## Install as a `.deb` (PATH for AI tools + desktop)
+## Install
 
-Builds a package that puts **`smanp`** and **`smanp-ui`** on `/usr/bin` (app lives under `/opt/smanp`):
+Release builds (GitHub Actions on tag `v*`) ship a **private bundled Python** with the `smanp` CLI, `smanp-ui`, and sample models. Builds are **unsigned**.
+
+| Platform | Artifact | Notes |
+|---|---|---|
+| Linux | `smanp_<ver>_<arch>.deb` | Examples at `/usr/share/smanp/examples/` |
+| macOS Apple Silicon | `smanp-<ver>-macos-arm64.dmg` | App + `examples/` + `bin/` |
+| macOS Intel | `smanp-<ver>-macos-x86_64.dmg` | Same layout |
+| Windows | `smanp-<ver>-windows-x64.zip` | Portable folder (no MSI) |
+
+### Linux (`.deb`)
 
 ```bash
-# Use system Python, not Conda base
-conda deactivate 2>/dev/null || true
-./packaging/build-deb.sh
-sudo dpkg -i dist/smanp_*.deb
-sudo apt-get install -f    # only if dpkg reports missing libs
+sudo dpkg -i smanp_*.deb
+sudo apt-get install -f    # if shared library deps are missing
 which smanp && smanp --help
 smanp-ui
 ```
 
-Remove with `sudo apt remove smanp`.
+Examples: `/usr/share/smanp/examples/`. Remove with `sudo apt remove smanp`.
+
+Local rebuild:
+
+```bash
+conda deactivate 2>/dev/null || true
+./packaging/build-deb.sh
+```
+
+### macOS (`.dmg`)
+
+1. Open the DMG for your chip (arm64 or Intel).
+2. Copy **Saint Martin ANP.app**, `examples/`, and `bin/` somewhere permanent (e.g. Applications + a sibling folder, or keep the whole volume tree).
+3. Double-click the app. This build is **not notarized** — if Gatekeeper blocks it, right-click → **Open**, or run `xattr -dr com.apple.quarantine "/path/to/Saint Martin ANP.app"`.
+4. For agents / Terminal: `export PATH="/path/to/that/folder/bin:$PATH"` then `smanp --help`.
+
+Examples sit **next to** the `.app`, not inside the bundle. Local rebuild on a Mac: `./packaging/build-macos-app.sh`.
+
+### Windows (portable zip)
+
+1. Unzip `smanp-<ver>-windows-x64.zip`.
+2. Double-click `Saint Martin ANP.bat` for the UI (SmartScreen may warn once on unsigned builds).
+3. Optional PATH for agents: add the folder’s `bin\` directory, then `smanp --help`.
+
+Examples are under `examples\` beside `runtime\`. Local rebuild: `powershell -File packaging\build-windows.ps1`.
+
+CI workflow: [`.github/workflows/release.yml`](.github/workflows/release.yml) (`workflow_dispatch` or push tag `v*`). Push the GitHub remote when ready; the workflow is already in-tree.
 
 ## Goals
 1. Give a user interface to the pyanp.org library
