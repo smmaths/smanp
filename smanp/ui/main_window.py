@@ -87,6 +87,10 @@ class MainWindow(QMainWindow):
         self.recents_menu = file_menu.addMenu("Open &Recent")
         self.recents_menu.aboutToShow.connect(self._rebuild_recents_menu)
 
+        act_import_sd = QAction("Import SuperDecisions Model…", self)
+        act_import_sd.triggered.connect(self._import_sdmod)
+        file_menu.addAction(act_import_sd)
+
         act_save = QAction("&Save", self)
         act_save.setShortcut(QKeySequence.StandardKey.Save)
         act_save.triggered.connect(self._save)
@@ -326,6 +330,37 @@ class MainWindow(QMainWindow):
         if not path:
             return
         self._open_path(path, confirm=False)
+
+    def _import_sdmod(self) -> None:
+        if not self._confirm_discard():
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Import SuperDecisions Model",
+            "",
+            "SuperDecisions (*.sdmod)",
+        )
+        if not path:
+            return
+        try:
+            warnings = self.api.import_sdmod(path)
+        except Exception as exc:
+            QMessageBox.critical(self, "Import failed", str(exc))
+            return
+        # Untitled until Save As .smanp — do not record .sdmod in Recents.
+        self._load_decision()
+        self._set_dirty(True)
+        self.show_stage("structure")
+        msg = f"Imported {Path(path).name} (untitled — Save As .smanp)"
+        self.statusBar().showMessage(msg, 5000)
+        if warnings:
+            preview = "\n".join(f"• {w}" for w in warnings[:12])
+            extra = "" if len(warnings) <= 12 else f"\n…and {len(warnings) - 12} more"
+            QMessageBox.warning(
+                self,
+                "Import warnings",
+                f"Imported with {len(warnings)} warning(s):\n\n{preview}{extra}",
+            )
 
     def _open_path(self, path: str, *, confirm: bool = True) -> None:
         target = Path(path)

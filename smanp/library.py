@@ -68,6 +68,19 @@ class DecisionAPI:
         self.decision = load_package(self.path)
         return self.decision
 
+    def import_sdmod(self, path: str | Path) -> list[str]:
+        """Import a SuperDecisions ``.sdmod`` file into an untitled decision.
+
+        Sets ``self.decision`` and ``self.path = None`` (Save As ``.smanp``).
+        Returns importer warnings.
+        """
+        from smanp.sdmod_import import import_sdmod_file
+
+        result = import_sdmod_file(path)
+        self.decision = result.decision
+        self.path = None
+        return list(result.warnings)
+
     def save(self, path: str | Path | None = None) -> Path:
         target = Path(path) if path else self.path
         if target is None:

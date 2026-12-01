@@ -90,6 +90,19 @@ def test_rail_stage_buttons(window, qtbot) -> None:
     assert window.stack.currentWidget() is window.structure_panel
 
 
+def test_import_sdmod_loads_untitled(window, qtbot) -> None:
+    src = Path(__file__).resolve().parents[1] / "examples" / "SuperDecisions" / "Car.sdmod"
+    assert src.exists()
+    warnings = window.api.import_sdmod(src)
+    assert isinstance(warnings, list)
+    assert window.api.path is None
+    assert window.api.decision.subnetwork_mode == "v1"
+    window._load_decision()
+    window._set_dirty(True)
+    assert len(window.api.decision.root.clusters) == 3
+    assert callable(window._import_sdmod)
+
+
 def test_data_cascade_method_switch_and_judgments(window, qtbot) -> None:
     api = window.api
     costs = api.add_cluster("Costs")

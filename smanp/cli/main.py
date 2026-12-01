@@ -49,6 +49,26 @@ def cmd_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_import_sdmod(args: argparse.Namespace) -> int:
+    src = Path(args.path)
+    if not src.exists():
+        raise SystemExit(f"File not found: {src}")
+    api = DecisionAPI()
+    warnings = api.import_sdmod(src)
+    dest = Path(args.out) if args.out else src.with_suffix(".smanp")
+    if dest.suffix != ".smanp":
+        dest = dest.with_suffix(".smanp")
+    if dest.exists() and not args.force:
+        raise SystemExit(f"Refusing to overwrite {dest} (use --force)")
+    api.save(dest)
+    print(f"Imported {src} → {dest}")
+    if warnings:
+        print(f"{len(warnings)} warning(s):")
+        for w in warnings:
+            print(f"  - {w}")
+    return 0
+
+
 def cmd_save_as(args: argparse.Namespace) -> int:
     api = _api(args.path)
     dest = Path(args.dest)
@@ -437,6 +457,18 @@ def build_parser() -> argparse.ArgumentParser:
     info = sub.add_parser("info")
     info.add_argument("path")
     info.set_defaults(func=cmd_info)
+
+    isd = sub.add_parser(
+        "import-sdmod",
+        help="Import a SuperDecisions .sdmod into a new .smanp package",
+    )
+    isd.add_argument("path", help="Path to .sdmod file")
+    isd.add_argument(
+        "--out",
+        help="Destination .smanp path (default: same stem as the .sdmod)",
+    )
+    isd.add_argument("--force", action="store_true")
+    isd.set_defaults(func=cmd_import_sdmod)
 
     save_as = sub.add_parser(
         "save-as",

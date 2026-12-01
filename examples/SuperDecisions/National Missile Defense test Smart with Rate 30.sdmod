@@ -1,0 +1,5064 @@
+set top_net [getTopNet $net]
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+makeNetFormulaic $net
+setNetFormula $net {{NormalRat(Benefits)*$SmartAlt(Benefits) +NormalRat(Opportunities)*$SmartAlt(Opportunities) +NormalRat(Costs)*[invert $SmartAlt(Costs)] + NormalRat(Risks)* [invert $SmartAlt(Risks)]} {set {Benefits} 0
+set {Costs} 0
+set {Opportunities} 0
+set {Risks} 0
+}}
+setDefaultCompareMode $net switch_to_question
+set x 964
+set y 47
+set desc {BOCR have been rated according to external strategic criteria and these values input as comparison data}
+set name {1External}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-16-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-20-*-*-*-*-*"
+set width -86
+set height 46
+set clusterName {1External}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Goal}
+set desc {Goal Node}
+set x 84
+set y 7
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 836
+set y 196
+set desc {description}
+set name {2Criteria}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-16-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 547
+set height 60
+set clusterName {2Criteria}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {1World Peace}
+set desc {description}
+set x 0
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {2Human Well-being}
+set desc {description}
+set x 135
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {3International Politics}
+set desc {description}
+set x 321
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 510
+set y 390
+set desc {description}
+set name {3World Peace Subcriteria}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-16-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 283
+set height 136
+set clusterName {3World Peace Subcriteria}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {1Adversary Countries}
+set desc {description}
+set x 0
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {2Security Dilemma}
+set desc {description}
+set x 0
+set y 46
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {3Terrorism}
+set desc {description}
+set x 0
+set y 92
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 931
+set y 387
+set desc {description}
+set name {4Subcriteria of Human Well-being}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-16-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-20-*-*-*-*-*"
+set width -129
+set height 97
+set clusterName {4Subcriteria of Human Well-being}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {4Technological Advancement}
+set desc {description}
+set x 0
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {5Market Creation}
+set desc {description}
+set x 0
+set y 46
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 1439
+set y 379
+set desc {description}
+set name {5Subcriteria of Iinternational Politics}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-16-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 29
+set height 91
+set clusterName {5Subcriteria of Iinternational Politics}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {6Military Relations}
+set desc {description}
+set x 0
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {7Diplomatic Relations}
+set desc {description}
+set x 0
+set y 46
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 956
+set y 582
+set desc {This is where the internal stuff comes from.}
+set name {Internal}
+set color #ffffff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-16-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 395
+set height 67
+set clusterName {Internal}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Benefits}
+set desc {}
+set x 22
+set y 24
+set color {#0000aa}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 618
+set y 446
+set desc {description}
+set name {Control Criteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 501
+set height 51
+set clusterName {Control Criteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Economic}
+set desc {description}
+set x 0
+set y 0
+set color {#eceef0}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Political}
+set desc {description}
+set x 110
+set y 0
+set color {#eef0f2}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Security}
+set desc {description}
+set x 201
+set y 0
+set color {#e3e7ea}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Technology}
+set desc {description}
+set x 296
+set y 0
+set color {#eceef0}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 456
+set y 625
+set desc {description}
+set name {Economic Control Subcriteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 164
+set height 85
+set clusterName {Economic Control Subcriteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Defense Industry}
+set desc {Defense Industry}
+set x 78
+set y 87
+set color {#f0f2f4}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Local}
+set desc {description}
+set x 77
+set y 40
+set color {#eef0f2}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 634
+set y 279
+set desc {Select the most important control criteria under benefits to build and evaluated the decision networks containing the alternatives.}
+set name {Hierarchy of Benefits Control Criteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 195
+set height 52
+set clusterName {Hierarchy of Benefits Control Criteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Goal: Benefits Control Criteria Hierarchy}
+set desc {}
+set x 9
+set y 9
+set color {#e3e7ea}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 924
+set y 625
+set desc {description}
+set name {Political Control Subcriteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 204
+set height 93
+set clusterName {Political Control Subcriteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Bargaining Power}
+set desc {description}
+set x 46
+set y 84
+set color {#eef0f2}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Military Leadership}
+set desc {description}
+set x 46
+set y 135
+set color {#eef0f2}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 1374
+set y 624
+set desc {description}
+set name {Security Control Subcriteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 266
+set height 161
+set clusterName {Security Control Subcriteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Anti-terrorism}
+set desc {description}
+set x 0
+set y 0
+set color {#eef0f2}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Deterrence}
+set desc {description}
+set x 0
+set y 46
+set color {#f0f2f4}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Military Capability}
+set desc {description}
+set x 0
+set y 92
+set color {#f0f2f4}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 324
+set y 994
+set desc {description}
+set name {Alternatives}
+set color #59ff59
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-30-*-*-*-*-*"
+set width 740
+set height 66
+set clusterName {Alternatives}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {Deploy NMD.   Fully deploying the NMD program.}
+set x 0
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {Global Defense.  Implementing joint-development of a worldwide defense system.}
+set x 193
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {R & D. This alternative is not concerned with deployment, but proceeds with research and development of missile defense technology.}
+set x 422
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {Termination of the NMD program. Disregarding any further R&D and deployment plan.}
+set x 525
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 201
+set y 593
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-30-*-*-*-*-*"
+set width 78
+set height 53
+set clusterName {Congress}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 342
+set y 391
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 973
+set y 618
+set desc {description}
+set name {Defense Industry}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-30-*-*-*-*-*"
+set width 90
+set height 63
+set clusterName {Defense Industry}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Industry}
+set desc {description}
+set x 25
+set y 9
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 171
+set y 791
+set desc {description}
+set name {Foreign Countries}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-30-*-*-*-*-*"
+set width -270
+set height 52
+set clusterName {Foreign Countries}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Allies}
+set desc {description}
+set x 42
+set y 38
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 566
+set y 479
+set desc {description}
+set name {President/military}
+set color #7d7dff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-30-*-*-*-*-*"
+set width 55
+set height 45
+set clusterName {President/military}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x -315
+set y -31
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 958
+set y 804
+set desc {description}
+set name {Tech Experts}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-30-*-*-*-*-*"
+set width 90
+set height 73
+set clusterName {Tech Experts}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Tech Experts}
+set desc {description}
+set x -200
+set y 103
+set color {white}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-30-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Alternatives}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Congress}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Congress}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {Congress}
+connectClusters $net $init $final
+set init {President/military}
+set final {Congress}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Congress}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Defense Industry}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {President/military}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {President/military}
+connectClusters $net $init $final
+set init {Congress}
+set final {President/military}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {President/military}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {President/military}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {President/military}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Tech Experts}
+connectClusters $net $init $final
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+setNodeCompareWord  $net {Global Defense} {Alternatives} {}
+setNodeCompareWord  $net {Industry} {Alternatives} {}
+setNodeCompareWord  $net {Military} {Alternatives} {}
+setNodeCompareWord  $net {Tech Experts} {Alternatives} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 2
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+6
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+Defense Industry
+1
+Industry
+Foreign Countries
+1
+Allies
+President/military
+1
+Military
+Tech Experts
+1
+Tech Experts
+
+6 0,0 1,1 2,2 3,3 4,4 5,5 
+ 1.000000  1.000000  1.000000  1.000000  1.000000  1.000000 
+ 1.000000  0.000000  1.000000  1.000000  1.000000  1.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  1.000000  0.000000 
+ 1.000000  1.000000  1.000000  1.000000  0.000000  1.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+0
+6 3,0 1,1 4,2 0,3 2,4 5,5 
+ 0.161290  0.125000  0.751880  0.250000  0.526316 
+ 0.740741  6.000000  2.200000  3.200000 
+ 7.000000  2.430000  5.100000 
+ 0.250000  0.555556 
+ 2.260000 
+
+1
+2 0,0 4,1 
+ 0.563830 
+
+2
+3 1,0 0,1 4,2 
+ 1.477273  0.660000 
+ 0.538776 
+
+3
+3 1,0 4,1 0,2 
+ 0.463158  1.799999 
+ 3.068182 
+
+4
+3 0,0 3,1 1,2 
+ 3.660377  2.188679 
+ 0.490741 
+
+5
+3 1,0 0,1 4,2 
+ 0.394027  1.000000 
+ 2.537900 
+
+0,0,0
+0 
+
+0,1,0
+2 0,0 2,1 
+ 1.358491 
+
+0,2,0
+1 0,0 
+
+0,3,0
+0 
+
+0,0,1
+1 0,0 
+
+0,1,1
+1 0,0 
+
+0,2,1
+1 0,0 
+
+0,3,1
+0 
+
+0,0,2
+1 0,0 
+
+0,1,2
+1 0,0 
+
+0,2,2
+1 0,0 
+
+0,3,2
+0 
+
+0,0,3
+1 0,0 
+
+0,1,3
+1 0,0 
+
+0,2,3
+1 0,0 
+
+0,3,3
+0 
+
+0,0,4
+1 0,0 
+
+0,1,4
+1 0,0 
+
+0,2,4
+1 0,0 
+
+0,3,4
+0 
+
+0,0,5
+1 0,0 
+
+0,1,5
+1 0,0 
+
+0,2,5
+1 0,0 
+
+0,3,5
+0 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.100000  3.800000  5.800000 
+ 2.700000  3.800000 
+ 2.100000 
+
+1,0,4
+1 0,0 
+
+2,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.867900  4.139600  8.950000 
+ 2.352800  5.950900 
+ 3.962300 
+
+2,0,1
+1 0,0 
+
+2,0,4
+1 0,0 
+
+3,0,0
+1 1,0 
+
+3,0,1
+1 0,0 
+
+3,0,4
+1 0,0 
+
+4,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.962100  3.901500  8.181800 
+ 2.310600  5.568200 
+ 2.803000 
+
+4,0,1
+1 0,0 
+
+4,0,3
+1 0,0 
+
+5,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.207547  1.094340  1.358491 
+ 1.169811  1.283019 
+ 1.056604 
+
+5,0,1
+1 0,0 
+
+5,0,4
+1 0,0 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Military Capability}
+hideSub $net $name
+set clusterName {Security Control Subcriteria}
+set x 1825
+set y 624
+set desc {description}
+set name {Technology Control Subcriteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-medium-r-normal-*-20-*-*-*-*-*"
+set width 258
+set height 152
+set clusterName {Technology Control Subcriteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Tech Advancement}
+set desc {description}
+set x 28
+set y 107
+set color {#eef0f2}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 299
+set y 521
+set desc {description}
+set name {Alternatives}
+set color #80ff80
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 206
+set height 81
+set clusterName {Alternatives}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {Deploy NMD.   Fully deploying the NMD program.}
+set x 16
+set y 2
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {Global Defense.  Implementing joint-development of a worldwide defense system.}
+set x 114
+set y 0
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {R & D. This alternative is not concerned with deployment, but proceeds with research and development of missile defense technology.}
+set x 54
+set y 41
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {Termination of the NMD program. Disregarding any further R&D and deployment plan.}
+set x 113
+set y 41
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 165
+set y 358
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 86
+set height 41
+set clusterName {Congress}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 222
+set y 371
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 530
+set y 350
+set desc {description}
+set name {Defense Industry}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 81
+set height 19
+set clusterName {Defense Industry}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Industry}
+set desc {description}
+set x 12
+set y 11
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 584
+set y 464
+set desc {description}
+set name {Foreign Countries}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 25
+set height 25
+set clusterName {Foreign Countries}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Allies}
+set desc {description}
+set x 12
+set y 15
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 325
+set y 324
+set desc {description}
+set name {President/military}
+set color #8888ff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 53
+set height 32
+set clusterName {President/military}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x 114
+set y 284
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 153
+set y 468
+set desc {description}
+set name {Tech Experts}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 89
+set height 24
+set clusterName {Tech Experts}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Tech Experts}
+set desc {description}
+set x -384
+set y 308
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Alternatives}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Congress}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Congress}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Defense Industry}
+connectClusters $net $init $final
+set init {President/military}
+set final {Defense Industry}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {President/military}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Congress}
+set final {President/military}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {President/military}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {President/military}
+connectClusters $net $init $final
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+nodeCompareFinished $net {Global Defense} {Alternatives} 1
+setNodeCompareWord  $net {Global Defense} {Alternatives} {}
+setNodeCompareWord  $net {Industry} {Alternatives} {}
+setNodeCompareWord  $net {Military} {Alternatives} {}
+setNodeCompareWord  $net {Tech Experts} {Alternatives} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 3
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+6
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+Defense Industry
+1
+Industry
+Foreign Countries
+1
+Allies
+President/military
+1
+Military
+Tech Experts
+1
+Tech Experts
+
+6 0,0 1,1 2,2 3,3 4,4 5,5 
+ 1.000000  1.000000  1.000000  1.000000  1.000000  1.000000 
+ 0.000000  0.000000  1.000000  0.000000  0.000000  1.000000 
+ 1.000000  0.000000  0.000000  0.000000  1.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  1.000000  0.000000 
+ 0.000000  1.000000  1.000000  0.000000  0.000000  1.000000 
+ 0.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+0
+3 2,0 0,1 3,2 
+ 1.287879  1.969697 
+ 1.363636 
+
+1
+2 0,0 4,1 
+ 0.561702 
+
+2
+3 1,0 0,1 4,2 
+ 1.628788  0.800000 
+ 0.507692 
+
+3
+1 0,0 
+
+4
+3 0,0 3,1 2,2 
+ 2.415094  0.736111 
+ 0.395522 
+
+5
+3 1,0 0,1 4,2 
+ 0.450207  1.000000 
+ 2.080000 
+
+0,0,0
+0 
+
+0,1,0
+2 2,0 0,1 
+ 0.757143 
+
+0,2,0
+0 
+
+0,3,0
+0 
+
+0,0,2
+1 0,0 
+
+0,1,2
+0 
+
+0,2,2
+1 0,0 
+
+0,3,2
+0 
+
+0,0,3
+0 
+
+0,1,3
+1 0,0 
+
+0,2,3
+0 
+
+0,3,3
+0 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.950000  2.300000  3.000000 
+ 2.070000  2.500000 
+ 1.800000 
+
+1,0,4
+1 0,0 
+
+2,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.849100  3.811300  9.000000 
+ 2.075500  5.849100 
+ 3.320800 
+
+2,0,1
+1 0,0 
+
+2,0,4
+1 0,0 
+
+3,0,0
+1 1,0 
+
+4,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.075472  3.169811  6.339623 
+ 2.113208  4.150943 
+ 3.132075 
+
+4,0,2
+1 0,0 
+
+4,0,3
+1 0,0 
+
+5,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.056604  1.773585  2.226415 
+ 1.433962  1.849057 
+ 1.547170 
+
+5,0,1
+1 0,0 
+
+5,0,4
+1 0,0 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Tech Advancement}
+hideSub $net $name
+set clusterName {Technology Control Subcriteria}
+set name {Tech Leadership}
+set desc {description}
+set x 28
+set y 60
+set color {#f1f3f5}
+set iconUU {}
+set font {-*-arial-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Hierarchy of Benefits Control Criteria}
+set final {Control Criteria}
+connectClusters $net $init $final
+set init {Control Criteria}
+set final {Economic Control Subcriteria}
+connectClusters $net $init $final
+set init {Control Criteria}
+set final {Political Control Subcriteria}
+connectClusters $net $init $final
+set init {Control Criteria}
+set final {Security Control Subcriteria}
+connectClusters $net $init $final
+set init {Control Criteria}
+set final {Technology Control Subcriteria}
+connectClusters $net $init $final
+setNodeCompareWord  $net {Economic} {Economic Control Subcriteria} {}
+setNodeCompareWord  $net {Goal: Benefits Control Criteria Hierarchy} {Control Criteria} {}
+setNodeCompareWord  $net {Political} {Political Control Subcriteria} {}
+setNodeCompareWord  $net {Security} {Security Control Subcriteria} {}
+setNodeCompareWord  $net {Technology} {Technology Control Subcriteria} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 1
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+6
+Control Criteria
+4
+Economic
+Political
+Security
+Technology
+Economic Control Subcriteria
+2
+Defense Industry
+Local
+Hierarchy of Benefits Control Criteria
+1
+Goal: Benefits Control Criteria Hierarchy
+Political Control Subcriteria
+2
+Bargaining Power
+Military Leadership
+Security Control Subcriteria
+3
+Anti-terrorism
+Deterrence
+Military Capability
+Technology Control Subcriteria
+2
+Tech Advancement
+Tech Leadership
+
+6 0,0 2,1 1,2 3,3 4,4 5,5 
+ 0.000000  1.000000  0.000000  0.000000  0.000000  0.000000 
+ 0.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+0
+4 4,0 5,1 1,2 3,3 
+ 0.000000  0.000000  0.000000 
+ 0.000000  0.000000 
+ 0.000000 
+
+1
+0 
+
+2
+1 0,0 
+
+3
+0 
+
+4
+0 
+
+5
+0 
+
+0,0,1
+2 0,0 1,1 
+ 6.113208 
+
+0,1,1
+0 
+
+0,2,1
+0 
+
+0,3,1
+0 
+
+0,0,3
+0 
+
+0,1,3
+2 0,0 1,1 
+ 6.113208 
+
+0,2,3
+0 
+
+0,3,3
+0 
+
+0,0,4
+0 
+
+0,1,4
+0 
+
+0,2,4
+3 0,0 1,1 2,2 
+ 0.509615  0.257282 
+ 0.427419 
+
+0,3,4
+0 
+
+0,0,5
+0 
+
+0,1,5
+0 
+
+0,2,5
+0 
+
+0,3,5
+2 0,0 1,1 
+ 5.018868 
+
+2,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.584906  0.401515  0.588889 
+ 0.143243  0.200758 
+ 1.962264 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Benefits}
+hideSub $net $name
+set clusterName {Internal}
+set name {Costs}
+set desc {}
+set x 251
+set y 23
+set color {#aa0000}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 161
+set y 175
+set desc {description}
+set name {Costs Control Criteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-bold-r-normal-*-12-*-*-*-*-*"
+set width 329
+set height 67
+set clusterName {Costs Control Criteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Economic}
+set desc {description}
+set x 125
+set y 19
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Political}
+set desc {description}
+set x 229
+set y 19
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Security}
+set desc {description}
+set x 39
+set y 15
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 314
+set y 587
+set desc {description}
+set name {Alternatives}
+set color #7dff7d
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 206
+set height 81
+set clusterName {Alternatives}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {description}
+set x 10
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {description}
+set x 104
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {description}
+set x 37
+set y 53
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {description}
+set x 102
+set y 50
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 168
+set y 477
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 53
+set height 45
+set clusterName {Congress}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 70
+set y 108
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 526
+set y 460
+set desc {description}
+set name {Foreign Countries}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 173
+set height 74
+set clusterName {Foreign Countries}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Adversary Countries}
+set desc {description}
+set x -3041
+set y -1107
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Allies}
+set desc {description}
+set x -2925
+set y -1110
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Other superpowers}
+set desc {description}
+set x -3057
+set y -1072
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Terrorists}
+set desc {description}
+set x -2947
+set y -1072
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 335
+set y 404
+set desc {description}
+set name {President/military}
+set color #8282ff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 12
+set height 40
+set clusterName {President/military}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x 249
+set y 358
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {Congress}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {President/military}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {President/military}
+connectClusters $net $init $final
+set init {Congress}
+set final {President/military}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {President/military}
+connectClusters $net $init $final
+nodeCompareFinished $net {Congress} {Alternatives} 1
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+nodeCompareFinished $net {Deploy NMD} {Foreign Countries} 1
+setNodeCompareWord  $net {Deploy NMD} {Foreign Countries} {}
+nodeCompareFinished $net {Global Defense} {Foreign Countries} 1
+setNodeCompareWord  $net {Global Defense} {Foreign Countries} {}
+nodeCompareFinished $net {Military} {Alternatives} 1
+setNodeCompareWord  $net {Military} {Alternatives} {}
+nodeCompareFinished $net {R & D} {Foreign Countries} 1
+setNodeCompareWord  $net {R & D} {Foreign Countries} {}
+nodeCompareFinished $net {Termination} {Foreign Countries} 1
+setNodeCompareWord  $net {Termination} {Foreign Countries} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 5
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+4
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+Foreign Countries
+4
+Adversary Countries
+Allies
+Other superpowers
+Terrorists
+President/military
+1
+Military
+
+4 0,0 1,1 3,2 2,3 
+ 0.000000  1.000000  1.000000  0.000000 
+ 0.000000  0.000000  0.000000  1.000000 
+ 1.000000  1.000000  0.000000  1.000000 
+ 1.000000  0.000000  1.000000  1.000000 
+0
+2 2,0 3,1 
+ 1.439394 
+
+1
+2 0,0 3,1 
+ 0.600000 
+
+2
+3 1,0 2,1 3,2 
+ 0.227588  0.352001 
+ 1.231800 
+
+3
+2 0,0 2,1 
+ 0.676923 
+
+0,0,2
+4 0,0 1,1 2,2 3,3 
+ 5.757576  1.363600  3.257600 
+ 0.296630  0.517652 
+ 1.818200 
+
+0,1,2
+4 0,0 1,1 2,2 3,3 
+ 6.136400  1.401515  3.106100 
+ 0.239998  0.371831 
+ 2.000000 
+
+0,2,2
+4 0,0 1,1 2,2 3,3 
+ 6.136400  1.401500  3.106100 
+ 0.239998  0.371830 
+ 2.000000 
+
+0,3,2
+4 0,0 1,1 2,2 3,3 
+ 6.136400  1.401500  3.106100 
+ 0.239998  0.371830 
+ 2.000000 
+
+0,0,3
+1 0,0 
+
+0,1,3
+1 0,0 
+
+0,2,3
+1 0,0 
+
+0,3,3
+1 0,0 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 0.697368  0.540816  0.344156 
+ 0.757143  0.540816 
+ 0.646341 
+
+1,0,3
+1 0,0 
+
+2,0,1
+1 0,0 
+
+2,1,1
+1 0,0 
+
+2,2,1
+1 0,0 
+
+2,3,1
+1 0,0 
+
+2,0,2
+1 1,0 
+
+2,1,2
+0 
+
+2,2,2
+1 1,0 
+
+2,3,2
+1 1,0 
+
+2,0,3
+1 0,0 
+
+2,1,3
+1 0,0 
+
+2,2,3
+1 0,0 
+
+2,3,3
+1 0,0 
+
+3,0,0
+4 0,0 1,1 2,2 3,3 
+ 0.509615  0.250000  0.162577 
+ 0.552083  0.335443 
+ 0.509615 
+
+3,0,2
+1 1,0 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Security}
+hideSub $net $name
+set clusterName {Costs Control Criteria}
+set x 232
+set y 301
+set desc {description}
+set name {Economic Control Subcriteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-bold-r-normal-*-12-*-*-*-*-*"
+set width 113
+set height 117
+set clusterName {Economic Control Subcriteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Further Investment}
+set desc {description}
+set x 39
+set y 339
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 506
+set y 637
+set desc {description}
+set name {Alternatives}
+set color #95ff95
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 215
+set height 69
+set clusterName {Alternatives}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {description}
+set x 12
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {description}
+set x 104
+set y 13
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {description}
+set x 16
+set y 47
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {description}
+set x 112
+set y 52
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 340
+set y 473
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 66
+set height 36
+set clusterName {Congress}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 72
+set y 194
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 727
+set y 534
+set desc {description}
+set name {Defense Industry}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 65
+set height 23
+set clusterName {Defense Industry}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Industry}
+set desc {description}
+set x 14
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 536
+set y 437
+set desc {description}
+set name {President/military}
+set color #9595ff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width -177
+set height 41
+set clusterName {President/military}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x 49
+set y 73
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 332
+set y 585
+set desc {description}
+set name {Tech Experts}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 89
+set height 24
+set clusterName {Tech Experts}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Tech Experts}
+set desc {description}
+set x 12
+set y 10
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Congress}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Congress}
+connectClusters $net $init $final
+set init {President/military}
+set final {Congress}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Congress}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Defense Industry}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {President/military}
+connectClusters $net $init $final
+set init {Congress}
+set final {President/military}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {President/military}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {President/military}
+connectClusters $net $init $final
+nodeCompareFinished $net {Congress} {Alternatives} 1
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+nodeCompareFinished $net {Industry} {Alternatives} 1
+setNodeCompareWord  $net {Industry} {Alternatives} {}
+nodeCompareFinished $net {Military} {Alternatives} 1
+setNodeCompareWord  $net {Military} {Alternatives} {}
+nodeCompareFinished $net {Tech Experts} {Alternatives} 1
+setNodeCompareWord  $net {Tech Experts} {Alternatives} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 6
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+5
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+Defense Industry
+1
+Industry
+President/military
+1
+Military
+Tech Experts
+1
+Tech Experts
+
+5 0,0 1,1 2,2 3,3 4,4 
+ 0.000000  1.000000  1.000000  1.000000  1.000000 
+ 1.000000  0.000000  1.000000  1.000000  1.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  1.000000  1.000000  0.000000  1.000000 
+ 0.000000  0.000000  0.000000  0.000000  0.000000 
+0
+3 1,0 2,1 3,2 
+ 1.548800  0.825000 
+ 0.561703 
+
+1
+2 0,0 3,1 
+ 1.060606 
+
+2
+3 1,0 0,1 3,2 
+ 0.382834  0.825014 
+ 2.424200 
+
+3
+2 0,0 1,1 
+ 1.287880 
+
+4
+3 1,0 0,1 3,2 
+ 0.200000  1.000000 
+ 5.000000 
+
+0,0,1
+1 0,0 
+
+0,1,1
+1 0,0 
+
+0,2,1
+1 0,0 
+
+0,3,1
+0 
+
+0,0,2
+1 0,0 
+
+0,1,2
+1 0,0 
+
+0,2,2
+1 0,0 
+
+0,3,2
+0 
+
+0,0,3
+1 0,0 
+
+0,1,3
+1 0,0 
+
+0,2,3
+1 0,0 
+
+0,3,3
+0 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.100000  4.166700  7.613600 
+ 2.310600  4.356100 
+ 2.310600 
+
+1,0,3
+1 0,0 
+
+2,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.590909  3.901515  7.348485 
+ 2.045455  6.098485 
+ 2.007576 
+
+2,0,1
+1 0,0 
+
+2,0,3
+1 0,0 
+
+3,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.424242  3.181800  5.454500 
+ 1.648500  2.272700 
+ 1.969700 
+
+3,0,1
+1 0,0 
+
+4,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.803000  3.939400  8.719700 
+ 2.537900  4.772700 
+ 2.537900 
+
+4,0,1
+1 0,0 
+
+4,0,3
+1 0,0 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Further Investment}
+hideSub $net $name
+set clusterName {Economic Control Subcriteria}
+set name {Sunk}
+set desc {description}
+set x 84
+set y 281
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 224
+set y 454
+set desc {description}
+set name {Alternatives}
+set color #84ff84
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 242
+set height 76
+set clusterName {Alternatives}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {description}
+set x 24
+set y 13
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {description}
+set x 130
+set y 14
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {description}
+set x 36
+set y 49
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {description}
+set x 133
+set y 50
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 103
+set y 334
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 86
+set height 41
+set clusterName {Congress}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 56
+set y 181
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 273
+set y 296
+set desc {description}
+set name {President/military}
+set color #9595ff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 53
+set height 32
+set clusterName {President/military}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x 33
+set y 73
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+nodeCompareFinished $net {Congress} {Alternatives} 1
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+nodeCompareFinished $net {Military} {Alternatives} 1
+setNodeCompareWord  $net {Military} {Alternatives} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 7
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+3
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+President/military
+1
+Military
+
+3 0,0 1,1 2,2 
+ 0.000000  1.000000  1.000000 
+ 0.000000  0.000000  0.000000 
+ 0.000000  0.000000  0.000000 
+0
+0 
+
+1
+1 0,0 
+
+2
+1 0,0 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.121212  3.106061  5.015200 
+ 2.007576  3.106061 
+ 2.007576 
+
+2,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.893939  2.992424  3.939394 
+ 1.893939  2.992424 
+ 1.931818 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Sunk}
+hideSub $net $name
+set clusterName {Economic Control Subcriteria}
+set x 220
+set y 70
+set desc {Costs Control Hierarchy}
+set name {Hierarchy of Costs Control Criteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-bold-r-normal-*-12-*-*-*-*-*"
+set width 130
+set height 19
+set clusterName {Hierarchy of Costs Control Criteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Goal: Costs Control Criteria Hierarchy}
+set desc {Goal}
+set x 10
+set y 10
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 513
+set y 309
+set desc {description}
+set name {Political Control Subcriteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-bold-r-normal-*-12-*-*-*-*-*"
+set width 169
+set height 109
+set clusterName {Political Control Subcriteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {ABM Treaty}
+set desc {description}
+set x -13
+set y 64
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Foreign Relations}
+set desc {description}
+set x -30
+set y 115
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Hierarchy of Costs Control Criteria}
+set final {Costs Control Criteria}
+connectClusters $net $init $final
+set init {Costs Control Criteria}
+set final {Economic Control Subcriteria}
+connectClusters $net $init $final
+set init {Costs Control Criteria}
+set final {Political Control Subcriteria}
+connectClusters $net $init $final
+setNodeCompareWord  $net {Economic} {Economic Control Subcriteria} {}
+setNodeCompareWord  $net {Goal: Costs Control Criteria Hierarchy} {Costs Control Criteria} {}
+setNodeCompareWord  $net {Political} {Political Control Subcriteria} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 4
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+4
+Costs Control Criteria
+3
+Economic
+Political
+Security
+Economic Control Subcriteria
+2
+Further Investment
+Sunk
+Hierarchy of Costs Control Criteria
+1
+Goal: Costs Control Criteria Hierarchy
+Political Control Subcriteria
+2
+ABM Treaty
+Foreign Relations
+
+4 0,0 2,1 1,2 3,3 
+ 0.000000  1.000000  0.000000  0.000000 
+ 0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000 
+0
+2 1,0 3,1 
+ 0.000000 
+
+1
+0 
+
+2
+1 0,0 
+
+3
+0 
+
+0,0,1
+2 0,0 1,1 
+ 0.854839 
+
+0,1,1
+0 
+
+0,2,1
+0 
+
+0,0,3
+0 
+
+0,1,3
+2 0,0 1,1 
+ 1.433962 
+
+0,2,3
+0 
+
+2,0,0
+3 0,0 1,1 2,2 
+ 3.018900  0.294447 
+ 0.139470 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Costs}
+hideSub $net $name
+set clusterName {Internal}
+set name {Opportunities}
+set desc {}
+set x 114
+set y 26
+set color {#008c6e}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 109
+set y 127
+set desc {description}
+set name {Control Criteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-bold-r-normal-*-12-*-*-*-*-*"
+set width 401
+set height 68
+set clusterName {Control Criteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Arms Sales}
+set desc {description}
+set x 7
+set y 19
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 199
+set y 492
+set desc {description}
+set name {Alternatives}
+set color #95ff95
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 151
+set height 103
+set clusterName {Alternatives}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {description}
+set x 12
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {description}
+set x 13
+set y 43
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {description}
+set x 16
+set y 76
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {description}
+set x 72
+set y 76
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 68
+set y 342
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 104
+set height 20
+set clusterName {Congress}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 222
+set y 160
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 408
+set y 350
+set desc {description}
+set name {Defense Industry}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 5
+set height 36
+set clusterName {Defense Industry}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Industry}
+set desc {description}
+set x 69
+set y 300
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 404
+set y 472
+set desc {description}
+set name {Foreign Countries}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 127
+set height 109
+set clusterName {Foreign Countries}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Adversary Countries}
+set desc {description}
+set x 8
+set y 85
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Allies}
+set desc {description}
+set x 72
+set y 48
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Other superpowers}
+set desc {description}
+set x 9
+set y 10
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Terrorists}
+set desc {description}
+set x 1
+set y 49
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 225
+set y 298
+set desc {description}
+set name {President/military}
+set color #9b9bff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 40
+set height -11
+set clusterName {President/military}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x 31
+set y 104
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 32
+set y 433
+set desc {description}
+set name {Tech Experts}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 90
+set height 29
+set clusterName {Tech Experts}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Tech Experts}
+set desc {description}
+set x 10
+set y 10
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Congress}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Congress}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {Congress}
+connectClusters $net $init $final
+set init {President/military}
+set final {Congress}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Congress}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Defense Industry}
+connectClusters $net $init $final
+set init {Congress}
+set final {Defense Industry}
+connectClusters $net $init $final
+set init {President/military}
+set final {Defense Industry}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {President/military}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {President/military}
+connectClusters $net $init $final
+set init {Congress}
+set final {President/military}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {President/military}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {President/military}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {President/military}
+connectClusters $net $init $final
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+setNodeCompareWord  $net {Military} {Alternatives} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 9
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+6
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+Defense Industry
+1
+Industry
+Foreign Countries
+4
+Adversary Countries
+Allies
+Other superpowers
+Terrorists
+President/military
+1
+Military
+Tech Experts
+1
+Tech Experts
+
+6 0,0 1,1 4,2 2,3 3,4 5,5 
+ 0.000000  1.000000  1.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  1.000000  1.000000  1.000000  1.000000 
+ 1.000000  1.000000  0.000000  1.000000  1.000000  1.000000 
+ 1.000000  1.000000  1.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  1.000000  1.000000  1.000000  0.000000 
+ 0.000000  0.000000  0.000000  0.000000  0.000000  0.000000 
+0
+4 3,0 2,1 4,2 1,3 
+ 0.594071  0.239998  0.318076 
+ 0.310588  0.463156 
+ 1.818200 
+
+1
+3 0,0 4,1 2,2 
+ 0.538776  0.643915 
+ 1.553030 
+
+2
+5 1,0 4,1 3,2 0,3 2,4 
+ 0.851613  2.234848  0.447458  0.310588 
+ 2.803030  0.000000  0.000000 
+ 1.818198  4.166701 
+ 0.498113 
+
+3
+3 1,0 4,1 3,2 
+ 0.851613  1.287879 
+ 1.590909 
+
+4
+4 0,0 3,1 1,2 2,3 
+ 0.549995  2.234848  0.498113 
+ 3.219699  4.166701 
+ 0.310588 
+
+5
+2 1,0 4,1 
+ 0.977804 
+
+0,0,1
+1 0,0 
+
+0,1,1
+1 0,0 
+
+0,2,1
+1 0,0 
+
+0,3,1
+0 
+
+0,0,2
+1 0,0 
+
+0,1,2
+1 0,0 
+
+0,2,2
+1 0,0 
+
+0,3,2
+0 
+
+0,0,3
+1 1,0 
+
+0,1,3
+1 1,0 
+
+0,2,3
+1 1,0 
+
+0,3,3
+0 
+
+0,0,4
+1 0,0 
+
+0,1,4
+1 0,0 
+
+0,2,4
+1 0,0 
+
+0,3,4
+0 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.396226  1.924528  2.943396 
+ 2.037736  2.641509 
+ 1.509434 
+
+1,0,2
+1 0,0 
+
+1,0,4
+1 0,0 
+
+2,0,1
+1 0,0 
+
+2,0,3
+1 1,0 
+
+2,0,4
+1 0,0 
+
+3,0,1
+0 
+
+3,1,1
+1 0,0 
+
+3,2,1
+0 
+
+3,3,1
+0 
+
+3,0,3
+1 1,0 
+
+3,1,3
+0 
+
+3,2,3
+1 1,0 
+
+3,3,3
+1 1,0 
+
+3,0,4
+0 
+
+3,1,4
+1 0,0 
+
+3,2,4
+0 
+
+3,3,4
+0 
+
+4,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.000000  4.075500  6.981100 
+ 2.603800  4.981100 
+ 3.018900 
+
+4,0,1
+1 0,0 
+
+4,0,2
+1 0,0 
+
+4,0,3
+1 1,0 
+
+5,0,1
+1 0,0 
+
+5,0,4
+1 0,0 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Arms Sales}
+hideSub $net $name
+set clusterName {Control Criteria}
+set name {Protection of Allies}
+set desc {description}
+set x 194
+set y 23
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Space}
+set desc {description}
+set x 328
+set y 24
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Spin off}
+set desc {description}
+set x 111
+set y 18
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 404
+set y 581
+set desc {description}
+set name {Alternatives}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set width 220
+set height 71
+set clusterName {Alternatives}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {description}
+set x 12
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {description}
+set x 104
+set y 13
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {description}
+set x 52
+set y 46
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {description}
+set x 107
+set y 45
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 291
+set y 479
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set width 86
+set height 41
+set clusterName {Congress}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 79
+set y 199
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 585
+set y 465
+set desc {description}
+set name {Defense Industry}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set width 81
+set height 19
+set clusterName {Defense Industry}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Industry}
+set desc {description}
+set x 58
+set y 15
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 283
+set y 365
+set desc {description}
+set name {President/military}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set width -194
+set height 40
+set clusterName {President/military}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x 68
+set y 213
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 465
+set y 359
+set desc {description}
+set name {Tech Experts}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set width 89
+set height 24
+set clusterName {Tech Experts}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Tech Experts}
+set desc {description}
+set x 25
+set y 11
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Congress}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Congress}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {President/military}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {President/military}
+connectClusters $net $init $final
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+setNodeCompareWord  $net {Industry} {Alternatives} {}
+setNodeCompareWord  $net {Military} {Alternatives} {}
+setNodeCompareWord  $net {Tech Experts} {Alternatives} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 10
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+5
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+Defense Industry
+1
+Industry
+President/military
+1
+Military
+Tech Experts
+1
+Tech Experts
+
+5 0,0 1,1 2,2 3,3 4,4 
+ 0.000000  1.000000  1.000000  1.000000  1.000000 
+ 0.000000  0.000000  1.000000  0.000000  1.000000 
+ 0.000000  0.000000  0.000000  0.000000  0.000000 
+ 0.000000  0.000000  1.000000  0.000000  1.000000 
+ 0.000000  0.000000  0.000000  0.000000  0.000000 
+0
+0 
+
+1
+1 0,0 
+
+2
+3 1,0 0,1 3,2 
+ 0.455172  0.910345 
+ 2.159091 
+
+3
+1 0,0 
+
+4
+3 1,0 0,1 3,2 
+ 0.352000  0.942857 
+ 2.803030 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.301900  3.245300  4.594300 
+ 2.264200  2.604000 
+ 2.075500 
+
+2,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.100000  4.867900  7.037700 
+ 2.792500  5.743400 
+ 2.052800 
+
+2,0,1
+1 0,0 
+
+2,0,3
+1 0,0 
+
+3,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.739600  3.209800  4.836000 
+ 1.634000  1.594200 
+ 1.911300 
+
+4,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.909100  2.856600  5.618900 
+ 2.100000  3.086800 
+ 2.188700 
+
+4,0,1
+1 0,0 
+
+4,0,3
+1 0,0 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Spin off}
+hideSub $net $name
+set clusterName {Control Criteria}
+set x 169
+set y 16
+set desc {}
+set name {Opportunities Control Criteria Hierarchy}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-bold-r-normal-*-12-*-*-*-*-*"
+set width 176
+set height 12
+set clusterName {Opportunities Control Criteria Hierarchy}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Goal: Opportunities Control Criteria Hierarchy}
+set desc {description}
+set x 12
+set y 10
+set color {#ffffff}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Opportunities Control Criteria Hierarchy}
+set final {Control Criteria}
+connectClusters $net $init $final
+setNodeCompareWord  $net {Goal: Opportunities Control Criteria Hierarchy} {Control Criteria} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 8
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+2
+Control Criteria
+4
+Arms Sales
+Protection of Allies
+Space
+Spin off
+Opportunities Control Criteria Hierarchy
+1
+Goal: Opportunities Control Criteria Hierarchy
+
+2 0,0 1,1 
+ 0.000000  1.000000 
+ 0.000000  0.000000 
+0
+0 
+
+1
+1 0,0 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 5.018900  9.018900  1.849100 
+ 2.500000  0.247666 
+ 0.173202 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Opportunities}
+hideSub $net $name
+set clusterName {Internal}
+set name {Risks}
+set desc {}
+set x 330
+set y 26
+set color {#8c8c00}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-20-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 155
+set y 124
+set desc {description}
+set name {Control Criteria}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-bold-r-normal-*-12-*-*-*-*-*"
+set width 372
+set height 156
+set clusterName {Control Criteria}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Arms Race}
+set desc {description}
+set x 108
+set y 11
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 363
+set y 620
+set desc {description}
+set name {Alternatives}
+set color #71ff71
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 235
+set height 84
+set clusterName {Alternatives}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {description}
+set x 15
+set y 16
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {description}
+set x 115
+set y 16
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {description}
+set x 33
+set y 56
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {description}
+set x 99
+set y 57
+set color {white}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 426
+set y 420
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 86
+set height 41
+set clusterName {Congress}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 187
+set y 256
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 599
+set y 455
+set desc {description}
+set name {Foreign Countries}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 133
+set height 113
+set clusterName {Foreign Countries}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Adversary Countries}
+set desc {description}
+set x 10
+set y 80
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Allies}
+set desc {description}
+set x 74
+set y 41
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Other superpowers}
+set desc {description}
+set x 12
+set y 10
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Terrorists}
+set desc {description}
+set x 8
+set y 45
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 223
+set y 490
+set desc {description}
+set name {President/military}
+set color #9b9bff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width -88
+set height 58
+set clusterName {President/military}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x 53
+set y 124
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {Congress}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Congress}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {President/military}
+set final {Foreign Countries}
+connectClusters $net $init $final
+set init {Foreign Countries}
+set final {President/military}
+connectClusters $net $init $final
+nodeCompareFinished $net {Congress} {Alternatives} 1
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+nodeCompareFinished $net {Congress} {Foreign Countries} 1
+setNodeCompareWord  $net {Congress} {Foreign Countries} {}
+nodeCompareFinished $net {Deploy NMD} {Foreign Countries} 1
+setNodeCompareWord  $net {Deploy NMD} {Foreign Countries} {}
+nodeCompareFinished $net {Global Defense} {Foreign Countries} 1
+setNodeCompareWord  $net {Global Defense} {Foreign Countries} {}
+nodeCompareFinished $net {Military} {Alternatives} 1
+setNodeCompareWord  $net {Military} {Alternatives} {}
+nodeCompareFinished $net {Military} {Foreign Countries} 1
+setNodeCompareWord  $net {Military} {Foreign Countries} {}
+nodeCompareFinished $net {R & D} {Foreign Countries} 1
+setNodeCompareWord  $net {R & D} {Foreign Countries} {}
+nodeCompareFinished $net {Termination} {Foreign Countries} 1
+setNodeCompareWord  $net {Termination} {Foreign Countries} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 12
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+4
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+Foreign Countries
+4
+Adversary Countries
+Allies
+Other superpowers
+Terrorists
+President/military
+1
+Military
+
+4 0,0 1,1 3,2 2,3 
+ 0.000000  1.000000  1.000000  0.000000 
+ 0.000000  0.000000  0.000000  1.000000 
+ 0.000000  0.000000  0.000000  1.000000 
+ 1.000000  1.000000  1.000000  0.000000 
+0
+1 2,0 
+
+1
+2 0,0 2,1 
+ 0.694737 
+
+2
+2 1,0 3,1 
+ 0.488889 
+
+3
+2 0,0 2,1 
+ 0.419048 
+
+0,0,2
+4 0,0 1,1 2,2 3,3 
+ 5.275800  1.136400  3.000000 
+ 0.332491  0.507692 
+ 2.269700 
+
+0,1,2
+4 0,0 1,1 2,2 3,3 
+ 5.909100  1.553000  3.000000 
+ 0.311760  0.398311 
+ 1.590900 
+
+0,2,2
+4 0,0 1,1 2,2 3,3 
+ 5.275800  1.136400  3.000000 
+ 0.332557  0.507692 
+ 2.269700 
+
+0,3,2
+4 0,0 1,1 2,2 3,3 
+ 5.275800  1.136400  3.000000 
+ 0.332491  0.507692 
+ 2.269700 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.773585  2.528302  3.358491 
+ 1.924528  1.962264 
+ 1.735849 
+
+1,0,2
+4 0,0 1,1 2,2 3,3 
+ 5.042400  1.174200  3.181800 
+ 0.303444  0.517652 
+ 2.310600 
+
+2,0,1
+1 0,0 
+
+2,1,1
+1 0,0 
+
+2,2,1
+1 0,0 
+
+2,3,1
+1 0,0 
+
+2,0,3
+1 0,0 
+
+2,1,3
+1 0,0 
+
+2,2,3
+1 0,0 
+
+2,3,3
+1 0,0 
+
+3,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.396226  2.075472  3.018868 
+ 1.547170  2.490566 
+ 1.433962 
+
+3,0,2
+4 0,0 1,1 2,2 3,3 
+ 4.507576  1.250000  3.446970 
+ 0.283871  0.538776 
+ 2.272727 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Arms Race}
+hideSub $net $name
+set clusterName {Control Criteria}
+set name {Environment}
+set desc {description}
+set x 211
+set y 94
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Increased Terrorism.}
+set desc {description}
+set x 205
+set y 29
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Technical Failure}
+set desc {description}
+set x -18
+set y 13
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set subNumb [makeNodeHaveSub $net $name hideIt]
+set subnet_name [netName $subNumb]
+networkBusy $top_net "Reading $subnet_name" .1 500
+set _subnet_name [netName $subNumb]
+lappend bkupnet $net
+set net $subNumb
+set SAVED_WITH_VERSION {2.10.0 made on Fri, 01 Mar 2019 02:54:56 -0500.  VCRevInfo .  Installed on MacOSX}
+setDefaultCompareMode $net switch_to_question
+set x 332
+set y 583
+set desc {description}
+set name {Alternatives}
+set color #84ff84
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 185
+set height 70
+set clusterName {Alternatives}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Deploy NMD}
+set desc {description}
+set x 13
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Global Defense}
+set desc {description}
+set x 104
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {R & D}
+set desc {description}
+set x 52
+set y 48
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set name {Termination}
+set desc {description}
+set x 105
+set y 45
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 149
+set y 447
+set desc {description}
+set name {Congress}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 86
+set height 41
+set clusterName {Congress}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Congress}
+set desc {description}
+set x 13
+set y 56
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 484
+set y 472
+set desc {description}
+set name {Defense Industry}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 81
+set height 19
+set clusterName {Defense Industry}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Industry}
+set desc {description}
+set x 39
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 305
+set y 375
+set desc {description}
+set name {President/military}
+set color #9f9fff
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 33
+set height 31
+set clusterName {President/military}
+set clusterCompareWord {}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Military}
+set desc {description}
+set x 59
+set y 73
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 151
+set y 571
+set desc {description}
+set name {Tech Experts}
+set color white
+set iconUU {}
+set iconFont "-*-times-medium-r-normal-*-12-*-*-*-*-*"
+set winFont "-*-Arial-medium-r-normal-*-12-*-*-*-*-*"
+set width 53
+set height 32
+set clusterName {Tech Experts}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Tech Experts}
+set desc {description}
+set x 12
+set y 12
+set color {white}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Congress}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {President/military}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Alternatives}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Congress}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {Congress}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {Congress}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {Defense Industry}
+connectClusters $net $init $final
+set init {Alternatives}
+set final {President/military}
+connectClusters $net $init $final
+set init {Defense Industry}
+set final {President/military}
+connectClusters $net $init $final
+set init {Tech Experts}
+set final {President/military}
+connectClusters $net $init $final
+nodeCompareFinished $net {Congress} {Alternatives} 1
+setNodeCompareWord  $net {Congress} {Alternatives} {}
+nodeCompareFinished $net {Industry} {Alternatives} 1
+setNodeCompareWord  $net {Industry} {Alternatives} {}
+nodeCompareFinished $net {Military} {Alternatives} 1
+setNodeCompareWord  $net {Military} {Alternatives} {}
+nodeCompareFinished $net {Tech Experts} {Alternatives} 1
+setNodeCompareWord  $net {Tech Experts} {Alternatives} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 13
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+5
+Alternatives
+4
+Deploy NMD
+Global Defense
+R & D
+Termination
+Congress
+1
+Congress
+Defense Industry
+1
+Industry
+President/military
+1
+Military
+Tech Experts
+1
+Tech Experts
+
+5 0,0 1,1 2,2 3,3 4,4 
+ 0.000000  1.000000  1.000000  1.000000  1.000000 
+ 1.000000  0.000000  1.000000  0.000000  1.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  1.000000  0.000000  1.000000 
+ 0.000000  0.000000  0.000000  0.000000  0.000000 
+0
+3 1,0 2,1 3,2 
+ 0.330000  0.500000 
+ 1.590909 
+
+1
+1 0,0 
+
+2
+3 1,0 0,1 3,2 
+ 0.250000  0.910345 
+ 3.901515 
+
+3
+1 0,0 
+
+4
+3 1,0 0,1 3,2 
+ 0.195556  0.910345 
+ 5.075758 
+
+0,0,1
+1 0,0 
+
+0,1,1
+1 0,0 
+
+0,2,1
+1 0,0 
+
+0,3,1
+0 
+
+0,0,2
+1 0,0 
+
+0,1,2
+1 0,0 
+
+0,2,2
+1 0,0 
+
+0,3,2
+0 
+
+0,0,3
+1 0,0 
+
+0,1,3
+1 0,0 
+
+0,2,3
+1 0,0 
+
+0,3,3
+0 
+
+1,0,0
+4 0,0 1,1 2,2 3,3 
+ 2.415100  3.471700  5.800000 
+ 2.301900  3.547200 
+ 2.075500 
+
+2,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.136364  1.856061  2.348485 
+ 1.250000  1.363636 
+ 1.174242 
+
+2,0,1
+1 0,0 
+
+2,0,3
+1 0,0 
+
+3,0,0
+4 0,0 1,1 2,2 3,3 
+ 1.886792  2.981132  4.301887 
+ 1.811321  3.622642 
+ 1.584906 
+
+4,0,0
+4 0,0 1,1 2,2 3,3 
+ 3.030300  5.378800  8.363600 
+ 2.878800  4.280300 
+ 2.348500 
+
+4,0,1
+1 0,0 
+
+4,0,3
+1 0,0 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Technical Failure}
+hideSub $net $name
+set clusterName {Control Criteria}
+set name {US Reputation.}
+set desc {description}
+set x 70
+set y 94
+set color {#ffffff}
+set iconUU {}
+set font {-*-Arial-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set x 207
+set y 21
+set desc {description}
+set name {Risks Control Criteria Hierarchy}
+set color #78b8fe
+set iconUU {}
+set iconFont "-*-arial-bold-i-normal-*-12-*-*-*-*-*"
+set winFont "-*-arial-bold-r-normal-*-12-*-*-*-*-*"
+set width 170
+set height 21
+set clusterName {Risks Control Criteria Hierarchy}
+set clusterCompareWord {important}
+makeCluster $net $x $y $name $desc
+clusterChangeColor $net $name $color
+setClusterIconUU $net $name $iconUU
+setClusterIconFont $net $name $iconFont
+setClusterTitleFont $net $name $winFont
+setClusterWinSize $net $name $width $height
+setClusterCompareWord $net $name $clusterCompareWord
+deIconizeCluster $net $name
+set name {Goal: Benefits Control HierarchyNMD decision}
+set desc {description}
+set x 33
+set y 153
+set color {#ffffff}
+set iconUU {}
+set font {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+makeNode $net $clusterName $name $desc $x $y
+setNodeIconUU $net $name $iconUU
+setNodeColor $net $name $color
+setNodeFont $net $name $font
+set init {Risks Control Criteria Hierarchy}
+set final {Control Criteria}
+connectClusters $net $init $final
+setNodeCompareWord  $net {Goal: Benefits Control HierarchyNMD decision} {Control Criteria} {}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {default}
+setNetClusterIconFont $net {default}
+setNetNodeFont $net {default}
+setFormulaType $net 0
+#Working on net 11
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+2
+Control Criteria
+5
+Arms Race
+Environment
+Increased Terrorism.
+Technical Failure
+US Reputation.
+Risks Control Criteria Hierarchy
+1
+Goal: Benefits Control HierarchyNMD decision
+
+2 0,0 1,1 
+ 0.000000  1.000000 
+ 0.000000  0.000000 
+0
+0 
+
+1
+1 0,0 
+
+1,0,0
+5 0,0 3,1 1,2 2,3 4,4 
+ 0.622084  3.343800  5.144200  1.573500 
+ 5.375000  8.269200  2.529400 
+ 1.538500  0.470588 
+ 0.305885 
+
+}
+networkNotBusy $top_net
+set net [lindex $bkupnet end]
+set bkupnet [lreplace $bkupnet end end]
+set name {Risks}
+hideSub $net $name
+set clusterName {Internal}
+set init {1External}
+set final {2Criteria}
+connectClusters $net $init $final
+set init {2Criteria}
+set final {3World Peace Subcriteria}
+connectClusters $net $init $final
+set init {2Criteria}
+set final {4Subcriteria of Human Well-being}
+connectClusters $net $init $final
+set init {2Criteria}
+set final {5Subcriteria of Iinternational Politics}
+connectClusters $net $init $final
+nodeCompareFinished $net {1World Peace} {3World Peace Subcriteria} 1
+setNodeCompareWord  $net {1World Peace} {3World Peace Subcriteria} {important}
+nodeCompareFinished $net {2Human Well-being} {4Subcriteria of Human Well-being} 1
+setNodeCompareWord  $net {2Human Well-being} {4Subcriteria of Human Well-being} {important}
+nodeCompareFinished $net {3International Politics} {5Subcriteria of Iinternational Politics} 1
+setNodeCompareWord  $net {3International Politics} {5Subcriteria of Iinternational Politics} {important}
+nodeCompareFinished $net {Goal} {2Criteria} 1
+setNodeCompareWord  $net {Goal} {2Criteria} {important}
+setNetCompareWord $net {important}
+setNetClusterColor $net {white}
+setNetNodeColor $net {white}
+setNetClusterWinFont $net {-*-Arial-medium-r-normal-*-16-*-*-*-*-*}
+setNetClusterIconFont $net {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+setNetNodeFont $net {-*-times-medium-r-normal-*-12-*-*-*-*-*}
+setFormulaType $net 0
+#Working on net 0
+catch {limitPowerOptions $net 2 0}
+c-network readAllCompares -network $net -source {
+6
+1External
+1
+Goal
+2Criteria
+3
+1World Peace
+2Human Well-being
+3International Politics
+3World Peace Subcriteria
+3
+1Adversary Countries
+2Security Dilemma
+3Terrorism
+4Subcriteria of Human Well-being
+2
+4Technological Advancement
+5Market Creation
+5Subcriteria of Iinternational Politics
+2
+6Military Relations
+7Diplomatic Relations
+Internal
+4
+Benefits
+Costs
+Opportunities
+Risks
+
+5 1,0 0,1 2,2 3,3 4,4 
+ 0.000000  1.000000  0.000000  0.000000  0.000000 
+ 0.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000 
+ 1.000000  0.000000  0.000000  0.000000  0.000000 
+0
+1 1,0 
+
+1
+3 2,0 3,1 4,2 
+ 0.000000  0.000000 
+ 0.000000 
+
+2
+0 
+
+3
+0 
+
+4
+0 
+
+5
+0 
+
+0,0,1
+3 0,0 1,1 2,2 
+ 5.416667  2.826087 
+ 0.521739 
+
+1,0,2
+3 2,0 0,1 1,2 
+ 1.291667  0.688889 
+ 0.533333 
+
+1,1,2
+0 
+
+1,2,2
+0 
+
+1,0,3
+0 
+
+1,1,3
+2 0,0 1,1 
+ 2.030303 
+
+1,2,3
+0 
+
+1,0,4
+0 
+
+1,1,4
+0 
+
+1,2,4
+2 0,0 1,1 
+ 1.500000 
+
+}
+ratings new -network $net -src {
+7
+1Adversary Countries
+2Security Dilemma
+3Terrorism
+4Technological Advancement
+5Market Creation
+6Military Relations
+7Diplomatic Relations
+0
+4
+Benefits
+Opportunities
+Costs
+Risks
+4 7
+0.000000 4.000000 2.000000 1.000000 2.000000 1.000000 3.000000 
+2.000000 4.000000 4.000000 1.000000 1.000000 1.000000 3.000000 
+1.000000 0.000000 1.000000 3.000000 4.000000 2.000000 3.000000 
+4.000000 4.000000 1.000000 4.000000 4.000000 4.000000 0.000000 
+4 7
+1 1 1 1 1 1 1 
+1 1 1 1 1 1 1 
+1 1 1 1 1 1 1 
+1 1 1 1 1 1 1 
+1
+!DEFAULT_GROUPING!__!_!!______++++_
+5
+Very High
+High
+Medium
+Low
+Very Low
+2.381000
+ 1.615509  2.624672  4.201681  6.993007  0.000000 
+ 1.624672  2.600840  4.328671  0.000000 
+ 1.600840  2.664336  0.000000 
+ 1.664336  0.000000 
+ 0.000000 
+0
+0
+1
+!DEFAULT_GROUPING!__!_!!______++++_
+5
+Very High
+High
+Medium
+Low
+Very Low
+0.000000
+ 1.615509  2.624672  4.201681  6.993007  0.000000 
+ 1.624672  2.600840  4.328671  0.000000 
+ 1.600840  2.664336  0.000000 
+ 1.664336  0.000000 
+ 0.000000 
+0
+0
+1
+!DEFAULT_GROUPING!__!_!!______++++_
+5
+Very High
+High
+Medium
+Low
+Very Low
+1.000000
+ 1.615509  2.624672  4.201681  6.993007  0.000000 
+ 1.624672  2.600840  4.328671  0.000000 
+ 1.600840  2.664336  0.000000 
+ 1.664336  0.000000 
+ 0.000000 
+0
+0
+1
+!DEFAULT_GROUPING!__!_!!______++++_
+5
+Very High
+High
+Medium
+Low
+Very Low
+1.000000
+ 1.615509  2.624672  4.201681  6.993007  0.000000 
+ 1.624672  2.600840  4.328671  0.000000 
+ 1.600840  2.664336  0.000000 
+ 1.664336  0.000000 
+ 0.000000 
+0
+0
+1
+!DEFAULT_GROUPING!__!_!!______++++_
+5
+Very High
+High
+Medium
+Low
+Very Low
+0.000000
+ 1.615509  2.624672  4.201681  6.993007  0.000000 
+ 1.624672  2.600840  4.328671  0.000000 
+ 1.600840  2.664336  0.000000 
+ 1.664336  0.000000 
+ 0.000000 
+0
+0
+1
+!DEFAULT_GROUPING!__!_!!______++++_
+5
+Very High
+High
+Medium
+Low
+Very Low
+0.000000
+ 1.615509  2.624672  4.201681  6.993007  0.000000 
+ 1.624672  2.600840  4.328671  0.000000 
+ 1.600840  2.664336  0.000000 
+ 1.664336  0.000000 
+ 0.000000 
+0
+0
+1
+!DEFAULT_GROUPING!__!_!!______++++_
+5
+Very High
+High
+Medium
+Low
+Very Low
+0.000000
+ 1.615509  2.624672  4.201681  6.993007  0.000000 
+ 1.624672  2.600840  4.328671  0.000000 
+ 1.600840  2.664336  0.000000 
+ 1.664336  0.000000 
+ 0.000000 
+0
+0
+}
+set FORMAT 1
+recreateNetInsideFrameOnly $net
