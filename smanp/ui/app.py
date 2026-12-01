@@ -10,9 +10,15 @@ from smanp.ui.main_window import MainWindow
 
 
 def main(argv: list[str] | None = None) -> int:
-    app = QApplication(argv or sys.argv)
+    argv = list(argv or sys.argv)
+    # So Linux docks/taskbars associate with smanp.desktop instead of "python3".
+    if argv:
+        argv[0] = "smanp-ui"
+    app = QApplication(argv)
     app.setOrganizationName("SaintMartinMathematics")
     app.setApplicationName("Saint Martin ANP")
+    app.setApplicationDisplayName("Saint Martin ANP")
+    app.setDesktopFileName("smanp")
     icon = QIcon(str(APP_ICON_PATH))
     app.setWindowIcon(icon)
     window = MainWindow()
