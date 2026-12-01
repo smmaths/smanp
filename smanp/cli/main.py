@@ -1,0 +1,648 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from smanp.library import DecisionAPI
+from smanp.methods import registry
+
+
+def _api(path: str) -> DecisionAPI:
+    api = DecisionAPI()
+    api.open(path)
+    return api
+
+
+def _print(obj) -> None:
+    print(json.dumps(obj, indent=2))
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    path = Path(args.path)
+    if path.suffix != ".smanp":
+        path = path.with_suffix(".smanp")
+    if path.exists() and not args.force:
+        raise SystemExit(f"Refusing to overwrite {path} (use --force)")
+    api = DecisionAPI()
+    api.new(args.name or path.stem)
+    api.save(path)
+    print(f"Created {path}")
+    return 0
+
+
+def cmd_info(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    d = api.decision
+    _print(
+        {
+            "name": d.name,
+            "path": str(api.path),
+            "subnetwork_mode": d.subnetwork_mode,
+            "view_points": [vp.to_dict() for vp in d.view_points],
+            "clusters": [c.name for c in d.root.clusters],
+            "documents": [doc.to_dict() for doc in d.documents],
+            "attachments": [a.to_dict() for a in d.attachments],
+        }
+    )
+    return 0
+
+
+def cmd_save_as(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    dest = Path(args.dest)
+    if dest.suffix != ".smanp":
+        dest = dest.with_suffix(".smanp")
+    if dest.exists() and not args.force:
+        raise SystemExit(f"Refusing to overwrite {dest} (use --force)")
+    if args.name:
+        api.set_name(args.name)
+    saved = api.save(dest)
+    print(f"Saved {saved}")
+    return 0
+
+
+def cmd_add_view_point(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    vp = api.add_view_point(args.name)
+    api.save()
+    _print(vp.to_dict())
+    return 0
+
+
+def cmd_add_alt(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    node = api.add_alternative(args.name, description=args.description or "")
+    api.save()
+    _print(node.to_dict())
+    return 0
+
+
+def cmd_add_cluster(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    cluster = api.add_cluster(args.name, network_id=args.network)
+    api.save()
+    _print(cluster.to_dict())
+    return 0
+
+
+def cmd_add_node(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    node = api.add_node(args.cluster, args.name, network_id=args.network)
+    api.save()
+    _print(node.to_dict())
+    return 0
+
+
+def cmd_connect(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    conn = api.connect(args.source, args.dest, network_id=args.network)
+    api.save()
+    _print(conn.to_dict())
+    return 0
+
+
+def cmd_set_mode(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    api.set_subnetwork_mode(args.mode)
+    api.save()
+    print("ok")
+    return 0
+
+
+def cmd_create_subnet(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    net = api.create_subnetwork(
+        parent_node_id=args.parent_node,
+        connection_id=args.connection,
+        name=args.name,
+        network_id=args.network,
+    )
+    api.save()
+    _print({"id": net.id, "name": net.name})
+    return 0
+
+
+def cmd_set_method(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    api.set_comparison_method(args.comparison, args.method, network_id=args.network)
+    api.save()
+    print("ok")
+    return 0
+
+
+def cmd_set_judgment(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    payload = json.loads(args.payload)
+    api.set_judgment(args.comparison, args.view_point, payload, network_id=args.network)
+    api.save()
+    print("ok")
+    return 0
+
+
+def cmd_backfill_from_supermatrix(args: argparse.Namespace) -> int:
+    """Recover pairwise (or direct) judgments from a scaled/unscaled supermatrix."""
+    import numpy as np
+
+    api = _api(args.path)
+    if args.excel:
+        from pyanp.general import get_matrix
+
+        sheet: int | str
+        try:
+            sheet = int(args.sheet)
+        except (TypeError, ValueError):
+            sheet = args.sheet
+        matrix = get_matrix(args.excel, sheet=sheet)
+    elif args.csv:
+        matrix = np.loadtxt(args.csv, delimiter=",")
+    else:
+        raise SystemExit("Provide --excel or --csv")
+
+    vps = None
+    if args.view_points:
+        resolved: list[str] = []
+        for token in args.view_points:
+            try:
+                api.decision.view_point(token)
+                resolved.append(token)
+            except KeyError:
+                vp = api.decision.view_point_by_name(token)
+                if vp is None:
+                    raise SystemExit(f"Unknown view point: {token}") from None
+                resolved.append(vp.id)
+        vps = resolved
+
+    result = api.backfill_pairwise_from_supermatrix(
+        matrix,
+        view_point_ids=vps,
+        network_id=args.network,
+        method_id=args.method,
+    )
+    api.save()
+    _print(result)
+    return 0
+
+
+def cmd_priority(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    result = api.local_priority(args.comparison, args.view_point, network_id=args.network)
+    _print(result)
+    return 0
+
+
+def cmd_list_comparisons(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    net = api.decision.network(args.network)
+    _print(net.list_comparisons())
+    return 0
+
+
+def cmd_set_context(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    text = Path(args.file).read_text(encoding="utf-8") if args.file else args.text
+    if text is None:
+        raise SystemExit("Provide --text or --file")
+    ref = api.set_context_markdown(text)
+    api.save()
+    _print(ref.to_dict())
+    return 0
+
+
+def cmd_unpack(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    if args.document:
+        doc = api.decision.document(args.document)
+        body = api.decision.document_bodies[doc.id]
+        if args.out:
+            Path(args.out).write_text(body, encoding="utf-8")
+        else:
+            print(body)
+        return 0
+    if args.attachment:
+        att = api.decision.attachment(args.attachment)
+        data = api.decision.attachment_bytes[att.id]
+        out = Path(args.out) if args.out else Path(att.original_filename)
+        out.write_bytes(data)
+        print(str(out))
+        return 0
+    raise SystemExit("Provide --document or --attachment")
+
+
+def cmd_add_attachment(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    data = Path(args.file).read_bytes()
+    ref = api.add_attachment(
+        Path(args.file).name,
+        data,
+        title=args.title,
+        owner=args.owner or "model",
+    )
+    api.save()
+    _print(ref.to_dict())
+    return 0
+
+
+def cmd_methods(_: argparse.Namespace) -> int:
+    _print([{"id": m.id, "label": m.label} for m in registry.list_methods()])
+    return 0
+
+
+def cmd_list_synthesizers(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    _print([s.to_dict() for s in api.list_synthesizers()])
+    return 0
+
+
+def cmd_list_analysis_types(_: argparse.Namespace) -> int:
+    from smanp.analysis import list_types
+
+    _print(
+        [
+            {
+                "id": t.id,
+                "name": t.name,
+                "description": t.description,
+                "requires_synthesizer": t.requires_synthesizer,
+            }
+            for t in list_types()
+        ]
+    )
+    return 0
+
+
+def cmd_list_analyses(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    _print([a.to_dict() for a in api.list_analyses()])
+    return 0
+
+
+def cmd_add_analysis(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    options = json.loads(args.options) if args.options else None
+    item = api.add_analysis(
+        args.type_id,
+        args.name,
+        synthesizer_id=args.synthesizer,
+        options=options,
+    )
+    api.save()
+    _print(item.to_dict())
+    return 0
+
+
+def cmd_update_analysis(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    kwargs: dict = {}
+    if args.name is not None:
+        kwargs["name"] = args.name
+    if args.synthesizer is not None:
+        kwargs["synthesizer_id"] = args.synthesizer
+    if args.options is not None:
+        kwargs["options"] = json.loads(args.options)
+    item = api.update_analysis(args.analysis, **kwargs)
+    api.save()
+    _print(item.to_dict())
+    return 0
+
+
+def cmd_remove_analysis(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    api.remove_analysis(args.analysis)
+    api.save()
+    print("ok")
+    return 0
+
+
+def cmd_run_analysis(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    _print(api.run_analysis(args.analysis))
+    return 0
+
+
+def cmd_add_synthesizer(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    vps = None
+    if args.view_points:
+        resolved: list[str] = []
+        for token in args.view_points:
+            try:
+                api.decision.view_point(token)
+                resolved.append(token)
+            except KeyError:
+                vp = api.decision.view_point_by_name(token)
+                if vp is None:
+                    raise SystemExit(f"Unknown view point: {token}") from None
+                resolved.append(vp.id)
+        vps = resolved
+    syn = api.add_synthesizer(
+        args.name,
+        view_point_ids=vps,
+        combine=args.combine,
+        limit_method=args.limit_method,
+    )
+    api.save()
+    _print(syn.to_dict())
+    return 0
+
+
+def cmd_update_synthesizer(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    kwargs: dict = {}
+    if args.name is not None:
+        kwargs["name"] = args.name
+    if args.combine is not None:
+        kwargs["combine"] = args.combine
+    if args.limit_method is not None:
+        kwargs["limit_method"] = args.limit_method
+    if args.view_points is not None:
+        resolved: list[str] = []
+        for token in args.view_points:
+            try:
+                api.decision.view_point(token)
+                resolved.append(token)
+            except KeyError:
+                vp = api.decision.view_point_by_name(token)
+                if vp is None:
+                    raise SystemExit(f"Unknown view point: {token}") from None
+                resolved.append(vp.id)
+        kwargs["view_point_ids"] = resolved
+    syn = api.update_synthesizer(args.synthesizer, **kwargs)
+    api.save()
+    _print(syn.to_dict())
+    return 0
+
+
+def cmd_remove_synthesizer(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    api.remove_synthesizer(args.synthesizer)
+    api.save()
+    print("ok")
+    return 0
+
+
+def cmd_synthesize(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    _print(api.synthesize(args.synthesizer))
+    return 0
+
+
+def cmd_compare_synthesizers(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    ids = args.synthesizer or None
+    _print(api.compare_synthesizers(ids, mode=args.mode, top_n=args.top))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="smanp", description="Saint Martin ANP CLI")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    init = sub.add_parser("init", help="Create a new .smanp package")
+    init.add_argument("path")
+    init.add_argument("--name")
+    init.add_argument("--force", action="store_true")
+    init.set_defaults(func=cmd_init)
+
+    info = sub.add_parser("info")
+    info.add_argument("path")
+    info.set_defaults(func=cmd_info)
+
+    save_as = sub.add_parser(
+        "save-as",
+        help="Copy the open package to a new .smanp path (optionally rename)",
+    )
+    save_as.add_argument("path")
+    save_as.add_argument("dest")
+    save_as.add_argument("--name", help="Optional new decision name")
+    save_as.add_argument("--force", action="store_true")
+    save_as.set_defaults(func=cmd_save_as)
+
+    avp = sub.add_parser("add-view-point")
+    avp.add_argument("path")
+    avp.add_argument("name")
+    avp.set_defaults(func=cmd_add_view_point)
+
+    aalt = sub.add_parser("add-alt")
+    aalt.add_argument("path")
+    aalt.add_argument("name")
+    aalt.add_argument("--description", default="")
+    aalt.set_defaults(func=cmd_add_alt)
+
+    acl = sub.add_parser("add-cluster")
+    acl.add_argument("path")
+    acl.add_argument("name")
+    acl.add_argument("--network")
+    acl.set_defaults(func=cmd_add_cluster)
+
+    an = sub.add_parser("add-node")
+    an.add_argument("path")
+    an.add_argument("cluster")
+    an.add_argument("name")
+    an.add_argument("--network")
+    an.set_defaults(func=cmd_add_node)
+
+    conn = sub.add_parser("connect")
+    conn.add_argument("path")
+    conn.add_argument("source")
+    conn.add_argument("dest")
+    conn.add_argument("--network")
+    conn.set_defaults(func=cmd_connect)
+
+    mode = sub.add_parser("set-mode")
+    mode.add_argument("path")
+    mode.add_argument("mode", choices=["v1", "v2"])
+    mode.set_defaults(func=cmd_set_mode)
+
+    sn = sub.add_parser("create-subnet")
+    sn.add_argument("path")
+    sn.add_argument("--parent-node")
+    sn.add_argument("--connection")
+    sn.add_argument("--name")
+    sn.add_argument("--network")
+    sn.set_defaults(func=cmd_create_subnet)
+
+    sm = sub.add_parser("set-method")
+    sm.add_argument("path")
+    sm.add_argument("comparison")
+    sm.add_argument("method")
+    sm.add_argument("--network")
+    sm.set_defaults(func=cmd_set_method)
+
+    sj = sub.add_parser("set-judgment")
+    sj.add_argument("path")
+    sj.add_argument("comparison")
+    sj.add_argument("view_point")
+    sj.add_argument("payload", help="JSON payload")
+    sj.add_argument("--network")
+    sj.set_defaults(func=cmd_set_judgment)
+
+    bf = sub.add_parser(
+        "backfill-from-supermatrix",
+        help="Back-fill pairwise judgments from local priorities in a supermatrix",
+    )
+    bf.add_argument("path")
+    bf.add_argument("--excel", help="Excel workbook with an n×n matrix sheet")
+    bf.add_argument("--sheet", default=1, help="Sheet name or 0-based index (default: 1)")
+    bf.add_argument("--csv", help="CSV file with an n×n numeric matrix")
+    bf.add_argument(
+        "--view-points",
+        nargs="*",
+        dest="view_points",
+        help="Restrict to these view point ids/names (default: all)",
+    )
+    bf.add_argument(
+        "--method",
+        default="pairwise",
+        choices=["pairwise", "direct"],
+        help="Store ratio pairwise payloads, or direct local priorities",
+    )
+    bf.add_argument("--network")
+    bf.set_defaults(func=cmd_backfill_from_supermatrix)
+
+    pr = sub.add_parser("priority")
+    pr.add_argument("path")
+    pr.add_argument("comparison")
+    pr.add_argument("--view-point")
+    pr.add_argument("--network")
+    pr.set_defaults(func=cmd_priority)
+
+    lc = sub.add_parser("list-comparisons")
+    lc.add_argument("path")
+    lc.add_argument("--network")
+    lc.set_defaults(func=cmd_list_comparisons)
+
+    sc = sub.add_parser("set-context")
+    sc.add_argument("path")
+    sc.add_argument("--text")
+    sc.add_argument("--file")
+    sc.set_defaults(func=cmd_set_context)
+
+    un = sub.add_parser("unpack")
+    un.add_argument("path")
+    un.add_argument("--document")
+    un.add_argument("--attachment")
+    un.add_argument("--out")
+    un.set_defaults(func=cmd_unpack)
+
+    aa = sub.add_parser("add-attachment")
+    aa.add_argument("path")
+    aa.add_argument("file")
+    aa.add_argument("--title")
+    aa.add_argument("--owner", default="model")
+    aa.set_defaults(func=cmd_add_attachment)
+
+    methods = sub.add_parser("methods")
+    methods.set_defaults(func=cmd_methods)
+
+    ls = sub.add_parser("list-synthesizers")
+    ls.add_argument("path")
+    ls.set_defaults(func=cmd_list_synthesizers)
+
+    asyn = sub.add_parser("add-synthesizer")
+    asyn.add_argument("path")
+    asyn.add_argument("name")
+    asyn.add_argument("--view-points", nargs="*", dest="view_points")
+    asyn.add_argument(
+        "--combine",
+        default="average_then_limit",
+        choices=["average_then_limit", "limit_then_average"],
+    )
+    asyn.add_argument(
+        "--limit-method",
+        default="calculus",
+        choices=["calculus", "hierarchy", "limit_sinks", "new_hierarchy"],
+    )
+    asyn.set_defaults(func=cmd_add_synthesizer)
+
+    usyn = sub.add_parser("update-synthesizer")
+    usyn.add_argument("path")
+    usyn.add_argument("synthesizer", help="Synthesizer id or name")
+    usyn.add_argument("--name")
+    usyn.add_argument("--view-points", nargs="*", dest="view_points")
+    usyn.add_argument(
+        "--combine",
+        choices=["average_then_limit", "limit_then_average"],
+    )
+    usyn.add_argument(
+        "--limit-method",
+        choices=["calculus", "hierarchy", "limit_sinks", "new_hierarchy"],
+    )
+    usyn.set_defaults(func=cmd_update_synthesizer)
+
+    rsyn = sub.add_parser("remove-synthesizer")
+    rsyn.add_argument("path")
+    rsyn.add_argument("synthesizer", help="Synthesizer id or name")
+    rsyn.set_defaults(func=cmd_remove_synthesizer)
+
+    syn = sub.add_parser("synthesize")
+    syn.add_argument("path")
+    syn.add_argument(
+        "--synthesizer",
+        help="Synthesizer id or name (default: Standard)",
+    )
+    syn.set_defaults(func=cmd_synthesize)
+
+    cmp_ = sub.add_parser("compare-synthesizers")
+    cmp_.add_argument("path")
+    cmp_.add_argument(
+        "--synthesizer",
+        action="append",
+        help="Synthesizer id or name (repeatable; default: all)",
+    )
+    cmp_.add_argument(
+        "--mode",
+        default="scores",
+        choices=["scores", "ranks", "top"],
+    )
+    cmp_.add_argument("--top", type=int, default=3)
+    cmp_.set_defaults(func=cmd_compare_synthesizers)
+
+    lat = sub.add_parser("list-analysis-types")
+    lat.set_defaults(func=cmd_list_analysis_types)
+
+    la = sub.add_parser("list-analyses")
+    la.add_argument("path")
+    la.set_defaults(func=cmd_list_analyses)
+
+    aan = sub.add_parser("add-analysis")
+    aan.add_argument("path")
+    aan.add_argument("type_id")
+    aan.add_argument("--name")
+    aan.add_argument("--synthesizer", help="Synthesizer id or name")
+    aan.add_argument("--options", help="JSON options object")
+    aan.set_defaults(func=cmd_add_analysis)
+
+    ua = sub.add_parser("update-analysis")
+    ua.add_argument("path")
+    ua.add_argument("analysis", help="Analysis id")
+    ua.add_argument("--name")
+    ua.add_argument("--synthesizer", help="Synthesizer id or name")
+    ua.add_argument("--options", help="JSON options object")
+    ua.set_defaults(func=cmd_update_analysis)
+
+    ra = sub.add_parser("remove-analysis")
+    ra.add_argument("path")
+    ra.add_argument("analysis", help="Analysis id")
+    ra.set_defaults(func=cmd_remove_analysis)
+
+    runa = sub.add_parser("run-analysis")
+    runa.add_argument("path")
+    runa.add_argument("analysis", help="Analysis id")
+    runa.set_defaults(func=cmd_run_analysis)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return int(args.func(args))
+    except Exception as exc:  # noqa: BLE001 - CLI surface
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

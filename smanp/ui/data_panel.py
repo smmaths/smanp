@@ -1,0 +1,447 @@
+from __future__ import annotations
+
+from PySide6.QtCore import Signal, Qt
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QPushButton,
+    QScrollArea,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
+
+from smanp.library import DecisionAPI
+from smanp.methods import registry
+from smanp.ui.comparison_editors import (
+    DirectEditor,
+    PairwiseEditor,
+    PriorityBars,
+    RankingEditor,
+    RatingsEditor,
+    SimplifiedEditor,
+)
+from smanp.ui.widgets import PillChooser
+
+
+class DataPanel(QWidget):
+    changed = Signal()
+
+    def __init__(self, api: DecisionAPI, parent=None) -> None:
+        super().__init__(parent)
+        self.api = api
+        self.network_id = api.decision.root.id
+        self.view_point_id: str | None = None
+        self.comparison_key: str | None = None
+        self._cmp_type = "node"  # node | cluster
+        self._loading = False
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        # --- Cascade bar ---
+        cascade = QFrame()
+        cascade.setObjectName("cascadeBar")
+        cascade_lay = QVBoxLayout(cascade)
+        cascade_lay.setContentsMargins(20, 14, 20, 12)
+        cascade_lay.setSpacing(10)
+
+        self.crumb = QLabel("Select a comparison path.")
+        self.crumb.setObjectName("sheetLead")
+        cascade_lay.addWidget(self.crumb)
+
+        fields = QHBoxLayout()
+        fields.setSpacing(12)
+
+        self.net_combo = PillChooser("Network")
+        self.type_combo = PillChooser("Type")
+        self.type_combo.addItem("Node → cluster", "node")
+        self.type_combo.addItem("Cluster → cluster", "cluster")
+        self.source_combo = PillChooser("Source node", grow=True)
+        self.dest_combo = PillChooser("Destination cluster", grow=True)
+        self.vp_combo = PillChooser("View point")
+
+        fields.addWidget(self.net_combo)
+        fields.addWidget(self.type_combo)
+        fields.addWidget(self.source_combo, 1)
+        fields.addWidget(self.dest_combo, 1)
+        fields.addWidget(self.vp_combo)
+        cascade_lay.addLayout(fields)
+        root.addWidget(cascade)
+
+        # --- Work: judgments | priorities ---
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
+
+        left = QWidget()
+        left.setObjectName("judgmentsPane")
+        left_lay = QVBoxLayout(left)
+        left_lay.setContentsMargins(20, 18, 16, 24)
+
+        head = QHBoxLayout()
+        self.editor_title = QLabel("Judgments")
+        self.editor_title.setObjectName("sheetTitle")
+        head.addWidget(self.editor_title, 1)
+        self.method_pill = QPushButton("Pairwise ▾")
+        self.method_pill.setObjectName("pill")
+        self.method_pill.setVisible(False)
+        self.method_pill.clicked.connect(self._pick_method)
+        head.addWidget(self.method_pill, 0, Qt.AlignmentFlag.AlignTop)
+        left_lay.addLayout(head)
+
+        self.editor_hint = QLabel("Pick source and destination above.")
+        self.editor_hint.setObjectName("sheetLead")
+        self.editor_hint.setWordWrap(True)
+        left_lay.addWidget(self.editor_hint)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.editor_container = QWidget()
+        self.editor_host = QVBoxLayout(self.editor_container)
+        self.editor_host.setContentsMargins(0, 0, 0, 0)
+        scroll.setWidget(self.editor_container)
+        left_lay.addWidget(scroll, 1)
+        splitter.addWidget(left)
+
+        right = QWidget()
+        right.setObjectName("prioritiesPane")
+        right_lay = QVBoxLayout(right)
+        right_lay.setContentsMargins(16, 18, 20, 24)
+        pri_title = QLabel("Local priorities")
+        pri_title.setObjectName("sheetTitle")
+        right_lay.addWidget(pri_title)
+        pri_hint = QLabel("Derived from the current comparison and view point.")
+        pri_hint.setObjectName("sheetLead")
+        pri_hint.setWordWrap(True)
+        right_lay.addWidget(pri_hint)
+        self.priority_bars = PriorityBars()
+        right_lay.addWidget(self.priority_bars, 1)
+        splitter.addWidget(right)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 2)
+
+        root.addWidget(splitter, 1)
+
+        self.net_combo.currentIndexChanged.connect(self._on_network_combo)
+        self.type_combo.currentIndexChanged.connect(self._on_type_changed)
+        self.source_combo.currentIndexChanged.connect(self._on_cascade_changed)
+        self.dest_combo.currentIndexChanged.connect(self._on_cascade_changed)
+        self.vp_combo.currentIndexChanged.connect(self._on_vp_changed)
+
+        self.refresh()
+
+    def set_network(self, network_id: str) -> None:
+        self.network_id = network_id
+        self.refresh()
+
+    def refresh(self) -> None:
+        self._loading = True
+        try:
+            self._refresh_view_points()
+            self._refresh_networks()
+            self._refresh_sources_and_dests()
+            self._load_current_comparison()
+        finally:
+            self._loading = False
+
+    def _refresh_view_points(self) -> None:
+        current = self.view_point_id
+        self.vp_combo.blockSignals(True)
+        self.vp_combo.clear()
+        for vp in self.api.decision.view_points:
+            self.vp_combo.addItem(vp.name, vp.id)
+        if current:
+            idx = self.vp_combo.findData(current)
+            if idx >= 0:
+                self.vp_combo.setCurrentIndex(idx)
+        self.view_point_id = self.vp_combo.currentData()
+        self.vp_combo.blockSignals(False)
+
+    def _refresh_networks(self) -> None:
+        current = self.network_id
+        self.net_combo.blockSignals(True)
+        self.net_combo.clear()
+        for net in self.api.decision.networks.values():
+            label = f"{net.name} (root)" if net.id == self.api.decision.root.id else net.name
+            self.net_combo.addItem(label, net.id)
+        idx = self.net_combo.findData(current)
+        if idx >= 0:
+            self.net_combo.setCurrentIndex(idx)
+        self.network_id = self.net_combo.currentData() or self.api.decision.root.id
+        self.net_combo.blockSignals(False)
+
+    def _source_node_ids(self) -> list[str]:
+        net = self.api.decision.network(self.network_id)
+        seen: set[str] = set()
+        ids: list[str] = []
+        for conn in net.connections:
+            if not conn.dest_node_ids:
+                continue
+            if conn.source_node_id in seen:
+                continue
+            seen.add(conn.source_node_id)
+            ids.append(conn.source_node_id)
+        return ids
+
+    def _dest_cluster_ids_for_source(self, source_node_id: str) -> list[str]:
+        net = self.api.decision.network(self.network_id)
+        seen: set[str] = set()
+        ids: list[str] = []
+        for conn in net.connections:
+            if conn.source_node_id != source_node_id or not conn.dest_node_ids:
+                continue
+            if conn.dest_cluster_id in seen:
+                continue
+            seen.add(conn.dest_cluster_id)
+            ids.append(conn.dest_cluster_id)
+        return ids
+
+    def _source_nodes_for_cluster_weights(self) -> list[str]:
+        """Nodes that need a cluster-weight comparison (2+ destination clusters)."""
+        net = self.api.decision.network(self.network_id)
+        return [
+            nid
+            for nid in self._source_node_ids()
+            if len(net.node_cluster_destinations(nid)) >= 2
+        ]
+
+    def _refresh_sources_and_dests(self) -> None:
+        self._cmp_type = self.type_combo.currentData() or "node"
+        is_node = self._cmp_type == "node"
+        self.dest_combo.setVisible(is_node)
+        self.source_combo.set_label("Source node")
+
+        prev_source = self.source_combo.currentData()
+        prev_dest = self.dest_combo.currentData()
+
+        self.source_combo.blockSignals(True)
+        self.dest_combo.blockSignals(True)
+        self.source_combo.clear()
+        self.dest_combo.clear()
+
+        net = self.api.decision.network(self.network_id)
+        if is_node:
+            for nid in self._source_node_ids():
+                _, node = net.find_node(nid)
+                self.source_combo.addItem(node.name, nid)
+            if prev_source:
+                idx = self.source_combo.findData(prev_source)
+                if idx >= 0:
+                    self.source_combo.setCurrentIndex(idx)
+            source_id = self.source_combo.currentData()
+            if source_id:
+                for cid in self._dest_cluster_ids_for_source(source_id):
+                    self.dest_combo.addItem(net.cluster(cid).name, cid)
+                if prev_dest:
+                    idx = self.dest_combo.findData(prev_dest)
+                    if idx >= 0:
+                        self.dest_combo.setCurrentIndex(idx)
+        else:
+            for nid in self._source_nodes_for_cluster_weights():
+                _, node = net.find_node(nid)
+                self.source_combo.addItem(node.name, nid)
+            if prev_source:
+                idx = self.source_combo.findData(prev_source)
+                if idx >= 0:
+                    self.source_combo.setCurrentIndex(idx)
+
+        self.source_combo.blockSignals(False)
+        self.dest_combo.blockSignals(False)
+
+    def _current_key_and_label(self) -> tuple[str | None, str]:
+        net = self.api.decision.network(self.network_id)
+        if self._cmp_type == "node":
+            source = self.source_combo.currentData()
+            dest = self.dest_combo.currentData()
+            if not source or not dest:
+                return None, "Select a comparison path."
+            key = net.comparison_key_node_cluster(source, dest)
+            _, node = net.find_node(source)
+            return key, f"{node.name} → {net.cluster(dest).name}"
+        source = self.source_combo.currentData()
+        if not source:
+            return None, "Select a comparison path."
+        key = net.comparison_key_clusters(source)
+        _, node = net.find_node(source)
+        return key, f"Clusters w.r.t. {node.name}"
+
+    def _on_network_combo(self) -> None:
+        if self._loading:
+            return
+        nid = self.net_combo.currentData()
+        if nid:
+            self.network_id = nid
+        self._refresh_sources_and_dests()
+        self._load_current_comparison()
+
+    def _on_type_changed(self) -> None:
+        if self._loading:
+            return
+        self._refresh_sources_and_dests()
+        self._load_current_comparison()
+
+    def _on_cascade_changed(self) -> None:
+        if self._loading:
+            return
+        if self._cmp_type == "node" and self.sender() is self.source_combo:
+            # Rebuild dests for new source
+            self._loading = True
+            try:
+                prev_dest = self.dest_combo.currentData()
+                self.dest_combo.blockSignals(True)
+                self.dest_combo.clear()
+                net = self.api.decision.network(self.network_id)
+                source_id = self.source_combo.currentData()
+                if source_id:
+                    for cid in self._dest_cluster_ids_for_source(source_id):
+                        self.dest_combo.addItem(net.cluster(cid).name, cid)
+                    if prev_dest:
+                        idx = self.dest_combo.findData(prev_dest)
+                        if idx >= 0:
+                            self.dest_combo.setCurrentIndex(idx)
+                self.dest_combo.blockSignals(False)
+            finally:
+                self._loading = False
+        self._load_current_comparison()
+
+    def _on_vp_changed(self) -> None:
+        if self._loading:
+            return
+        self.view_point_id = self.vp_combo.currentData()
+        self._load_current_comparison()
+
+    def _clear_editor(self) -> None:
+        while self.editor_host.count():
+            item = self.editor_host.takeAt(0)
+            w = item.widget()
+            if w:
+                w.deleteLater()
+
+    def _load_current_comparison(self) -> None:
+        key, label = self._current_key_and_label()
+        self.comparison_key = key
+        self.crumb.setText(label if key else "Select a comparison path.")
+        self._clear_editor()
+
+        if not key:
+            self.editor_title.setText("Judgments")
+            self.editor_hint.setText("Pick source and destination above.")
+            self.method_pill.setVisible(False)
+            self.priority_bars.set_priorities([])
+            empty = QLabel("Nothing selected yet.")
+            empty.setObjectName("sheetLead")
+            self.editor_host.addWidget(empty)
+            return
+
+        net = self.api.decision.network(self.network_id)
+        method_id = net.comparison_methods.get(key, "pairwise")
+        method = registry.get(method_id)
+        self.editor_title.setText(label)
+        self.editor_hint.setText("Enter judgments for this comparison. Click the pill to change method.")
+        self.method_pill.setText(f"{method.label} ▾")
+        self.method_pill.setVisible(True)
+
+        try:
+            options = self.api.comparison_options(self.network_id, key)
+        except KeyError:
+            options = []
+        labels = self._option_labels(options)
+        payload = None
+        if self.view_point_id:
+            payload = net.judgments.get(key, {}).get(self.view_point_id)
+
+        if not options:
+            self.editor_host.addWidget(QLabel("No options for this comparison."))
+            self._update_priority()
+            return
+
+        if method_id == "pairwise":
+            editor = PairwiseEditor(options, labels, payload)
+            editor.changed.connect(self._save_payload)
+        elif method_id == "simplified":
+            editor = SimplifiedEditor(options, labels, payload)
+            editor.changed.connect(self._save_payload)
+        elif method_id == "direct":
+            editor = DirectEditor(options, labels, payload)
+            editor.changed.connect(self._save_payload)
+        elif method_id == "ratings":
+            editor = RatingsEditor(self.api, options, labels, payload)
+            editor.changed.connect(self._save_payload)
+            editor.scales_changed.connect(self.changed.emit)
+        elif method_id in ("ranking", "ranking-ties"):
+            editor = RankingEditor(options, labels, payload, ties=method_id == "ranking-ties")
+            editor.changed.connect(self._save_payload)
+        else:
+            editor = QLabel(f"Editor for {method_id}")
+        self.editor_host.addWidget(editor)
+        self.editor_host.addStretch(1)
+        self._update_priority()
+
+    def _pick_method(self) -> None:
+        if not self.comparison_key:
+            return
+        menu = QMenu(self)
+        net = self.api.decision.network(self.network_id)
+        current = net.comparison_methods.get(self.comparison_key, "pairwise")
+        for method in registry.list_methods():
+            act = menu.addAction(method.label)
+            act.setData(method.id)
+            act.setCheckable(True)
+            act.setChecked(method.id == current)
+        chosen = menu.exec(self.method_pill.mapToGlobal(self.method_pill.rect().bottomLeft()))
+        if chosen is None:
+            return
+        self.api.set_comparison_method(self.comparison_key, chosen.data(), network_id=self.network_id)
+        self.changed.emit()
+        self._load_current_comparison()
+
+    def _option_labels(self, option_ids: list[str]) -> dict[str, str]:
+        net = self.api.decision.network(self.network_id)
+        labels: dict[str, str] = {}
+        for oid in option_ids:
+            try:
+                _, node = net.find_node(oid)
+                labels[oid] = node.name
+            except KeyError:
+                try:
+                    labels[oid] = net.cluster(oid).name
+                except KeyError:
+                    labels[oid] = oid
+        return labels
+
+    def _save_payload(self, payload) -> None:
+        if not self.comparison_key or not self.view_point_id:
+            return
+        self.api.set_judgment(
+            self.comparison_key,
+            self.view_point_id,
+            payload,
+            network_id=self.network_id,
+        )
+        self.changed.emit()
+        self._update_priority()
+
+    def _update_priority(self) -> None:
+        if not self.comparison_key:
+            self.priority_bars.set_priorities([])
+            return
+        try:
+            result = self.api.local_priority(
+                self.comparison_key,
+                self.view_point_id,
+                network_id=self.network_id,
+            )
+        except Exception:
+            self.priority_bars.set_priorities([])
+            return
+        labels = self._option_labels(list(result.keys()))
+        items = sorted(
+            ((labels[k], v) for k, v in result.items()),
+            key=lambda pair: pair[1],
+            reverse=True,
+        )
+        self.priority_bars.set_priorities(items)

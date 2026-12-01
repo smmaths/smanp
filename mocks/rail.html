@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ANP layout — Stage rail</title>
+  <link rel="stylesheet" href="mock.css">
+</head>
+<body>
+  <div class="page">
+    <p class="blurb"><a href="index.html">All layouts</a> · Stage rail. Pick a stage on the dark rail, then a substep in the next column. The work area shows only that substep. <a href="rail-top.html">Substeps across the top</a></p>
+    <div id="app"></div>
+  </div>
+  <script src="mock.js"></script>
+  <script>ANPMock.mount({ host: document.getElementById("app"), layout: "rail", stage: "setup", sub: "alts" });</script>
+</body>
+</html>

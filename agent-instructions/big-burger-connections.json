@@ -1,0 +1,2782 @@
+{
+  "clusters": {
+    "Alternatives": [
+      "McDonald's",
+      "Burger King",
+      "Wendy's"
+    ],
+    "Customer Group": [
+      "White Collar",
+      "Blue Collar",
+      "Student",
+      "Family"
+    ],
+    "Marketing Mix": [
+      "Price",
+      "Product",
+      "Location",
+      "Deals"
+    ],
+    "Contemporary Issues": [
+      "Nutrition",
+      "Recycling",
+      "Waste Disposal",
+      "Over Packaging"
+    ],
+    "Public Health": [
+      "Personnel",
+      "Food",
+      "Site"
+    ],
+    "Traits": [
+      "Speed of Service",
+      "Seating",
+      "Parking",
+      "Delivery",
+      "Drive Through"
+    ],
+    "Indirect Competitors": [
+      "Subs",
+      "Chicken",
+      "Pizza",
+      "Mexican",
+      "Chinese",
+      "Steak",
+      "Diners"
+    ],
+    "Time Horizon": [
+      "Short Term",
+      "Medium Term"
+    ]
+  },
+  "connections": [
+    [
+      "Burger King",
+      "McDonald's"
+    ],
+    [
+      "Wendy's",
+      "McDonald's"
+    ],
+    [
+      "White Collar",
+      "McDonald's"
+    ],
+    [
+      "Blue Collar",
+      "McDonald's"
+    ],
+    [
+      "Student",
+      "McDonald's"
+    ],
+    [
+      "Family",
+      "McDonald's"
+    ],
+    [
+      "Price",
+      "McDonald's"
+    ],
+    [
+      "Product",
+      "McDonald's"
+    ],
+    [
+      "Location",
+      "McDonald's"
+    ],
+    [
+      "Deals",
+      "McDonald's"
+    ],
+    [
+      "Nutrition",
+      "McDonald's"
+    ],
+    [
+      "Recycling",
+      "McDonald's"
+    ],
+    [
+      "Waste Disposal",
+      "McDonald's"
+    ],
+    [
+      "Over Packaging",
+      "McDonald's"
+    ],
+    [
+      "Personnel",
+      "McDonald's"
+    ],
+    [
+      "Food",
+      "McDonald's"
+    ],
+    [
+      "Site",
+      "McDonald's"
+    ],
+    [
+      "Speed of Service",
+      "McDonald's"
+    ],
+    [
+      "Drive Through",
+      "McDonald's"
+    ],
+    [
+      "Subs",
+      "McDonald's"
+    ],
+    [
+      "Chicken",
+      "McDonald's"
+    ],
+    [
+      "Pizza",
+      "McDonald's"
+    ],
+    [
+      "Mexican",
+      "McDonald's"
+    ],
+    [
+      "Chinese",
+      "McDonald's"
+    ],
+    [
+      "Steak",
+      "McDonald's"
+    ],
+    [
+      "Diners",
+      "McDonald's"
+    ],
+    [
+      "Short Term",
+      "McDonald's"
+    ],
+    [
+      "Medium Term",
+      "McDonald's"
+    ],
+    [
+      "McDonald's",
+      "Burger King"
+    ],
+    [
+      "Wendy's",
+      "Burger King"
+    ],
+    [
+      "White Collar",
+      "Burger King"
+    ],
+    [
+      "Blue Collar",
+      "Burger King"
+    ],
+    [
+      "Student",
+      "Burger King"
+    ],
+    [
+      "Family",
+      "Burger King"
+    ],
+    [
+      "Price",
+      "Burger King"
+    ],
+    [
+      "Product",
+      "Burger King"
+    ],
+    [
+      "Location",
+      "Burger King"
+    ],
+    [
+      "Deals",
+      "Burger King"
+    ],
+    [
+      "Nutrition",
+      "Burger King"
+    ],
+    [
+      "Recycling",
+      "Burger King"
+    ],
+    [
+      "Waste Disposal",
+      "Burger King"
+    ],
+    [
+      "Over Packaging",
+      "Burger King"
+    ],
+    [
+      "Personnel",
+      "Burger King"
+    ],
+    [
+      "Food",
+      "Burger King"
+    ],
+    [
+      "Site",
+      "Burger King"
+    ],
+    [
+      "Speed of Service",
+      "Burger King"
+    ],
+    [
+      "Drive Through",
+      "Burger King"
+    ],
+    [
+      "Subs",
+      "Burger King"
+    ],
+    [
+      "Chicken",
+      "Burger King"
+    ],
+    [
+      "Pizza",
+      "Burger King"
+    ],
+    [
+      "Mexican",
+      "Burger King"
+    ],
+    [
+      "Chinese",
+      "Burger King"
+    ],
+    [
+      "Steak",
+      "Burger King"
+    ],
+    [
+      "Diners",
+      "Burger King"
+    ],
+    [
+      "Short Term",
+      "Burger King"
+    ],
+    [
+      "Medium Term",
+      "Burger King"
+    ],
+    [
+      "McDonald's",
+      "Wendy's"
+    ],
+    [
+      "Burger King",
+      "Wendy's"
+    ],
+    [
+      "White Collar",
+      "Wendy's"
+    ],
+    [
+      "Blue Collar",
+      "Wendy's"
+    ],
+    [
+      "Student",
+      "Wendy's"
+    ],
+    [
+      "Family",
+      "Wendy's"
+    ],
+    [
+      "Price",
+      "Wendy's"
+    ],
+    [
+      "Product",
+      "Wendy's"
+    ],
+    [
+      "Location",
+      "Wendy's"
+    ],
+    [
+      "Deals",
+      "Wendy's"
+    ],
+    [
+      "Nutrition",
+      "Wendy's"
+    ],
+    [
+      "Recycling",
+      "Wendy's"
+    ],
+    [
+      "Waste Disposal",
+      "Wendy's"
+    ],
+    [
+      "Over Packaging",
+      "Wendy's"
+    ],
+    [
+      "Personnel",
+      "Wendy's"
+    ],
+    [
+      "Food",
+      "Wendy's"
+    ],
+    [
+      "Site",
+      "Wendy's"
+    ],
+    [
+      "Speed of Service",
+      "Wendy's"
+    ],
+    [
+      "Drive Through",
+      "Wendy's"
+    ],
+    [
+      "Subs",
+      "Wendy's"
+    ],
+    [
+      "Chicken",
+      "Wendy's"
+    ],
+    [
+      "Pizza",
+      "Wendy's"
+    ],
+    [
+      "Mexican",
+      "Wendy's"
+    ],
+    [
+      "Chinese",
+      "Wendy's"
+    ],
+    [
+      "Steak",
+      "Wendy's"
+    ],
+    [
+      "Diners",
+      "Wendy's"
+    ],
+    [
+      "Short Term",
+      "Wendy's"
+    ],
+    [
+      "Medium Term",
+      "Wendy's"
+    ],
+    [
+      "McDonald's",
+      "White Collar"
+    ],
+    [
+      "Burger King",
+      "White Collar"
+    ],
+    [
+      "Wendy's",
+      "White Collar"
+    ],
+    [
+      "Price",
+      "White Collar"
+    ],
+    [
+      "Product",
+      "White Collar"
+    ],
+    [
+      "Location",
+      "White Collar"
+    ],
+    [
+      "Deals",
+      "White Collar"
+    ],
+    [
+      "Nutrition",
+      "White Collar"
+    ],
+    [
+      "Recycling",
+      "White Collar"
+    ],
+    [
+      "Waste Disposal",
+      "White Collar"
+    ],
+    [
+      "Over Packaging",
+      "White Collar"
+    ],
+    [
+      "Personnel",
+      "White Collar"
+    ],
+    [
+      "Food",
+      "White Collar"
+    ],
+    [
+      "Site",
+      "White Collar"
+    ],
+    [
+      "Speed of Service",
+      "White Collar"
+    ],
+    [
+      "Delivery",
+      "White Collar"
+    ],
+    [
+      "Drive Through",
+      "White Collar"
+    ],
+    [
+      "Subs",
+      "White Collar"
+    ],
+    [
+      "Chicken",
+      "White Collar"
+    ],
+    [
+      "Pizza",
+      "White Collar"
+    ],
+    [
+      "Mexican",
+      "White Collar"
+    ],
+    [
+      "Chinese",
+      "White Collar"
+    ],
+    [
+      "Steak",
+      "White Collar"
+    ],
+    [
+      "Diners",
+      "White Collar"
+    ],
+    [
+      "McDonald's",
+      "Blue Collar"
+    ],
+    [
+      "Burger King",
+      "Blue Collar"
+    ],
+    [
+      "Wendy's",
+      "Blue Collar"
+    ],
+    [
+      "Price",
+      "Blue Collar"
+    ],
+    [
+      "Product",
+      "Blue Collar"
+    ],
+    [
+      "Location",
+      "Blue Collar"
+    ],
+    [
+      "Deals",
+      "Blue Collar"
+    ],
+    [
+      "Nutrition",
+      "Blue Collar"
+    ],
+    [
+      "Recycling",
+      "Blue Collar"
+    ],
+    [
+      "Waste Disposal",
+      "Blue Collar"
+    ],
+    [
+      "Over Packaging",
+      "Blue Collar"
+    ],
+    [
+      "Personnel",
+      "Blue Collar"
+    ],
+    [
+      "Food",
+      "Blue Collar"
+    ],
+    [
+      "Site",
+      "Blue Collar"
+    ],
+    [
+      "Speed of Service",
+      "Blue Collar"
+    ],
+    [
+      "Delivery",
+      "Blue Collar"
+    ],
+    [
+      "Drive Through",
+      "Blue Collar"
+    ],
+    [
+      "Subs",
+      "Blue Collar"
+    ],
+    [
+      "Chicken",
+      "Blue Collar"
+    ],
+    [
+      "Pizza",
+      "Blue Collar"
+    ],
+    [
+      "Mexican",
+      "Blue Collar"
+    ],
+    [
+      "Chinese",
+      "Blue Collar"
+    ],
+    [
+      "Steak",
+      "Blue Collar"
+    ],
+    [
+      "Diners",
+      "Blue Collar"
+    ],
+    [
+      "McDonald's",
+      "Student"
+    ],
+    [
+      "Burger King",
+      "Student"
+    ],
+    [
+      "Wendy's",
+      "Student"
+    ],
+    [
+      "Price",
+      "Student"
+    ],
+    [
+      "Product",
+      "Student"
+    ],
+    [
+      "Location",
+      "Student"
+    ],
+    [
+      "Deals",
+      "Student"
+    ],
+    [
+      "Nutrition",
+      "Student"
+    ],
+    [
+      "Recycling",
+      "Student"
+    ],
+    [
+      "Waste Disposal",
+      "Student"
+    ],
+    [
+      "Over Packaging",
+      "Student"
+    ],
+    [
+      "Personnel",
+      "Student"
+    ],
+    [
+      "Food",
+      "Student"
+    ],
+    [
+      "Site",
+      "Student"
+    ],
+    [
+      "Speed of Service",
+      "Student"
+    ],
+    [
+      "Delivery",
+      "Student"
+    ],
+    [
+      "Drive Through",
+      "Student"
+    ],
+    [
+      "Subs",
+      "Student"
+    ],
+    [
+      "Chicken",
+      "Student"
+    ],
+    [
+      "Pizza",
+      "Student"
+    ],
+    [
+      "Mexican",
+      "Student"
+    ],
+    [
+      "Chinese",
+      "Student"
+    ],
+    [
+      "Steak",
+      "Student"
+    ],
+    [
+      "Diners",
+      "Student"
+    ],
+    [
+      "McDonald's",
+      "Family"
+    ],
+    [
+      "Burger King",
+      "Family"
+    ],
+    [
+      "Wendy's",
+      "Family"
+    ],
+    [
+      "Price",
+      "Family"
+    ],
+    [
+      "Product",
+      "Family"
+    ],
+    [
+      "Location",
+      "Family"
+    ],
+    [
+      "Deals",
+      "Family"
+    ],
+    [
+      "Nutrition",
+      "Family"
+    ],
+    [
+      "Recycling",
+      "Family"
+    ],
+    [
+      "Waste Disposal",
+      "Family"
+    ],
+    [
+      "Over Packaging",
+      "Family"
+    ],
+    [
+      "Personnel",
+      "Family"
+    ],
+    [
+      "Food",
+      "Family"
+    ],
+    [
+      "Site",
+      "Family"
+    ],
+    [
+      "Speed of Service",
+      "Family"
+    ],
+    [
+      "Delivery",
+      "Family"
+    ],
+    [
+      "Drive Through",
+      "Family"
+    ],
+    [
+      "Subs",
+      "Family"
+    ],
+    [
+      "Chicken",
+      "Family"
+    ],
+    [
+      "Pizza",
+      "Family"
+    ],
+    [
+      "Mexican",
+      "Family"
+    ],
+    [
+      "Chinese",
+      "Family"
+    ],
+    [
+      "Steak",
+      "Family"
+    ],
+    [
+      "Diners",
+      "Family"
+    ],
+    [
+      "McDonald's",
+      "Price"
+    ],
+    [
+      "Burger King",
+      "Price"
+    ],
+    [
+      "Wendy's",
+      "Price"
+    ],
+    [
+      "White Collar",
+      "Price"
+    ],
+    [
+      "Blue Collar",
+      "Price"
+    ],
+    [
+      "Student",
+      "Price"
+    ],
+    [
+      "Family",
+      "Price"
+    ],
+    [
+      "Product",
+      "Price"
+    ],
+    [
+      "Deals",
+      "Price"
+    ],
+    [
+      "Nutrition",
+      "Price"
+    ],
+    [
+      "Recycling",
+      "Price"
+    ],
+    [
+      "Waste Disposal",
+      "Price"
+    ],
+    [
+      "Over Packaging",
+      "Price"
+    ],
+    [
+      "Delivery",
+      "Price"
+    ],
+    [
+      "Drive Through",
+      "Price"
+    ],
+    [
+      "Subs",
+      "Price"
+    ],
+    [
+      "Chicken",
+      "Price"
+    ],
+    [
+      "Pizza",
+      "Price"
+    ],
+    [
+      "Mexican",
+      "Price"
+    ],
+    [
+      "Chinese",
+      "Price"
+    ],
+    [
+      "Steak",
+      "Price"
+    ],
+    [
+      "Diners",
+      "Price"
+    ],
+    [
+      "Short Term",
+      "Price"
+    ],
+    [
+      "Medium Term",
+      "Price"
+    ],
+    [
+      "McDonald's",
+      "Product"
+    ],
+    [
+      "Burger King",
+      "Product"
+    ],
+    [
+      "Wendy's",
+      "Product"
+    ],
+    [
+      "White Collar",
+      "Product"
+    ],
+    [
+      "Blue Collar",
+      "Product"
+    ],
+    [
+      "Student",
+      "Product"
+    ],
+    [
+      "Family",
+      "Product"
+    ],
+    [
+      "Price",
+      "Product"
+    ],
+    [
+      "Deals",
+      "Product"
+    ],
+    [
+      "Nutrition",
+      "Product"
+    ],
+    [
+      "Recycling",
+      "Product"
+    ],
+    [
+      "Waste Disposal",
+      "Product"
+    ],
+    [
+      "Over Packaging",
+      "Product"
+    ],
+    [
+      "Personnel",
+      "Product"
+    ],
+    [
+      "Food",
+      "Product"
+    ],
+    [
+      "Site",
+      "Product"
+    ],
+    [
+      "Speed of Service",
+      "Product"
+    ],
+    [
+      "Seating",
+      "Product"
+    ],
+    [
+      "Parking",
+      "Product"
+    ],
+    [
+      "Delivery",
+      "Product"
+    ],
+    [
+      "Drive Through",
+      "Product"
+    ],
+    [
+      "Subs",
+      "Product"
+    ],
+    [
+      "Chicken",
+      "Product"
+    ],
+    [
+      "Pizza",
+      "Product"
+    ],
+    [
+      "Mexican",
+      "Product"
+    ],
+    [
+      "Chinese",
+      "Product"
+    ],
+    [
+      "Steak",
+      "Product"
+    ],
+    [
+      "Diners",
+      "Product"
+    ],
+    [
+      "Short Term",
+      "Product"
+    ],
+    [
+      "Medium Term",
+      "Product"
+    ],
+    [
+      "McDonald's",
+      "Location"
+    ],
+    [
+      "Burger King",
+      "Location"
+    ],
+    [
+      "Wendy's",
+      "Location"
+    ],
+    [
+      "White Collar",
+      "Location"
+    ],
+    [
+      "Blue Collar",
+      "Location"
+    ],
+    [
+      "Student",
+      "Location"
+    ],
+    [
+      "Family",
+      "Location"
+    ],
+    [
+      "Price",
+      "Location"
+    ],
+    [
+      "Deals",
+      "Location"
+    ],
+    [
+      "Seating",
+      "Location"
+    ],
+    [
+      "Parking",
+      "Location"
+    ],
+    [
+      "Delivery",
+      "Location"
+    ],
+    [
+      "Drive Through",
+      "Location"
+    ],
+    [
+      "Subs",
+      "Location"
+    ],
+    [
+      "Chicken",
+      "Location"
+    ],
+    [
+      "Pizza",
+      "Location"
+    ],
+    [
+      "Mexican",
+      "Location"
+    ],
+    [
+      "Chinese",
+      "Location"
+    ],
+    [
+      "Steak",
+      "Location"
+    ],
+    [
+      "Diners",
+      "Location"
+    ],
+    [
+      "McDonald's",
+      "Deals"
+    ],
+    [
+      "Burger King",
+      "Deals"
+    ],
+    [
+      "Wendy's",
+      "Deals"
+    ],
+    [
+      "White Collar",
+      "Deals"
+    ],
+    [
+      "Blue Collar",
+      "Deals"
+    ],
+    [
+      "Student",
+      "Deals"
+    ],
+    [
+      "Family",
+      "Deals"
+    ],
+    [
+      "Price",
+      "Deals"
+    ],
+    [
+      "Delivery",
+      "Deals"
+    ],
+    [
+      "Subs",
+      "Deals"
+    ],
+    [
+      "Chicken",
+      "Deals"
+    ],
+    [
+      "Pizza",
+      "Deals"
+    ],
+    [
+      "Mexican",
+      "Deals"
+    ],
+    [
+      "Chinese",
+      "Deals"
+    ],
+    [
+      "Steak",
+      "Deals"
+    ],
+    [
+      "Diners",
+      "Deals"
+    ],
+    [
+      "Short Term",
+      "Deals"
+    ],
+    [
+      "Medium Term",
+      "Deals"
+    ],
+    [
+      "McDonald's",
+      "Nutrition"
+    ],
+    [
+      "Burger King",
+      "Nutrition"
+    ],
+    [
+      "Wendy's",
+      "Nutrition"
+    ],
+    [
+      "White Collar",
+      "Nutrition"
+    ],
+    [
+      "Blue Collar",
+      "Nutrition"
+    ],
+    [
+      "Student",
+      "Nutrition"
+    ],
+    [
+      "Family",
+      "Nutrition"
+    ],
+    [
+      "Price",
+      "Nutrition"
+    ],
+    [
+      "Product",
+      "Nutrition"
+    ],
+    [
+      "Deals",
+      "Nutrition"
+    ],
+    [
+      "Subs",
+      "Nutrition"
+    ],
+    [
+      "Chicken",
+      "Nutrition"
+    ],
+    [
+      "Pizza",
+      "Nutrition"
+    ],
+    [
+      "Mexican",
+      "Nutrition"
+    ],
+    [
+      "Chinese",
+      "Nutrition"
+    ],
+    [
+      "Steak",
+      "Nutrition"
+    ],
+    [
+      "Diners",
+      "Nutrition"
+    ],
+    [
+      "McDonald's",
+      "Recycling"
+    ],
+    [
+      "Burger King",
+      "Recycling"
+    ],
+    [
+      "Wendy's",
+      "Recycling"
+    ],
+    [
+      "White Collar",
+      "Recycling"
+    ],
+    [
+      "Blue Collar",
+      "Recycling"
+    ],
+    [
+      "Student",
+      "Recycling"
+    ],
+    [
+      "Family",
+      "Recycling"
+    ],
+    [
+      "Price",
+      "Recycling"
+    ],
+    [
+      "Waste Disposal",
+      "Recycling"
+    ],
+    [
+      "Over Packaging",
+      "Recycling"
+    ],
+    [
+      "Subs",
+      "Recycling"
+    ],
+    [
+      "Chicken",
+      "Recycling"
+    ],
+    [
+      "Pizza",
+      "Recycling"
+    ],
+    [
+      "Mexican",
+      "Recycling"
+    ],
+    [
+      "Chinese",
+      "Recycling"
+    ],
+    [
+      "Steak",
+      "Recycling"
+    ],
+    [
+      "Diners",
+      "Recycling"
+    ],
+    [
+      "McDonald's",
+      "Waste Disposal"
+    ],
+    [
+      "Burger King",
+      "Waste Disposal"
+    ],
+    [
+      "Wendy's",
+      "Waste Disposal"
+    ],
+    [
+      "White Collar",
+      "Waste Disposal"
+    ],
+    [
+      "Blue Collar",
+      "Waste Disposal"
+    ],
+    [
+      "Student",
+      "Waste Disposal"
+    ],
+    [
+      "Family",
+      "Waste Disposal"
+    ],
+    [
+      "Price",
+      "Waste Disposal"
+    ],
+    [
+      "Recycling",
+      "Waste Disposal"
+    ],
+    [
+      "Over Packaging",
+      "Waste Disposal"
+    ],
+    [
+      "Subs",
+      "Waste Disposal"
+    ],
+    [
+      "Chicken",
+      "Waste Disposal"
+    ],
+    [
+      "Pizza",
+      "Waste Disposal"
+    ],
+    [
+      "Mexican",
+      "Waste Disposal"
+    ],
+    [
+      "Chinese",
+      "Waste Disposal"
+    ],
+    [
+      "Steak",
+      "Waste Disposal"
+    ],
+    [
+      "Diners",
+      "Waste Disposal"
+    ],
+    [
+      "McDonald's",
+      "Over Packaging"
+    ],
+    [
+      "Burger King",
+      "Over Packaging"
+    ],
+    [
+      "Wendy's",
+      "Over Packaging"
+    ],
+    [
+      "White Collar",
+      "Over Packaging"
+    ],
+    [
+      "Blue Collar",
+      "Over Packaging"
+    ],
+    [
+      "Student",
+      "Over Packaging"
+    ],
+    [
+      "Family",
+      "Over Packaging"
+    ],
+    [
+      "Price",
+      "Over Packaging"
+    ],
+    [
+      "Recycling",
+      "Over Packaging"
+    ],
+    [
+      "Waste Disposal",
+      "Over Packaging"
+    ],
+    [
+      "Subs",
+      "Over Packaging"
+    ],
+    [
+      "Chicken",
+      "Over Packaging"
+    ],
+    [
+      "Pizza",
+      "Over Packaging"
+    ],
+    [
+      "Mexican",
+      "Over Packaging"
+    ],
+    [
+      "Chinese",
+      "Over Packaging"
+    ],
+    [
+      "Steak",
+      "Over Packaging"
+    ],
+    [
+      "Diners",
+      "Over Packaging"
+    ],
+    [
+      "McDonald's",
+      "Personnel"
+    ],
+    [
+      "Burger King",
+      "Personnel"
+    ],
+    [
+      "Wendy's",
+      "Personnel"
+    ],
+    [
+      "White Collar",
+      "Personnel"
+    ],
+    [
+      "Blue Collar",
+      "Personnel"
+    ],
+    [
+      "Student",
+      "Personnel"
+    ],
+    [
+      "Family",
+      "Personnel"
+    ],
+    [
+      "Price",
+      "Personnel"
+    ],
+    [
+      "Product",
+      "Personnel"
+    ],
+    [
+      "Food",
+      "Personnel"
+    ],
+    [
+      "Subs",
+      "Personnel"
+    ],
+    [
+      "Chicken",
+      "Personnel"
+    ],
+    [
+      "Pizza",
+      "Personnel"
+    ],
+    [
+      "Mexican",
+      "Personnel"
+    ],
+    [
+      "Chinese",
+      "Personnel"
+    ],
+    [
+      "Steak",
+      "Personnel"
+    ],
+    [
+      "Diners",
+      "Personnel"
+    ],
+    [
+      "McDonald's",
+      "Food"
+    ],
+    [
+      "Burger King",
+      "Food"
+    ],
+    [
+      "Wendy's",
+      "Food"
+    ],
+    [
+      "White Collar",
+      "Food"
+    ],
+    [
+      "Blue Collar",
+      "Food"
+    ],
+    [
+      "Student",
+      "Food"
+    ],
+    [
+      "Family",
+      "Food"
+    ],
+    [
+      "Price",
+      "Food"
+    ],
+    [
+      "Product",
+      "Food"
+    ],
+    [
+      "Personnel",
+      "Food"
+    ],
+    [
+      "Subs",
+      "Food"
+    ],
+    [
+      "Chicken",
+      "Food"
+    ],
+    [
+      "Pizza",
+      "Food"
+    ],
+    [
+      "Mexican",
+      "Food"
+    ],
+    [
+      "Chinese",
+      "Food"
+    ],
+    [
+      "Steak",
+      "Food"
+    ],
+    [
+      "Diners",
+      "Food"
+    ],
+    [
+      "McDonald's",
+      "Site"
+    ],
+    [
+      "Burger King",
+      "Site"
+    ],
+    [
+      "Wendy's",
+      "Site"
+    ],
+    [
+      "White Collar",
+      "Site"
+    ],
+    [
+      "Blue Collar",
+      "Site"
+    ],
+    [
+      "Student",
+      "Site"
+    ],
+    [
+      "Family",
+      "Site"
+    ],
+    [
+      "Price",
+      "Site"
+    ],
+    [
+      "Product",
+      "Site"
+    ],
+    [
+      "Personnel",
+      "Site"
+    ],
+    [
+      "Subs",
+      "Site"
+    ],
+    [
+      "Chicken",
+      "Site"
+    ],
+    [
+      "Pizza",
+      "Site"
+    ],
+    [
+      "Mexican",
+      "Site"
+    ],
+    [
+      "Chinese",
+      "Site"
+    ],
+    [
+      "Steak",
+      "Site"
+    ],
+    [
+      "Diners",
+      "Site"
+    ],
+    [
+      "McDonald's",
+      "Speed of Service"
+    ],
+    [
+      "Burger King",
+      "Speed of Service"
+    ],
+    [
+      "Wendy's",
+      "Speed of Service"
+    ],
+    [
+      "White Collar",
+      "Speed of Service"
+    ],
+    [
+      "Blue Collar",
+      "Speed of Service"
+    ],
+    [
+      "Student",
+      "Speed of Service"
+    ],
+    [
+      "Family",
+      "Speed of Service"
+    ],
+    [
+      "Price",
+      "Speed of Service"
+    ],
+    [
+      "Product",
+      "Speed of Service"
+    ],
+    [
+      "Deals",
+      "Speed of Service"
+    ],
+    [
+      "Over Packaging",
+      "Speed of Service"
+    ],
+    [
+      "Seating",
+      "Speed of Service"
+    ],
+    [
+      "Delivery",
+      "Speed of Service"
+    ],
+    [
+      "Drive Through",
+      "Speed of Service"
+    ],
+    [
+      "Subs",
+      "Speed of Service"
+    ],
+    [
+      "Chicken",
+      "Speed of Service"
+    ],
+    [
+      "Pizza",
+      "Speed of Service"
+    ],
+    [
+      "Mexican",
+      "Speed of Service"
+    ],
+    [
+      "Chinese",
+      "Speed of Service"
+    ],
+    [
+      "Steak",
+      "Speed of Service"
+    ],
+    [
+      "Diners",
+      "Speed of Service"
+    ],
+    [
+      "McDonald's",
+      "Seating"
+    ],
+    [
+      "Burger King",
+      "Seating"
+    ],
+    [
+      "Wendy's",
+      "Seating"
+    ],
+    [
+      "White Collar",
+      "Seating"
+    ],
+    [
+      "Blue Collar",
+      "Seating"
+    ],
+    [
+      "Student",
+      "Seating"
+    ],
+    [
+      "Family",
+      "Seating"
+    ],
+    [
+      "Price",
+      "Seating"
+    ],
+    [
+      "Site",
+      "Seating"
+    ],
+    [
+      "Delivery",
+      "Seating"
+    ],
+    [
+      "Drive Through",
+      "Seating"
+    ],
+    [
+      "Subs",
+      "Seating"
+    ],
+    [
+      "Chicken",
+      "Seating"
+    ],
+    [
+      "Pizza",
+      "Seating"
+    ],
+    [
+      "Mexican",
+      "Seating"
+    ],
+    [
+      "Chinese",
+      "Seating"
+    ],
+    [
+      "Steak",
+      "Seating"
+    ],
+    [
+      "Diners",
+      "Seating"
+    ],
+    [
+      "McDonald's",
+      "Parking"
+    ],
+    [
+      "Burger King",
+      "Parking"
+    ],
+    [
+      "Wendy's",
+      "Parking"
+    ],
+    [
+      "White Collar",
+      "Parking"
+    ],
+    [
+      "Blue Collar",
+      "Parking"
+    ],
+    [
+      "Student",
+      "Parking"
+    ],
+    [
+      "Family",
+      "Parking"
+    ],
+    [
+      "Price",
+      "Parking"
+    ],
+    [
+      "Location",
+      "Parking"
+    ],
+    [
+      "Seating",
+      "Parking"
+    ],
+    [
+      "Delivery",
+      "Parking"
+    ],
+    [
+      "Drive Through",
+      "Parking"
+    ],
+    [
+      "Subs",
+      "Parking"
+    ],
+    [
+      "Chicken",
+      "Parking"
+    ],
+    [
+      "Pizza",
+      "Parking"
+    ],
+    [
+      "Mexican",
+      "Parking"
+    ],
+    [
+      "Chinese",
+      "Parking"
+    ],
+    [
+      "Steak",
+      "Parking"
+    ],
+    [
+      "Diners",
+      "Parking"
+    ],
+    [
+      "White Collar",
+      "Delivery"
+    ],
+    [
+      "Blue Collar",
+      "Delivery"
+    ],
+    [
+      "Student",
+      "Delivery"
+    ],
+    [
+      "Family",
+      "Delivery"
+    ],
+    [
+      "Price",
+      "Delivery"
+    ],
+    [
+      "Location",
+      "Delivery"
+    ],
+    [
+      "Over Packaging",
+      "Delivery"
+    ],
+    [
+      "Site",
+      "Delivery"
+    ],
+    [
+      "Seating",
+      "Delivery"
+    ],
+    [
+      "Parking",
+      "Delivery"
+    ],
+    [
+      "Drive Through",
+      "Delivery"
+    ],
+    [
+      "Subs",
+      "Delivery"
+    ],
+    [
+      "Chicken",
+      "Delivery"
+    ],
+    [
+      "Pizza",
+      "Delivery"
+    ],
+    [
+      "Mexican",
+      "Delivery"
+    ],
+    [
+      "Chinese",
+      "Delivery"
+    ],
+    [
+      "Steak",
+      "Delivery"
+    ],
+    [
+      "Diners",
+      "Delivery"
+    ],
+    [
+      "White Collar",
+      "Drive Through"
+    ],
+    [
+      "Blue Collar",
+      "Drive Through"
+    ],
+    [
+      "Student",
+      "Drive Through"
+    ],
+    [
+      "Family",
+      "Drive Through"
+    ],
+    [
+      "Price",
+      "Drive Through"
+    ],
+    [
+      "Location",
+      "Drive Through"
+    ],
+    [
+      "Over Packaging",
+      "Drive Through"
+    ],
+    [
+      "Site",
+      "Drive Through"
+    ],
+    [
+      "Seating",
+      "Drive Through"
+    ],
+    [
+      "Parking",
+      "Drive Through"
+    ],
+    [
+      "Delivery",
+      "Drive Through"
+    ],
+    [
+      "Subs",
+      "Drive Through"
+    ],
+    [
+      "Chicken",
+      "Drive Through"
+    ],
+    [
+      "Pizza",
+      "Drive Through"
+    ],
+    [
+      "Mexican",
+      "Drive Through"
+    ],
+    [
+      "Chinese",
+      "Drive Through"
+    ],
+    [
+      "Steak",
+      "Drive Through"
+    ],
+    [
+      "Diners",
+      "Drive Through"
+    ],
+    [
+      "McDonald's",
+      "Subs"
+    ],
+    [
+      "Burger King",
+      "Subs"
+    ],
+    [
+      "Wendy's",
+      "Subs"
+    ],
+    [
+      "White Collar",
+      "Subs"
+    ],
+    [
+      "Blue Collar",
+      "Subs"
+    ],
+    [
+      "Student",
+      "Subs"
+    ],
+    [
+      "Family",
+      "Subs"
+    ],
+    [
+      "Price",
+      "Subs"
+    ],
+    [
+      "Product",
+      "Subs"
+    ],
+    [
+      "Location",
+      "Subs"
+    ],
+    [
+      "Deals",
+      "Subs"
+    ],
+    [
+      "Nutrition",
+      "Subs"
+    ],
+    [
+      "Recycling",
+      "Subs"
+    ],
+    [
+      "Waste Disposal",
+      "Subs"
+    ],
+    [
+      "Over Packaging",
+      "Subs"
+    ],
+    [
+      "Personnel",
+      "Subs"
+    ],
+    [
+      "Food",
+      "Subs"
+    ],
+    [
+      "Site",
+      "Subs"
+    ],
+    [
+      "Speed of Service",
+      "Subs"
+    ],
+    [
+      "Drive Through",
+      "Subs"
+    ],
+    [
+      "Chicken",
+      "Subs"
+    ],
+    [
+      "Pizza",
+      "Subs"
+    ],
+    [
+      "Mexican",
+      "Subs"
+    ],
+    [
+      "Chinese",
+      "Subs"
+    ],
+    [
+      "Steak",
+      "Subs"
+    ],
+    [
+      "Diners",
+      "Subs"
+    ],
+    [
+      "Short Term",
+      "Subs"
+    ],
+    [
+      "Medium Term",
+      "Subs"
+    ],
+    [
+      "McDonald's",
+      "Chicken"
+    ],
+    [
+      "Burger King",
+      "Chicken"
+    ],
+    [
+      "Wendy's",
+      "Chicken"
+    ],
+    [
+      "White Collar",
+      "Chicken"
+    ],
+    [
+      "Blue Collar",
+      "Chicken"
+    ],
+    [
+      "Student",
+      "Chicken"
+    ],
+    [
+      "Family",
+      "Chicken"
+    ],
+    [
+      "Price",
+      "Chicken"
+    ],
+    [
+      "Product",
+      "Chicken"
+    ],
+    [
+      "Location",
+      "Chicken"
+    ],
+    [
+      "Deals",
+      "Chicken"
+    ],
+    [
+      "Nutrition",
+      "Chicken"
+    ],
+    [
+      "Recycling",
+      "Chicken"
+    ],
+    [
+      "Waste Disposal",
+      "Chicken"
+    ],
+    [
+      "Over Packaging",
+      "Chicken"
+    ],
+    [
+      "Personnel",
+      "Chicken"
+    ],
+    [
+      "Food",
+      "Chicken"
+    ],
+    [
+      "Site",
+      "Chicken"
+    ],
+    [
+      "Speed of Service",
+      "Chicken"
+    ],
+    [
+      "Drive Through",
+      "Chicken"
+    ],
+    [
+      "Subs",
+      "Chicken"
+    ],
+    [
+      "Pizza",
+      "Chicken"
+    ],
+    [
+      "Mexican",
+      "Chicken"
+    ],
+    [
+      "Chinese",
+      "Chicken"
+    ],
+    [
+      "Steak",
+      "Chicken"
+    ],
+    [
+      "Diners",
+      "Chicken"
+    ],
+    [
+      "Short Term",
+      "Chicken"
+    ],
+    [
+      "Medium Term",
+      "Chicken"
+    ],
+    [
+      "McDonald's",
+      "Pizza"
+    ],
+    [
+      "Burger King",
+      "Pizza"
+    ],
+    [
+      "Wendy's",
+      "Pizza"
+    ],
+    [
+      "White Collar",
+      "Pizza"
+    ],
+    [
+      "Blue Collar",
+      "Pizza"
+    ],
+    [
+      "Student",
+      "Pizza"
+    ],
+    [
+      "Family",
+      "Pizza"
+    ],
+    [
+      "Price",
+      "Pizza"
+    ],
+    [
+      "Product",
+      "Pizza"
+    ],
+    [
+      "Location",
+      "Pizza"
+    ],
+    [
+      "Deals",
+      "Pizza"
+    ],
+    [
+      "Nutrition",
+      "Pizza"
+    ],
+    [
+      "Recycling",
+      "Pizza"
+    ],
+    [
+      "Waste Disposal",
+      "Pizza"
+    ],
+    [
+      "Over Packaging",
+      "Pizza"
+    ],
+    [
+      "Personnel",
+      "Pizza"
+    ],
+    [
+      "Food",
+      "Pizza"
+    ],
+    [
+      "Site",
+      "Pizza"
+    ],
+    [
+      "Speed of Service",
+      "Pizza"
+    ],
+    [
+      "Drive Through",
+      "Pizza"
+    ],
+    [
+      "Subs",
+      "Pizza"
+    ],
+    [
+      "Chicken",
+      "Pizza"
+    ],
+    [
+      "Mexican",
+      "Pizza"
+    ],
+    [
+      "Chinese",
+      "Pizza"
+    ],
+    [
+      "Steak",
+      "Pizza"
+    ],
+    [
+      "Diners",
+      "Pizza"
+    ],
+    [
+      "Short Term",
+      "Pizza"
+    ],
+    [
+      "Medium Term",
+      "Pizza"
+    ],
+    [
+      "McDonald's",
+      "Mexican"
+    ],
+    [
+      "Burger King",
+      "Mexican"
+    ],
+    [
+      "Wendy's",
+      "Mexican"
+    ],
+    [
+      "White Collar",
+      "Mexican"
+    ],
+    [
+      "Blue Collar",
+      "Mexican"
+    ],
+    [
+      "Student",
+      "Mexican"
+    ],
+    [
+      "Family",
+      "Mexican"
+    ],
+    [
+      "Price",
+      "Mexican"
+    ],
+    [
+      "Product",
+      "Mexican"
+    ],
+    [
+      "Location",
+      "Mexican"
+    ],
+    [
+      "Deals",
+      "Mexican"
+    ],
+    [
+      "Nutrition",
+      "Mexican"
+    ],
+    [
+      "Recycling",
+      "Mexican"
+    ],
+    [
+      "Waste Disposal",
+      "Mexican"
+    ],
+    [
+      "Over Packaging",
+      "Mexican"
+    ],
+    [
+      "Personnel",
+      "Mexican"
+    ],
+    [
+      "Food",
+      "Mexican"
+    ],
+    [
+      "Site",
+      "Mexican"
+    ],
+    [
+      "Speed of Service",
+      "Mexican"
+    ],
+    [
+      "Drive Through",
+      "Mexican"
+    ],
+    [
+      "Subs",
+      "Mexican"
+    ],
+    [
+      "Chicken",
+      "Mexican"
+    ],
+    [
+      "Pizza",
+      "Mexican"
+    ],
+    [
+      "Chinese",
+      "Mexican"
+    ],
+    [
+      "Steak",
+      "Mexican"
+    ],
+    [
+      "Diners",
+      "Mexican"
+    ],
+    [
+      "Short Term",
+      "Mexican"
+    ],
+    [
+      "Medium Term",
+      "Mexican"
+    ],
+    [
+      "McDonald's",
+      "Chinese"
+    ],
+    [
+      "Burger King",
+      "Chinese"
+    ],
+    [
+      "Wendy's",
+      "Chinese"
+    ],
+    [
+      "White Collar",
+      "Chinese"
+    ],
+    [
+      "Blue Collar",
+      "Chinese"
+    ],
+    [
+      "Student",
+      "Chinese"
+    ],
+    [
+      "Family",
+      "Chinese"
+    ],
+    [
+      "Price",
+      "Chinese"
+    ],
+    [
+      "Product",
+      "Chinese"
+    ],
+    [
+      "Location",
+      "Chinese"
+    ],
+    [
+      "Deals",
+      "Chinese"
+    ],
+    [
+      "Nutrition",
+      "Chinese"
+    ],
+    [
+      "Recycling",
+      "Chinese"
+    ],
+    [
+      "Waste Disposal",
+      "Chinese"
+    ],
+    [
+      "Over Packaging",
+      "Chinese"
+    ],
+    [
+      "Personnel",
+      "Chinese"
+    ],
+    [
+      "Food",
+      "Chinese"
+    ],
+    [
+      "Site",
+      "Chinese"
+    ],
+    [
+      "Speed of Service",
+      "Chinese"
+    ],
+    [
+      "Drive Through",
+      "Chinese"
+    ],
+    [
+      "Subs",
+      "Chinese"
+    ],
+    [
+      "Chicken",
+      "Chinese"
+    ],
+    [
+      "Pizza",
+      "Chinese"
+    ],
+    [
+      "Mexican",
+      "Chinese"
+    ],
+    [
+      "Steak",
+      "Chinese"
+    ],
+    [
+      "Diners",
+      "Chinese"
+    ],
+    [
+      "Short Term",
+      "Chinese"
+    ],
+    [
+      "Medium Term",
+      "Chinese"
+    ],
+    [
+      "McDonald's",
+      "Steak"
+    ],
+    [
+      "Burger King",
+      "Steak"
+    ],
+    [
+      "Wendy's",
+      "Steak"
+    ],
+    [
+      "White Collar",
+      "Steak"
+    ],
+    [
+      "Blue Collar",
+      "Steak"
+    ],
+    [
+      "Student",
+      "Steak"
+    ],
+    [
+      "Family",
+      "Steak"
+    ],
+    [
+      "Price",
+      "Steak"
+    ],
+    [
+      "Product",
+      "Steak"
+    ],
+    [
+      "Location",
+      "Steak"
+    ],
+    [
+      "Deals",
+      "Steak"
+    ],
+    [
+      "Nutrition",
+      "Steak"
+    ],
+    [
+      "Recycling",
+      "Steak"
+    ],
+    [
+      "Waste Disposal",
+      "Steak"
+    ],
+    [
+      "Over Packaging",
+      "Steak"
+    ],
+    [
+      "Personnel",
+      "Steak"
+    ],
+    [
+      "Food",
+      "Steak"
+    ],
+    [
+      "Site",
+      "Steak"
+    ],
+    [
+      "Speed of Service",
+      "Steak"
+    ],
+    [
+      "Drive Through",
+      "Steak"
+    ],
+    [
+      "Subs",
+      "Steak"
+    ],
+    [
+      "Chicken",
+      "Steak"
+    ],
+    [
+      "Pizza",
+      "Steak"
+    ],
+    [
+      "Mexican",
+      "Steak"
+    ],
+    [
+      "Chinese",
+      "Steak"
+    ],
+    [
+      "Diners",
+      "Steak"
+    ],
+    [
+      "Short Term",
+      "Steak"
+    ],
+    [
+      "Medium Term",
+      "Steak"
+    ],
+    [
+      "McDonald's",
+      "Diners"
+    ],
+    [
+      "Burger King",
+      "Diners"
+    ],
+    [
+      "Wendy's",
+      "Diners"
+    ],
+    [
+      "White Collar",
+      "Diners"
+    ],
+    [
+      "Blue Collar",
+      "Diners"
+    ],
+    [
+      "Student",
+      "Diners"
+    ],
+    [
+      "Family",
+      "Diners"
+    ],
+    [
+      "Price",
+      "Diners"
+    ],
+    [
+      "Location",
+      "Diners"
+    ],
+    [
+      "Deals",
+      "Diners"
+    ],
+    [
+      "Nutrition",
+      "Diners"
+    ],
+    [
+      "Recycling",
+      "Diners"
+    ],
+    [
+      "Waste Disposal",
+      "Diners"
+    ],
+    [
+      "Over Packaging",
+      "Diners"
+    ],
+    [
+      "Personnel",
+      "Diners"
+    ],
+    [
+      "Food",
+      "Diners"
+    ],
+    [
+      "Site",
+      "Diners"
+    ],
+    [
+      "Speed of Service",
+      "Diners"
+    ],
+    [
+      "Drive Through",
+      "Diners"
+    ],
+    [
+      "Subs",
+      "Diners"
+    ],
+    [
+      "Chicken",
+      "Diners"
+    ],
+    [
+      "Pizza",
+      "Diners"
+    ],
+    [
+      "Mexican",
+      "Diners"
+    ],
+    [
+      "Chinese",
+      "Diners"
+    ],
+    [
+      "Steak",
+      "Diners"
+    ],
+    [
+      "Short Term",
+      "Diners"
+    ],
+    [
+      "Medium Term",
+      "Diners"
+    ],
+    [
+      "Deals",
+      "Short Term"
+    ],
+    [
+      "Deals",
+      "Medium Term"
+    ]
+  ]
+}

@@ -1,0 +1,376 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QSettings
+from PySide6.QtGui import QAction, QKeySequence, QPixmap
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMenuBar,
+    QMessageBox,
+    QSizePolicy,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from smanp.library import DecisionAPI
+from smanp.resources import APP_ICON_PATH
+from smanp.ui.data_panel import DataPanel
+from smanp.ui.icons import avatar_pixmap, rail_pixmap
+from smanp.ui.rail_button import RailButton
+from smanp.ui.setup_panel import SetupPanel
+from smanp.ui.structure_canvas import StructureCanvas
+from smanp.ui.styles import APP_STYLESHEET
+from smanp.ui.analysis_panel import AnalysisPanel
+from smanp.ui.synthesis_panel import SynthesisPanel
+
+STAGES = [
+    ("setup", "Setup"),
+    ("structure", "Structure"),
+    ("data", "Data"),
+    ("synthesis", "Synthesis"),
+    ("analysis", "Analysis"),
+    ("reports", "Reports"),
+]
+
+RECENT_MAX = 10
+SETTINGS_ORG = "SaintMartinMathematics"
+SETTINGS_APP = "SaintMartinANP"
+RECENT_KEY = "recentFiles"
+APP_TITLE = "Saint Martin ANP"
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.api = DecisionAPI()
+        self.api.new("Untitled")
+        self._dirty = False
+        self._settings = QSettings(SETTINGS_ORG, SETTINGS_APP)
+        self.setWindowTitle("Saint Martin ANP")
+        self.resize(1280, 800)
+        self.setStyleSheet(APP_STYLESHEET)
+
+        self._build_menu()
+        self._build_body()
+        self._sync_identity()
+        self._set_dirty(False)
+        self.show_stage("setup")
+
+    def _build_menu(self) -> None:
+        row = QWidget()
+        row.setObjectName("menuBarRow")
+        row.setFixedHeight(32)
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 0, 12, 0)
+        lay.setSpacing(0)
+
+        # A styled QMenuBar paints over setCornerWidget, so the model name
+        # sits in this row beside the menu instead of in the corner.
+        self._menu_bar = QMenuBar(row)
+        self._menu_bar.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        lay.addWidget(self._menu_bar)
+        lay.addStretch(1)
+
+        file_menu = self._menu_bar.addMenu("&File")
+        act_new = QAction("New", self)
+        act_new.triggered.connect(self._new)
+        file_menu.addAction(act_new)
+        act_open = QAction("Open…", self)
+        act_open.triggered.connect(self._open)
+        file_menu.addAction(act_open)
+
+        self.recents_menu = file_menu.addMenu("Open &Recent")
+        self.recents_menu.aboutToShow.connect(self._rebuild_recents_menu)
+
+        act_save = QAction("&Save", self)
+        act_save.setShortcut(QKeySequence.StandardKey.Save)
+        act_save.triggered.connect(self._save)
+        file_menu.addAction(act_save)
+        act_save_as = QAction("Save as…", self)
+        act_save_as.setShortcut(QKeySequence.StandardKey.SaveAs)
+        act_save_as.triggered.connect(self._save_as)
+        file_menu.addAction(act_save_as)
+
+        file_menu.addSeparator()
+        act_quit = QAction("&Quit", self)
+        quit_seq = QKeySequence(QKeySequence.StandardKey.Quit)
+        act_quit.setShortcut(quit_seq if not quit_seq.isEmpty() else QKeySequence("Ctrl+Q"))
+        act_quit.setMenuRole(QAction.MenuRole.QuitRole)
+        act_quit.triggered.connect(self._quit)
+        file_menu.addAction(act_quit)
+        self._build_doc_slot(lay)
+        self.setMenuWidget(row)
+
+    def _build_doc_slot(self, lay: QHBoxLayout) -> None:
+        slot = QWidget()
+        slot.setObjectName("docSlot")
+        slot_lay = QHBoxLayout(slot)
+        slot_lay.setContentsMargins(8, 0, 0, 0)
+        slot_lay.setSpacing(8)
+        mark = QLabel()
+        mark.setFixedSize(16, 16)
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark_pix = QPixmap(str(APP_ICON_PATH))
+        if not mark_pix.isNull():
+            screen = self.screen()
+            dpr = screen.devicePixelRatio() if screen is not None else 1.0
+            side = max(16, int(16 * dpr))
+            scaled = mark_pix.scaled(
+                side,
+                side,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            scaled.setDevicePixelRatio(dpr)
+            mark.setPixmap(scaled)
+        slot_lay.addWidget(mark)
+        self.title_label = QLabel(self.api.decision.name)
+        self.title_label.setObjectName("appTitle")
+        slot_lay.addWidget(self.title_label)
+        self.saved_label = QLabel("Saved")
+        self.saved_label.setObjectName("appSubtitle")
+        slot_lay.addWidget(self.saved_label)
+        self._doc_slot = slot
+        lay.addWidget(slot)
+
+    def _sync_identity(self) -> None:
+        name = self.api.decision.name
+        self.title_label.setText(name)
+        self.setWindowTitle(f"{name} — {APP_TITLE}")
+
+    def _quit(self) -> None:
+        if not self._confirm_discard():
+            return
+        self.close()
+
+    def _build_body(self) -> None:
+        central = QWidget()
+        central.setObjectName("centralRoot")
+        self.setCentralWidget(central)
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        outer.addLayout(body, stretch=1)
+
+        rail = QWidget()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(84)
+        rail_lay = QVBoxLayout(rail)
+        rail_lay.setContentsMargins(6, 8, 6, 8)
+        rail_lay.setSpacing(2)
+        self.rail_buttons: dict[str, RailButton] = {}
+        for key, label in STAGES:
+            btn = RailButton(label, rail_pixmap(key, size=30))
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.clicked.connect(lambda k=key: self.show_stage(k))
+            rail_lay.addWidget(btn)
+            self.rail_buttons[key] = btn
+        rail_lay.addStretch(1)
+        config = RailButton("Configuration", avatar_pixmap("WA", 30))
+        config.clicked.connect(self._show_config)
+        rail_lay.addWidget(config)
+        body.addWidget(rail)
+
+        self.stack = QStackedWidget()
+        body.addWidget(self.stack, stretch=1)
+
+        self.setup_panel = SetupPanel(self.api)
+        self.setup_panel.changed.connect(self._on_changed)
+        self.stack.addWidget(self.setup_panel)
+
+        self.structure_panel = StructureCanvas(self.api)
+        self.structure_panel.changed.connect(self._on_changed)
+        self.structure_panel.network_changed.connect(self._network_changed)
+        self.stack.addWidget(self.structure_panel)
+
+        self.data_panel = DataPanel(self.api)
+        self.data_panel.changed.connect(self._on_changed)
+        self.stack.addWidget(self.data_panel)
+
+        self.synthesis_panel = SynthesisPanel(self.api)
+        self.synthesis_panel.changed.connect(self._on_changed)
+        self.stack.addWidget(self.synthesis_panel)
+
+        self.analysis_panel = AnalysisPanel(self.api)
+        self.analysis_panel.changed.connect(self._on_changed)
+        self.stack.addWidget(self.analysis_panel)
+
+        for key in ("reports", "config"):
+            page = QWidget()
+            lay = QVBoxLayout(page)
+            lay.setContentsMargins(24, 22, 24, 24)
+            title = QLabel(key.title())
+            title.setObjectName("sheetTitle")
+            lay.addWidget(title)
+            lead = QLabel("This stage is specified for later builds.")
+            lead.setObjectName("sheetLead")
+            lay.addWidget(lead)
+            lay.addStretch(1)
+            self.stack.addWidget(page)
+
+        self._stage_index = {
+            "setup": 0,
+            "structure": 1,
+            "data": 2,
+            "synthesis": 3,
+            "analysis": 4,
+            "reports": 5,
+            "config": 6,
+        }
+
+    def show_stage(self, key: str) -> None:
+        for k, btn in self.rail_buttons.items():
+            selected = k == key
+            btn.setChecked(selected)
+            btn.setIcon(rail_pixmap(k, color="#ffffff" if selected else "#c9c3b8", size=30))
+        self.stack.setCurrentIndex(self._stage_index[key])
+        if key == "setup":
+            self.setup_panel.refresh()
+        elif key == "structure":
+            self.structure_panel.refresh()
+        elif key == "data":
+            # Leaving Structure: drop link selection without rebuilding the hidden canvas.
+            self.structure_panel.clear_connection_selection(refresh=False)
+            self.data_panel.refresh()
+        elif key == "synthesis":
+            self.structure_panel.clear_connection_selection(refresh=False)
+            self.synthesis_panel.refresh()
+        elif key == "analysis":
+            self.structure_panel.clear_connection_selection(refresh=False)
+            self.analysis_panel.refresh()
+
+    def _show_config(self) -> None:
+        for k, btn in self.rail_buttons.items():
+            btn.setChecked(False)
+            btn.setIcon(rail_pixmap(k, color="#c9c3b8", size=30))
+        self.stack.setCurrentIndex(self._stage_index["config"])
+
+    def _network_changed(self, network_id: str) -> None:
+        self.data_panel.set_network(network_id)
+
+    def _on_changed(self) -> None:
+        self._sync_identity()
+        self._set_dirty(True)
+
+    def _set_dirty(self, dirty: bool) -> None:
+        self._dirty = dirty
+        self.saved_label.setText("Unsaved" if dirty else "Saved")
+
+    def _recent_paths(self) -> list[str]:
+        raw = self._settings.value(RECENT_KEY, [])
+        if not isinstance(raw, list):
+            return []
+        return [str(p) for p in raw if p]
+
+    def _remember_path(self, path: str | Path) -> None:
+        resolved = str(Path(path).resolve())
+        paths = [p for p in self._recent_paths() if p != resolved]
+        paths.insert(0, resolved)
+        self._settings.setValue(RECENT_KEY, paths[:RECENT_MAX])
+
+    def _rebuild_recents_menu(self) -> None:
+        self.recents_menu.clear()
+        paths = self._recent_paths()
+        if not paths:
+            empty = QAction("(No recent files)", self)
+            empty.setEnabled(False)
+            self.recents_menu.addAction(empty)
+            return
+        for path in paths:
+            act = QAction(path, self)
+            act.triggered.connect(lambda _=False, p=path: self._open_path(p))
+            self.recents_menu.addAction(act)
+        self.recents_menu.addSeparator()
+        clear = QAction("Clear Recent", self)
+        clear.triggered.connect(self._clear_recents)
+        self.recents_menu.addAction(clear)
+
+    def _clear_recents(self) -> None:
+        self._settings.setValue(RECENT_KEY, [])
+
+    def _load_decision(self, path: str | Path | None = None) -> None:
+        """Refresh panels after new/open. Records ``path`` in Recents when given."""
+        self.setup_panel.refresh()
+        self.structure_panel.set_network(self.api.decision.root.id)
+        self.data_panel.set_network(self.api.decision.root.id)
+        self.synthesis_panel.refresh()
+        self.analysis_panel.refresh()
+        self._sync_identity()
+        self._set_dirty(False)
+        if path is not None:
+            self._remember_path(path)
+
+    def _new(self) -> None:
+        if not self._confirm_discard():
+            return
+        self.api.new("Untitled")
+        self._load_decision()
+        self.show_stage("setup")
+
+    def _open(self) -> None:
+        if not self._confirm_discard():
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open decision", "", "Saint Martin ANP (*.smanp)"
+        )
+        if not path:
+            return
+        self._open_path(path, confirm=False)
+
+    def _open_path(self, path: str, *, confirm: bool = True) -> None:
+        target = Path(path)
+        if not target.exists():
+            QMessageBox.warning(self, "Missing file", f"File not found:\n{path}")
+            paths = [p for p in self._recent_paths() if p != str(target.resolve()) and p != path]
+            self._settings.setValue(RECENT_KEY, paths)
+            return
+        if confirm and not self._confirm_discard():
+            return
+        try:
+            self.api.open(target)
+        except Exception as exc:
+            QMessageBox.critical(self, "Open failed", str(exc))
+            return
+        self._load_decision(target)
+        self.statusBar().showMessage(f"Opened {target}", 3000)
+
+    def _save(self) -> None:
+        if self.api.path is None:
+            self._save_as()
+            return
+        self.api.save()
+        self._remember_path(self.api.path)
+        self._set_dirty(False)
+        self.statusBar().showMessage(f"Saved {self.api.path}", 3000)
+
+    def _save_as(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save decision", "decision.smanp", "Saint Martin ANP (*.smanp)"
+        )
+        if not path:
+            return
+        self.api.save(path)
+        self._remember_path(path)
+        self._set_dirty(False)
+        self.statusBar().showMessage(f"Saved {path}", 3000)
+
+    def _confirm_discard(self) -> bool:
+        if not self._dirty:
+            return True
+        ans = QMessageBox.question(
+            self,
+            "Unsaved changes",
+            "Discard unsaved changes?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        return ans == QMessageBox.StandardButton.Yes

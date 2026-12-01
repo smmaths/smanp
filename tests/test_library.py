@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from smanp.library import DecisionAPI
+from smanp.methods import registry
+
+
+def test_zip_round_trip(tmp_path: Path) -> None:
+    api = DecisionAPI()
+    api.new("Fleet")
+    api.set_context_markdown("# Hello\n\nWorld")
+    alt = api.add_alternative("Electric", "Battery vans")
+    api.add_attachment("notes.txt", b"hello", owner=f"alt:{alt.id}")
+    path = tmp_path / "fleet.smanp"
+    api.save(path)
+
+    api2 = DecisionAPI()
+    api2.open(path)
+    assert api2.decision.name == "Fleet"
+    assert api2.get_context_markdown().startswith("# Hello")
+    alts = api2.decision.root.alternatives_cluster().nodes
+    assert len(alts) == 1
+    assert alts[0].name == "Electric"
+    assert len(api2.decision.attachments) == 1
+
+
+def test_manifest_drops_unlisted_bodies(tmp_path: Path) -> None:
+    api = DecisionAPI()
+    api.new("X")
+    doc = api.add_document("Extra", "body")
+    orphan_id = doc.id
+    api.decision.documents = [d for d in api.decision.documents if d.id != orphan_id]
+    path = tmp_path / "x.smanp"
+    api.save(path)
+    api2 = DecisionAPI()
+    api2.open(path)
+    assert orphan_id not in api2.decision.document_bodies
+
+
+def test_unique_names() -> None:
+    api = DecisionAPI()
+    api.new("X")
+    api.add_view_point("Ops")
+    with pytest.raises(ValueError):
+        api.add_view_point("Ops")
+    api.add_alternative("A")
+    with pytest.raises(ValueError):
+        api.add_alternative("A")
+
+
+def test_subnetwork_indexes() -> None:
+    api = DecisionAPI()
+    api.new("X")
+    api.set_subnetwork_mode("v2")
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    alt = api.add_alternative("Electric")
+    conn = api.connect(price.id, alt.id)
+    child = api.create_subnetwork(connection_id=conn.id)
+    assert api.decision.v2_subnetworks[conn.id] == child.id
+    assert api.decision.v1_subnetworks[price.id] == child.id
+
+
+def test_missing_viewpoint_equal_weights() -> None:
+    api = DecisionAPI()
+    api.new("X")
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    # No judgment stored for this view point
+    vp = api.add_view_point("Finance")
+    result = api.local_priority(key, vp.id)
+    assert abs(result[a.id] - 0.5) < 1e-9
+    assert abs(result[b.id] - 0.5) < 1e-9
+
+
+@pytest.mark.parametrize(
+    "method_id,payload_builder",
+    [
+        (
+            "pairwise",
+            lambda a, b: {f"{a}|{b}": 3.0},
+        ),
+        (
+            "simplified",
+            lambda a, b: {f"{a}|{b}": 1},
+        ),
+        (
+            "direct",
+            lambda a, b: {a: 0.7, b: 0.3},
+        ),
+        (
+            "ranking",
+            lambda a, b: [a, b],
+        ),
+        (
+            "ranking-ties",
+            lambda a, b: {a: 1, b: 2},
+        ),
+        (
+            "ratings",
+            lambda a, b: {a: "high", b: "low"},
+        ),
+    ],
+)
+def test_local_priority_methods(method_id, payload_builder) -> None:
+    api = DecisionAPI()
+    api.new("X")
+    api.add_rating_scale("Default", {"low": 0.2, "high": 0.8})
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    api.set_comparison_method(key, method_id)
+    vp = api.decision.view_points[0].id
+    payload = payload_builder(a.id, b.id)
+    api.set_judgment(key, vp, payload)
+    result = api.local_priority(key, vp)
+    assert set(result) == {a.id, b.id}
+    assert abs(sum(result.values()) - 1.0) < 1e-8
+    assert all(v >= 0 for v in result.values())
+    assert method_id in {m.id for m in registry.list_methods()}
+
+
+def test_per_source_node_cluster_comparison_keys() -> None:
+    api = DecisionAPI()
+    api.new("X")
+    costs = api.add_cluster("Costs")
+    benefits = api.add_cluster("Benefits")
+    price = api.add_node(costs.id, "Price")
+    quality = api.add_node(benefits.id, "Quality")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    # Price → Alternatives and Benefits (needs cluster weights w.r.t. Price)
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    api.connect(quality.id, a.id)
+    api.connect(price.id, quality.id)
+
+    root = api.decision.root
+    cluster_comps = [c for c in root.list_comparisons() if c["kind"] == "clusters"]
+    # Only Price has 2+ dest clusters; Quality has only Alternatives
+    assert {c["source_node_id"] for c in cluster_comps} == {price.id}
+
+    price_key = root.comparison_key_clusters(price.id)
+    assert price_key == f"clusters:{root.id}:{price.id}"
+
+    price_opts = api.comparison_options(root.id, price_key)
+    # Price links into Alternatives and Benefits (Costs has no self-links here)
+    assert set(price_opts) == {root.alternatives_cluster().id, benefits.id}
+
+    api.set_comparison_method(price_key, "simplified")
+    assert root.comparison_methods[price_key] == "simplified"
+
+    with pytest.raises(KeyError):
+        api.comparison_options(root.id, f"clusters:{root.id}")
+
+
+def test_rating_scale_api() -> None:
+    api = DecisionAPI()
+    api.new("X")
+    scale = api.add_rating_scale("Verbal", {"poor": 0.1, "good": 0.8})
+    assert scale in api.decision.rating_scales
+    api.update_rating_scale(scale.id, name="Verbal 2", words={"poor": 0.2, "excellent": 1.0})
+    updated = api.decision.rating_scale(scale.id)
+    assert updated.name == "Verbal 2"
+    assert updated.words == {"poor": 0.2, "excellent": 1.0}
+    other = api.add_rating_scale("Other")
+    api.delete_rating_scale(scale.id)
+    assert scale.id not in {s.id for s in api.decision.rating_scales}
+    assert api.decision.rating_scale(other.id).id == other.id

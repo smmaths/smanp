@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ANP layout — Sections</title>
+  <link rel="stylesheet" href="mock.css">
+</head>
+<body>
+  <div class="page">
+    <p class="blurb"><a href="index.html">All layouts</a> · Sections. A stage is one scrolling page. Its substeps are stacked, and the list on the right jumps among them. <a href="rail.html">Next</a></p>
+    <div id="app"></div>
+  </div>
+  <script src="mock.js"></script>
+  <script>ANPMock.mount({ host: document.getElementById("app"), layout: "sections", stage: "setup", sub: "alts" });</script>
+</body>
+</html>

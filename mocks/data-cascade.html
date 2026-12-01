@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Data · cascade comparison picker</title>
+  <link rel="stylesheet" href="mock.css">
+  <style>
+    .layout-data-cascade {
+      grid-template-columns: 84px 1fr;
+      grid-template-rows: 52px 1fr;
+    }
+    .layout-data-cascade .header { grid-column: 1 / -1; }
+    .layout-data-cascade .rail { grid-row: 2; }
+    .layout-data-cascade .main {
+      grid-column: 2;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .cascade {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: end;
+      padding: 14px 20px 12px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+    }
+    .cascade-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 140px;
+    }
+    .cascade-field.grow { min-width: 180px; flex: 1; }
+    .cascade-field label {
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .cascade-field select {
+      appearance: none;
+      border: 1px solid var(--line-strong);
+      background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%236e675f' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") right 10px center / 12px no-repeat;
+      border-radius: 8px;
+      padding: 8px 32px 8px 10px;
+      font: inherit;
+      color: var(--ink);
+      min-height: 36px;
+    }
+    .cascade-field select:focus {
+      outline: 2px solid color-mix(in srgb, var(--accent) 35%, white);
+      border-color: var(--accent);
+    }
+    .cascade-field.is-disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .cascade-crumb {
+      width: 100%;
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .cascade-crumb strong { color: var(--ink); font-weight: 650; }
+
+    .work {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
+      gap: 0;
+    }
+    .pane {
+      min-height: 0;
+      overflow: auto;
+      padding: 18px 20px 24px;
+    }
+    .pane-judgments {
+      border-right: 1px solid var(--line);
+      background: var(--paper);
+    }
+    .pane-priorities {
+      background: #fff;
+    }
+    .pane h2 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 650;
+    }
+    .pane .hint {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .method-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .method-row button {
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: #fff;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .method-row button.on {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 40%, white);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .pair-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .pair-table th,
+    .pair-table td {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: center;
+      background: #fff;
+    }
+    .pair-table th {
+      background: #f0eeea;
+      font-weight: 650;
+      color: var(--muted);
+    }
+    .pair-table td.rowhead,
+    .pair-table th.corner {
+      text-align: left;
+      font-weight: 650;
+      color: var(--ink);
+      background: #f7f6f3;
+    }
+    .pair-table input,
+    .pair-table select {
+      width: 100%;
+      max-width: 148px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font: inherit;
+      text-align: center;
+      background: #fff;
+    }
+    .pair-table select { text-align: left; max-width: 180px; }
+    .pair-table .diag { color: var(--muted); }
+
+    .judge-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 420px;
+    }
+    .judge-row {
+      display: grid;
+      grid-template-columns: 1fr 140px;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    .judge-row .name { font-weight: 650; font-size: 14px; }
+    .judge-row input,
+    .judge-row select {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 7px 8px;
+      font: inherit;
+      background: var(--paper);
+    }
+
+    .rank-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 420px;
+    }
+    .rank-list li {
+      display: grid;
+      grid-template-columns: 28px 28px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      cursor: grab;
+    }
+    .rank-list .handle {
+      color: var(--muted);
+      letter-spacing: -1px;
+      font-size: 14px;
+      user-select: none;
+    }
+    .rank-list .ord {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .rank-list .name { font-weight: 650; font-size: 14px; }
+
+    /* Tied items share a rank number and sit flush with no gap. */
+    .rank-tie-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .rank-tie-group .rank-row {
+      display: grid;
+      grid-template-columns: 28px 28px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      background: #fff;
+      cursor: grab;
+      border-bottom: 1px solid var(--line);
+    }
+    .rank-tie-group .rank-row:last-child { border-bottom: 0; }
+    .rank-note {
+      margin: 10px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .view-toggle {
+      display: inline-flex;
+      gap: 0;
+      margin: 0 0 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .view-toggle button {
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--muted);
+      border-right: 1px solid var(--line);
+    }
+    .view-toggle button:last-child { border-right: 0; }
+    .view-toggle button.on {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .q-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .q-card {
+      padding: 14px 14px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .q-heads {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: baseline;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    .q-heads .left { font-weight: 700; text-align: left; }
+    .q-heads .right { font-weight: 700; text-align: right; }
+    .q-heads .or {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .likert {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .likert.pw9 {
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+    }
+    .likert label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      padding: 8px 4px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--paper);
+      cursor: pointer;
+      text-align: center;
+      min-height: 64px;
+      justify-content: flex-start;
+    }
+    .likert label:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+    .likert label:has(input:checked) {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 45%, white);
+    }
+    .likert input {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--line-strong);
+      border-radius: 50%;
+      margin: 0;
+      flex: none;
+    }
+    .likert input:checked {
+      border-color: var(--accent);
+      background: radial-gradient(circle, var(--accent) 45%, transparent 48%);
+    }
+    .likert .cap {
+      font-size: 11px;
+      line-height: 1.25;
+      color: var(--muted);
+    }
+    .likert label:has(input:checked) .cap { color: var(--accent); font-weight: 650; }
+    .likert .cap b { display: block; color: var(--ink); font-weight: 700; }
+    .likert label:has(input:checked) .cap b { color: var(--accent); }
+
+    .q-ends {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .q-ends span:last-child { text-align: right; }
+
+    .scale-panel {
+      margin: 0 0 16px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .scale-panel > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      user-select: none;
+    }
+    .scale-panel > summary::-webkit-details-marker { display: none; }
+    .scale-panel > summary::before {
+      content: "▸";
+      color: var(--muted);
+      font-size: 12px;
+      width: 1em;
+    }
+    .scale-panel[open] > summary::before { content: "▾"; }
+    .scale-panel > summary .hint {
+      margin-left: auto;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .scale-panel-body {
+      padding: 0 14px 14px;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+    .scale-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 12px;
+    }
+    .scale-toolbar .cascade-field {
+      min-width: 160px;
+      flex: 1;
+    }
+    .scale-toolbar .cascade-field input,
+    .scale-toolbar .cascade-field select {
+      appearance: none;
+      border: 1px solid var(--line-strong);
+      background: var(--paper);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      color: var(--ink);
+      min-height: 36px;
+      width: 100%;
+    }
+    .scale-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .scale-actions button {
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: var(--paper);
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .scale-actions button.primary {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 40%, white);
+      color: var(--accent);
+    }
+    .scale-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .scale-table th,
+    .scale-table td {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      background: #fff;
+    }
+    .scale-table th {
+      background: #f0eeea;
+      color: var(--muted);
+      font-weight: 650;
+    }
+    .scale-table input {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font: inherit;
+      background: var(--paper);
+    }
+    .scale-table .rm {
+      width: 40px;
+      text-align: center;
+      color: var(--muted);
+      cursor: pointer;
+      border: 0;
+      background: none;
+      font-size: 16px;
+    }
+    .ratings-heading {
+      margin: 4px 0 10px;
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .priority-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .priority-list li {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .priority-list .name { font-weight: 650; font-size: 14px; }
+    .priority-list .val {
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .bar {
+      grid-column: 1 / -1;
+      height: 8px;
+      border-radius: 999px;
+      background: #ece8e0;
+      overflow: hidden;
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+    }
+    .empty {
+      padding: 28px 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 900px) {
+      .work { grid-template-columns: 1fr; }
+      .pane-judgments { border-right: 0; border-bottom: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="blurb">
+      Data stage mock: cascade into one comparison, then edit judgments on the left and read local priorities on the right.
+      Also see the <a href="data-cascade-method-pill.html">method-pill version</a>.
+      <a href="index.html">Back to layout gallery</a>
+    </p>
+    <div class="window layout-rail layout-railtop layout-data-cascade no-subs">
+      <header class="header">
+        <div class="mark">AN</div>
+        <div>
+          <div class="title">Big Burger</div>
+          <div class="sub">Saint Martin ANP</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="sub">Unsaved</div>
+      </header>
+      <nav class="rail">
+        <div class="rail-stages">
+          <button data-stage="setup"><span>Setup</span></button>
+          <button data-stage="structure"><span>Structure</span></button>
+          <button class="on" data-stage="data"><span>Data</span></button>
+          <button data-stage="synthesis"><span>Synthesis</span></button>
+          <button data-stage="analysis"><span>Analysis</span></button>
+          <button data-stage="reports"><span>Reports</span></button>
+        </div>
+        <button class="rail-config"><span class="avatar">WA</span>Configuration</button>
+      </nav>
+      <section class="main">
+        <div class="cascade" id="cascade">
+          <p class="cascade-crumb" id="crumb">Select a comparison path.</p>
+
+          <div class="cascade-field">
+            <label for="network">Network</label>
+            <select id="network">
+              <option value="root" selected>Big Burger (root)</option>
+              <option value="subnet">McDonald's factors</option>
+            </select>
+          </div>
+
+          <div class="cascade-field">
+            <label for="ctype">Type</label>
+            <select id="ctype">
+              <option value="node" selected>Node → cluster</option>
+              <option value="cluster">Cluster → cluster</option>
+            </select>
+          </div>
+
+          <div class="cascade-field grow" id="sourceField">
+            <label for="source" id="sourceLabel">Source node</label>
+            <select id="source"></select>
+          </div>
+
+          <div class="cascade-field grow" id="destField">
+            <label for="dest">Destination cluster</label>
+            <select id="dest"></select>
+          </div>
+        </div>
+
+        <div class="work">
+          <div class="pane pane-judgments">
+            <h2 id="judgmentTitle">Judgments</h2>
+            <p class="hint" id="judgmentHint">Pick source and destination above.</p>
+            <div class="method-row" id="methods" hidden>
+              <button type="button" data-method="pairwise" class="on">Pairwise</button>
+              <button type="button" data-method="simplified">Simplified</button>
+              <button type="button" data-method="direct">Direct</button>
+              <button type="button" data-method="ratings">Ratings</button>
+              <button type="button" data-method="ranking">Ranking</button>
+              <button type="button" data-method="ranking-ties">Ranking + ties</button>
+            </div>
+            <div id="judgmentBody">
+              <div class="empty">Nothing selected yet.</div>
+            </div>
+          </div>
+          <div class="pane pane-priorities">
+            <h2>Local priorities</h2>
+            <p class="hint">Derived from the current comparison and view point.</p>
+            <div id="priorityBody">
+              <div class="empty">Priorities appear when a comparison is complete enough to score.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const nodes = [
+      "McDonald's", "Burger King", "Wendy's",
+      "White Collar", "Blue Collar", "Student", "Family",
+      "Price", "Product", "Location", "Deals",
+      "Nutrition", "Recycling", "Waste Disposal", "Over Packaging",
+    ];
+    const clusters = [
+      "Alternatives", "Customer Group", "Marketing Mix",
+      "Contemporary Issues", "Public Health", "Traits",
+      "Indirect Competitors", "Time Horizon",
+    ];
+
+    const sampleOpts = {
+      "Customer Group": ["White Collar", "Blue Collar", "Student", "Family"],
+      "Marketing Mix": ["Price", "Product", "Location", "Deals"],
+      "Alternatives": ["McDonald's", "Burger King", "Wendy's"],
+      "Traits": ["Speed of Service", "Seating", "Parking", "Delivery", "Drive Through"],
+    };
+
+    const samplePri = {
+      "Customer Group": [
+        { name: "Family", v: 0.42 },
+        { name: "White Collar", v: 0.28 },
+        { name: "Blue Collar", v: 0.18 },
+        { name: "Student", v: 0.12 },
+      ],
+      "Marketing Mix": [
+        { name: "Product", v: 0.36 },
+        { name: "Price", v: 0.29 },
+        { name: "Location", v: 0.22 },
+        { name: "Deals", v: 0.13 },
+      ],
+      "Alternatives": [
+        { name: "McDonald's", v: 0.55 },
+        { name: "Burger King", v: 0.28 },
+        { name: "Wendy's", v: 0.17 },
+      ],
+      _clusters: [
+        { name: "Customer Group", v: 0.24 },
+        { name: "Marketing Mix", v: 0.21 },
+        { name: "Alternatives", v: 0.18 },
+        { name: "Traits", v: 0.14 },
+        { name: "Indirect Competitors", v: 0.12 },
+        { name: "Contemporary Issues", v: 0.11 },
+      ],
+    };
+
+    const network = document.getElementById("network");
+    const ctype = document.getElementById("ctype");
+    const source = document.getElementById("source");
+    const dest = document.getElementById("dest");
+    const destField = document.getElementById("destField");
+    const sourceLabel = document.getElementById("sourceLabel");
+    const crumb = document.getElementById("crumb");
+    const methods = document.getElementById("methods");
+    const judgmentTitle = document.getElementById("judgmentTitle");
+    const judgmentHint = document.getElementById("judgmentHint");
+    const judgmentBody = document.getElementById("judgmentBody");
+    const priorityBody = document.getElementById("priorityBody");
+
+    const METHOD_LABELS = {
+      pairwise: "Pairwise",
+      simplified: "Simplified",
+      direct: "Direct",
+      ratings: "Ratings",
+      ranking: "Ranking",
+      "ranking-ties": "Ranking + ties",
+    };
+    let currentMethodId = "pairwise";
+    const methodByComparison = {
+      "root|node|McDonald's|Customer Group": "pairwise",
+      "root|node|McDonald's|Marketing Mix": "simplified",
+      "root|node|McDonald's|Alternatives": "direct",
+      "root|node|Burger King|Customer Group": "ratings",
+      "root|node|Wendy's|Traits": "ranking",
+      "root|node|Price|Alternatives": "ranking-ties",
+      "root|cluster|Alternatives|": "pairwise",
+      "root|cluster|Customer Group|": "simplified",
+      "root|cluster|Marketing Mix|": "ratings",
+    };
+
+    function fillSelect(el, items) {
+      el.innerHTML = items.map((n, i) =>
+        `<option value="${n}" ${i === 0 ? "selected" : ""}>${n}</option>`
+      ).join("");
+    }
+
+    function comparisonKey() {
+      const destVal = ctype.value === "node" ? dest.value : "";
+      return `${network.value}|${ctype.value}|${source.value}|${destVal}`;
+    }
+
+    function loadMethodForCurrentComparison() {
+      currentMethodId = methodByComparison[comparisonKey()] || "pairwise";
+    }
+
+    function saveMethodForCurrentComparison() {
+      methodByComparison[comparisonKey()] = currentMethodId;
+    }
+
+    function currentMethod() {
+      return currentMethodId;
+    }
+
+    function syncMethodRow() {
+      methods.querySelectorAll("button[data-method]").forEach((b) => {
+        b.classList.toggle("on", b.dataset.method === currentMethodId);
+      });
+    }
+
+    // View mode for traditional pairwise: "matrix" | "questionnaire"
+    let pairwiseView = "matrix";
+
+    // Decision-level rating scales (mock library on this decision).
+    const ratingScales = [
+      {
+        id: "rs_default",
+        name: "Default",
+        words: [
+          { word: "low", score: 0.2 },
+          { word: "medium", score: 0.5 },
+          { word: "high", score: 0.8 },
+          { word: "excellent", score: 1.0 },
+        ],
+      },
+      {
+        id: "rs_verbal5",
+        name: "Verbal 5-point",
+        words: [
+          { word: "poor", score: 0.1 },
+          { word: "fair", score: 0.3 },
+          { word: "good", score: 0.55 },
+          { word: "very good", score: 0.75 },
+          { word: "excellent", score: 1.0 },
+        ],
+      },
+      {
+        id: "rs_ahp",
+        name: "AHP intensity words",
+        words: [
+          { word: "equal", score: 0.11 },
+          { word: "moderate", score: 0.33 },
+          { word: "strong", score: 0.55 },
+          { word: "very strong", score: 0.78 },
+          { word: "extreme", score: 1.0 },
+        ],
+      },
+    ];
+    let activeScaleId = "rs_default";
+    let draftScale = null; // when defining a new/edited scale in the panel
+    let scalePanelOpen = false; // Rating Scale Definition starts collapsed
+
+    function activeScale() {
+      return ratingScales.find((s) => s.id === activeScaleId) || ratingScales[0];
+    }
+
+    function cloneScale(scale) {
+      return {
+        id: scale.id,
+        name: scale.name,
+        words: scale.words.map((w) => ({ word: w.word, score: w.score })),
+      };
+    }
+
+    function upperPairs(opts) {
+      const pairs = [];
+      for (let i = 0; i < opts.length; i++) {
+        for (let j = i + 1; j < opts.length; j++) pairs.push([opts[i], opts[j]]);
+      }
+      return pairs;
+    }
+
+    function renderPairwiseMatrix(opts) {
+      const head = opts.map((o) => `<th>${o}</th>`).join("");
+      const rows = opts.map((a, i) => {
+        const cells = opts.map((b, j) => {
+          if (i === j) return `<td class="diag">1</td>`;
+          if (i > j) return `<td class="diag">—</td>`;
+          const selected = (i === 0 && j === 1) ? "3" : "1";
+          const options = ["1/9", "1/7", "1/5", "1/3", "1", "3", "5", "7", "9"].map((v) =>
+            `<option value="${v}" ${v === selected ? "selected" : ""}>${v}</option>`
+          ).join("");
+          return `<td><select aria-label="${a} vs ${b}">${options}</select></td>`;
+        }).join("");
+        return `<tr><td class="rowhead">${a}</td>${cells}</tr>`;
+      }).join("");
+      return `<table class="pair-table"><thead><tr><th class="corner">Row vs column</th>${head}</tr></thead><tbody>${rows}</tbody></table>
+        <p class="rank-note">Classic Saaty pairwise matrix. Upper triangle only; reciprocal cells stay implied.</p>`;
+    }
+
+    function renderPairwiseQuestionnaire(opts) {
+      const pairs = upperPairs(opts);
+      return `<div class="q-list">${pairs.map(([a, b], idx) => {
+        const selected = idx === 0 ? "3" : "1";
+        // 9-point laid out left-favoring → equal → right-favoring
+        // Display intensity as a whole number under each name; value still encodes
+        // left-favoring (9..3), equal (1), or right-favoring (stored as 1/3..1/9).
+        const cells = [
+          ["9", "9", a, "Extreme"],
+          ["7", "7", a, "Very strong"],
+          ["5", "5", a, "Strong"],
+          ["3", "3", a, "Moderate"],
+          ["1", "1", null, "Equal"],
+          ["1/3", "3", b, "Moderate"],
+          ["1/5", "5", b, "Strong"],
+          ["1/7", "7", b, "Very strong"],
+          ["1/9", "9", b, "Extreme"],
+        ].map(([val, shown, side, cap]) => `
+          <label title="${side ? `Favor ${side}` : "Equal"} · ${cap}">
+            <input type="radio" name="pw-${idx}" value="${val}" ${val === selected ? "checked" : ""}>
+            <span class="cap">${val === "1" ? "<b>Equal</b>" : `<b>${shown}</b>`}<span>${cap}</span></span>
+          </label>`).join("");
+        return `<div class="q-card">
+          <div class="q-heads">
+            <div class="left">${a}</div>
+            <div class="or">or</div>
+            <div class="right">${b}</div>
+          </div>
+          <div class="likert pw9" role="radiogroup" aria-label="${a} versus ${b}">${cells}</div>
+          <div class="q-ends"><span>← more ${a}</span><span>more ${b} →</span></div>
+        </div>`;
+      }).join("")}</div>
+      <p class="rank-note">Questionnaire mode: one question per pair, Saaty 1–9 intensities between the two options.</p>`;
+    }
+
+    function renderPairwise(opts) {
+      const toggle = `<div class="view-toggle" id="pwViewToggle" role="group" aria-label="Pairwise view">
+        <button type="button" data-pw-view="matrix" class="${pairwiseView === "matrix" ? "on" : ""}">Matrix</button>
+        <button type="button" data-pw-view="questionnaire" class="${pairwiseView === "questionnaire" ? "on" : ""}">Questionnaire</button>
+      </div>`;
+      const body = pairwiseView === "questionnaire"
+        ? renderPairwiseQuestionnaire(opts)
+        : renderPairwiseMatrix(opts);
+      return toggle + body;
+    }
+
+    function renderSimplified(opts) {
+      // Patient-decisions style: option names, then 5 Likert choices between them.
+      const pairs = upperPairs(opts);
+      return `<div class="q-list">${pairs.map(([a, b], idx) => {
+        const selected = idx === 0 ? "1" : "0";
+        const cells = [
+          ["-2", `<b>Strongly prefer</b><span>${a}</span>`],
+          ["-1", `<b>Prefer</b><span>${a}</span>`],
+          ["0", `<b>Equal</b><span>no preference</span>`],
+          ["1", `<b>Prefer</b><span>${b}</span>`],
+          ["2", `<b>Strongly prefer</b><span>${b}</span>`],
+        ].map(([code, cap]) => `
+          <label>
+            <input type="radio" name="sp-${idx}" value="${code}" ${code === selected ? "checked" : ""}>
+            <span class="cap">${cap}</span>
+          </label>`).join("");
+        return `<div class="q-card">
+          <div class="q-heads">
+            <div class="left">${a}</div>
+            <div class="or">or</div>
+            <div class="right">${b}</div>
+          </div>
+          <div class="likert" role="radiogroup" aria-label="${a} versus ${b}">${cells}</div>
+          <div class="q-ends"><span>← ${a}</span><span>${b} →</span></div>
+        </div>`;
+      }).join("")}</div>
+      <p class="rank-note">Simplified Likert (patient-decisions style). Maps to pairwise: Prefer ≈ 3, Strongly prefer ≈ 7.</p>`;
+    }
+
+    function renderDirect(opts) {
+      const seeds = [0.42, 0.28, 0.18, 0.12, 0.08];
+      return `<div class="judge-form">${opts.map((name, i) => `
+        <label class="judge-row">
+          <span class="name">${name}</span>
+          <input type="number" step="0.01" min="0" value="${(seeds[i] ?? 0.1).toFixed(2)}" aria-label="Direct value for ${name}">
+        </label>`).join("")}</div>
+        <p class="rank-note">Enter a non-negative weight for each option. Values are normalized for local priorities.</p>`;
+    }
+
+    function renderRatings(opts) {
+      if (!draftScale) draftScale = cloneScale(activeScale());
+      const words = draftScale.words;
+      const wordNames = words.map((w) => w.word);
+      const seed = wordNames.slice().reverse();
+
+      const scaleOptions = ratingScales.map((s) =>
+        `<option value="${s.id}" ${s.id === activeScaleId ? "selected" : ""}>${s.name}</option>`
+      ).join("");
+
+      const wordRows = words.map((w, i) => `
+        <tr>
+          <td><input value="${w.word}" aria-label="Word ${i + 1}" data-scale-word="${i}"></td>
+          <td style="width:120px"><input type="number" min="0" max="1" step="0.01" value="${w.score}" aria-label="Score for ${w.word}" data-scale-score="${i}"></td>
+          <td style="width:44px;text-align:center"><button type="button" class="rm" data-scale-remove="${i}" title="Remove word">×</button></td>
+        </tr>`).join("");
+
+      const judgments = `<div class="judge-form">${opts.map((name, i) => {
+        const cur = seed[i] || wordNames[0] || "";
+        const options = wordNames.map((w) =>
+          `<option value="${w}" ${w === cur ? "selected" : ""}>${w}</option>`
+        ).join("");
+        return `<label class="judge-row">
+          <span class="name">${name}</span>
+          <select aria-label="Rating for ${name}">${options}</select>
+        </label>`;
+      }).join("")}</div>`;
+
+      return `
+        <details class="scale-panel" id="scalePanel"${scalePanelOpen ? " open" : ""}>
+          <summary>
+            Rating Scale Definition
+            <span class="hint">Using “${draftScale.name}” · ${words.length} words</span>
+          </summary>
+          <div class="scale-panel-body">
+            <div class="scale-toolbar">
+              <div class="cascade-field">
+                <label for="scaleSelect">Load existing</label>
+                <select id="scaleSelect">${scaleOptions}</select>
+              </div>
+              <div class="cascade-field">
+                <label for="scaleName">Scale name</label>
+                <input id="scaleName" value="${draftScale.name}">
+              </div>
+              <div class="scale-actions">
+                <button type="button" id="scaleNew">New scale</button>
+                <button type="button" id="scaleAddWord">Add word</button>
+                <button type="button" class="primary" id="scaleSave">Save to decision</button>
+              </div>
+            </div>
+            <table class="scale-table">
+              <thead><tr><th>Word</th><th>Score</th><th></th></tr></thead>
+              <tbody>${wordRows || `<tr><td colspan="3" style="color:var(--muted)">No words yet — add one.</td></tr>`}</tbody>
+            </table>
+            <p class="rank-note" style="margin:0">Scales live on the decision. Load one above, or define words and scores here, then rate the options below.</p>
+          </div>
+        </details>
+        <div class="ratings-heading">Rate each option</div>
+        ${judgments}
+        <p class="rank-note">Each option gets one word from the active scale; scores feed local priorities.</p>`;
+    }
+
+    function renderRanking(opts, ties) {
+      if (!ties) {
+        return `<ol class="rank-list">${opts.map((name, i) => `
+          <li draggable="true">
+            <span class="handle" aria-hidden="true">⋮⋮</span>
+            <span class="ord">${i + 1}</span>
+            <span class="name">${name}</span>
+          </li>`).join("")}</ol>
+          <p class="rank-note">Drag to reorder from best (top) to worst. Strict order — no ties.</p>`;
+      }
+
+      // Demo tie groups: e.g. 1 | 2+2 | 3 | 4… so tied rows share a number and sit flush.
+      const groups = [];
+      if (opts.length >= 3) {
+        groups.push({ rank: 1, names: [opts[0]] });
+        groups.push({ rank: 2, names: opts.slice(1, 3) });
+        opts.slice(3).forEach((name, i) => groups.push({ rank: 3 + i, names: [name] }));
+      } else if (opts.length === 2) {
+        groups.push({ rank: 1, names: opts });
+      } else {
+        groups.push({ rank: 1, names: opts });
+      }
+
+      return `<div class="rank-list">${groups.map((g) => `
+        <div class="rank-tie-group" role="group" aria-label="Rank ${g.rank}">
+          ${g.names.map((name) => `
+            <div class="rank-row" draggable="true">
+              <span class="handle" aria-hidden="true">⋮⋮</span>
+              <span class="ord">${g.rank}</span>
+              <span class="name">${name}</span>
+            </div>`).join("")}
+        </div>`).join("")}</div>
+        <p class="rank-note">Tied options share the same rank number and sit flush with no gap. Drop onto another row to tie or split.</p>`;
+    }
+
+    function renderEditor(method, opts) {
+      switch (method) {
+        case "simplified": return renderSimplified(opts);
+        case "direct": return renderDirect(opts);
+        case "ratings": return renderRatings(opts);
+        case "ranking": return renderRanking(opts, false);
+        case "ranking-ties": return renderRanking(opts, true);
+        case "pairwise":
+        default: return renderPairwise(opts);
+      }
+    }
+
+    function renderPriorities(rows) {
+      return `<ul class="priority-list">${rows.map((r) => `
+        <li>
+          <span class="name">${r.name}</span>
+          <span class="val">${r.v.toFixed(3)}</span>
+          <div class="bar"><span style="width:${Math.round(r.v * 100)}%"></span></div>
+        </li>`).join("")}</ul>`;
+    }
+
+    function update() {
+      const isNode = ctype.value === "node";
+      sourceLabel.textContent = isNode ? "Source node" : "Source cluster";
+      fillSelect(source, isNode ? nodes : clusters);
+      destField.classList.toggle("is-disabled", !isNode);
+      destField.hidden = false;
+      if (isNode) {
+        fillSelect(dest, clusters);
+      } else {
+        dest.innerHTML = `<option value="">(not used for cluster comparisons)</option>`;
+      }
+
+      // keep a sensible default demo selection
+      if (isNode) {
+        source.value = "McDonald's";
+        dest.value = "Customer Group";
+      } else {
+        source.value = "Alternatives";
+      }
+
+      render();
+    }
+
+    function render() {
+      loadMethodForCurrentComparison();
+      const isNode = ctype.value === "node";
+      const netLabel = network.selectedOptions[0].textContent;
+      const method = currentMethod();
+      const methodLabel = METHOD_LABELS[method] || method;
+
+      if (isNode) {
+        crumb.innerHTML = `<strong>${netLabel}</strong> · Node → cluster · <strong>${source.value}</strong> → <strong>${dest.value}</strong>`;
+        judgmentTitle.textContent = `${source.value} → ${dest.value}`;
+        judgmentHint.textContent = `With respect to ${source.value}, compare the nodes in ${dest.value}. Method: ${methodLabel}.`;
+        methods.hidden = false;
+        syncMethodRow();
+        const opts = sampleOpts[dest.value] || sampleOpts["Customer Group"];
+        judgmentBody.innerHTML = renderEditor(method, opts);
+        const pri = samplePri[dest.value] || samplePri["Customer Group"];
+        priorityBody.innerHTML = renderPriorities(pri);
+      } else {
+        crumb.innerHTML = `<strong>${netLabel}</strong> · Cluster → cluster · with respect to <strong>${source.value}</strong>`;
+        judgmentTitle.textContent = `Clusters w.r.t. ${source.value}`;
+        judgmentHint.textContent = `Compare clusters that ${source.value} connects to. Destination control is hidden for this type. Method: ${methodLabel}.`;
+        methods.hidden = false;
+        syncMethodRow();
+        const opts = clusters.filter((c) => c !== source.value).slice(0, 5);
+        judgmentBody.innerHTML = renderEditor(method, opts);
+        priorityBody.innerHTML = renderPriorities(samplePri._clusters);
+      }
+    }
+
+    ctype.addEventListener("change", update);
+    network.addEventListener("change", render);
+    source.addEventListener("change", render);
+    dest.addEventListener("change", render);
+    methods.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-method]");
+      if (!btn) return;
+      currentMethodId = btn.dataset.method;
+      saveMethodForCurrentComparison();
+      syncMethodRow();
+      render();
+    });
+
+    judgmentBody.addEventListener("toggle", (e) => {
+      if (e.target.id === "scalePanel") {
+        scalePanelOpen = e.target.open;
+      }
+    }, true);
+
+    judgmentBody.addEventListener("click", (e) => {
+      const pw = e.target.closest("[data-pw-view]");
+      if (pw) {
+        pairwiseView = pw.dataset.pwView;
+        render();
+        return;
+      }
+
+      if (e.target.id === "scaleNew") {
+        scalePanelOpen = true;
+        draftScale = {
+          id: `rs_custom_${Date.now()}`,
+          name: "Custom scale",
+          words: [
+            { word: "low", score: 0.25 },
+            { word: "medium", score: 0.5 },
+            { word: "high", score: 0.75 },
+          ],
+        };
+        activeScaleId = draftScale.id;
+        render();
+        return;
+      }
+      if (e.target.id === "scaleAddWord") {
+        scalePanelOpen = true;
+        if (!draftScale) draftScale = cloneScale(activeScale());
+        draftScale.words.push({ word: "new", score: 0.5 });
+        render();
+        return;
+      }
+      if (e.target.id === "scaleSave") {
+        scalePanelOpen = true;
+        if (!draftScale) return;
+        const nameInput = document.getElementById("scaleName");
+        if (nameInput) draftScale.name = nameInput.value.trim() || draftScale.name;
+        const existing = ratingScales.findIndex((s) => s.id === draftScale.id);
+        const saved = cloneScale(draftScale);
+        if (existing >= 0) ratingScales[existing] = saved;
+        else ratingScales.push(saved);
+        activeScaleId = saved.id;
+        draftScale = cloneScale(saved);
+        render();
+        return;
+      }
+      const rm = e.target.closest("[data-scale-remove]");
+      if (rm) {
+        scalePanelOpen = true;
+        if (!draftScale) draftScale = cloneScale(activeScale());
+        draftScale.words.splice(Number(rm.dataset.scaleRemove), 1);
+        render();
+      }
+    });
+
+    judgmentBody.addEventListener("change", (e) => {
+      if (e.target.id === "scaleSelect") {
+        scalePanelOpen = true;
+        activeScaleId = e.target.value;
+        draftScale = cloneScale(activeScale());
+        render();
+        return;
+      }
+      if (e.target.id === "scaleName" && draftScale) {
+        draftScale.name = e.target.value;
+        return;
+      }
+      const wi = e.target.dataset.scaleWord;
+      if (wi != null && draftScale) {
+        draftScale.words[Number(wi)].word = e.target.value;
+        return;
+      }
+      const si = e.target.dataset.scaleScore;
+      if (si != null && draftScale) {
+        draftScale.words[Number(si)].score = Number(e.target.value);
+      }
+    });
+
+    // Prefer real rail icons if mock.js is not loaded; keep labels only here.
+    fillSelect(dest, clusters);
+    update();
+  </script>
+</body>
+</html>

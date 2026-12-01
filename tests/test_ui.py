@@ -1,0 +1,248 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from smanp.ui.main_window import MainWindow
+
+
+@pytest.fixture
+def window(qtbot):
+    win = MainWindow()
+    qtbot.addWidget(win)
+    return win
+
+
+def test_create_package_and_edit_context(window, qtbot, tmp_path: Path) -> None:
+    window.setup_panel.show_sub("context")
+    window.setup_panel.context_edit.setPlainText("# Decision\n\nNotes")
+    assert window.api.get_context_markdown().startswith("# Decision")
+    path = tmp_path / "ui.smanp"
+    window.api.save(path)
+    assert path.exists()
+
+
+def test_add_alternative(window, qtbot) -> None:
+    window.show_stage("setup")
+    window.setup_panel.show_sub("alts")
+    window.api.add_alternative("Electric")
+    window.setup_panel.refresh()
+    assert window.setup_panel.alt_list.count() == 1
+
+
+def test_connect_nodes_on_canvas(window, qtbot) -> None:
+    api = window.api
+    costs = api.add_cluster("Costs", x=40, y=40)
+    price = api.add_node(costs.id, "Price")
+    alt = api.add_alternative("Electric")
+    api.connect(price.id, alt.id)
+    window.show_stage("structure")
+    window.structure_panel.refresh()
+    comps = api.decision.root.list_comparisons()
+    assert any(c["kind"] == "node_cluster" for c in comps)
+
+
+def test_change_method_and_pairwise(window, qtbot) -> None:
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    api.set_comparison_method(key, "direct")
+    assert api.decision.root.comparison_methods[key] == "direct"
+    api.set_comparison_method(key, "pairwise")
+    vp = api.decision.view_points[0].id
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 3})
+    result = api.local_priority(key, vp)
+    assert result[a.id] > result[b.id]
+
+
+def test_rail_stage_buttons(window, qtbot) -> None:
+    window.show_stage("data")
+    assert window.rail_buttons["data"].isChecked()
+    window.show_stage("structure")
+    assert window.stack.currentWidget() is window.structure_panel
+
+
+def test_data_cascade_method_switch_and_judgments(window, qtbot) -> None:
+    api = window.api
+    costs = api.add_cluster("Costs")
+    benefits = api.add_cluster("Benefits")
+    price = api.add_node(costs.id, "Price")
+    quality = api.add_node(benefits.id, "Quality")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    api.connect(quality.id, a.id)
+    api.connect(quality.id, b.id)
+
+    price_alts = api.decision.root.comparison_key_node_cluster(
+        price.id, api.decision.root.alternatives_cluster().id
+    )
+    quality_alts = api.decision.root.comparison_key_node_cluster(
+        quality.id, api.decision.root.alternatives_cluster().id
+    )
+    api.set_comparison_method(price_alts, "pairwise")
+    api.set_comparison_method(quality_alts, "simplified")
+
+    window.show_stage("data")
+    panel = window.data_panel
+    panel.refresh()
+
+    # Select Price → Alternatives
+    src = panel.source_combo.findData(price.id)
+    assert src >= 0
+    panel.source_combo.setCurrentIndex(src)
+    dest = panel.dest_combo.findData(api.decision.root.alternatives_cluster().id)
+    assert dest >= 0
+    panel.dest_combo.setCurrentIndex(dest)
+    assert panel.comparison_key == price_alts
+    assert "Pairwise" in panel.method_pill.text()
+
+    # Changing source loads the other comparison's method
+    src_q = panel.source_combo.findData(quality.id)
+    panel.source_combo.setCurrentIndex(src_q)
+    dest = panel.dest_combo.findData(api.decision.root.alternatives_cluster().id)
+    panel.dest_combo.setCurrentIndex(dest)
+    assert panel.comparison_key == quality_alts
+    assert "Simplified" in panel.method_pill.text()
+
+    # Save a simplified Likert judgment through the panel API path
+    vp = api.decision.view_points[0].id
+    panel.view_point_id = vp
+    panel._save_payload({f"{a.id}|{b.id}": -1})
+    assert api.decision.root.judgments[quality_alts][vp][f"{a.id}|{b.id}"] == -1
+
+    # Switch back to pairwise path and save a Saaty value
+    panel.source_combo.setCurrentIndex(src)
+    dest = panel.dest_combo.findData(api.decision.root.alternatives_cluster().id)
+    panel.dest_combo.setCurrentIndex(dest)
+    panel._save_payload({f"{a.id}|{b.id}": 3.0})
+    assert api.decision.root.judgments[price_alts][vp][f"{a.id}|{b.id}"] == 3.0
+    assert abs(sum(api.local_priority(price_alts, vp).values()) - 1.0) < 1e-8
+
+
+def test_synthesis_panel_lists_standard(window, qtbot) -> None:
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    vp = api.decision.view_points[0].id
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 3})
+    window.show_stage("synthesis")
+    assert window.stack.currentWidget() is window.synthesis_panel
+    names = [s.name for s in api.list_synthesizers()]
+    assert "Standard" in names
+    result = api.synthesize()
+    assert result["ranks"][0]["name"] in {"Electric", "Hybrid"}
+
+
+def test_standard_edit_forks_new_synthesizer(window, qtbot, monkeypatch) -> None:
+    from PySide6.QtWidgets import QMessageBox
+
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    window.show_stage("synthesis")
+    panel = window.synthesis_panel
+    std = api.decision.standard_synthesizer()
+    panel._selected_id = std.id
+    panel.refresh()
+
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.Yes,
+    )
+    panel.combine_lim.button.click()
+
+    synths = api.list_synthesizers()
+    assert len(synths) == 2
+    assert std.combine == "average_then_limit"
+    forked = next(s for s in synths if not s.locked)
+    assert forked.combine == "limit_then_average"
+    assert panel._selected_id == forked.id
+
+
+def test_analysis_panel_create_run_expand(window, qtbot) -> None:
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    vp = api.decision.view_points[0].id
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 3})
+
+    item = api.add_analysis("structure_summary", "Network health")
+    window.show()
+    window.show_stage("analysis")
+    panel = window.analysis_panel
+    assert window.stack.currentWidget() is panel
+    panel._select(item.id)
+    assert not panel.list_wrap.isHidden()
+    assert not panel.edit_scroll.isHidden()
+    assert panel._last_result is not None
+    assert panel._last_result["kind"] in ("hierarchy", "network")
+    cached = panel._last_result
+
+    panel._toggle_expand()
+    assert panel._expanded
+    assert panel.list_wrap.isHidden()
+    assert panel.edit_scroll.isHidden()
+    assert panel._last_result is cached
+    panel._on_escape()
+    assert not panel._expanded
+    assert not panel.list_wrap.isHidden()
+    assert panel._last_result is cached
+
+    # Option edits mark results stale until Refresh / re-select.
+    api.update_analysis(item.id, options={"insensitivePct": 2.0, "sensitivePct": 20.0})
+    panel._options_snapshot = dict(api.decision.analysis(item.id).options)
+    panel._mark_stale()
+    assert panel._stale
+    assert panel._last_result is None
+    panel._auto_run()
+    assert not panel._stale
+    assert panel._last_result is not None
+    assert panel._last_result["insensitive_pct"] == 2.0
+
+
+def test_standard_edit_cancel_keeps_standard(window, qtbot, monkeypatch) -> None:
+    from PySide6.QtWidgets import QMessageBox
+
+    api = window.api
+    window.show_stage("synthesis")
+    panel = window.synthesis_panel
+    std = api.decision.standard_synthesizer()
+    panel._selected_id = std.id
+    panel.refresh()
+
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *args, **kwargs: QMessageBox.StandardButton.No,
+    )
+    panel.limit_combo.setCurrentIndex(panel.limit_combo.findData("limit_sinks"))
+
+    assert len(api.list_synthesizers()) == 1
+    assert std.limit_method == "calculus"
+    assert panel._selected_id == std.id
+    assert panel.limit_combo.currentData() == "calculus"

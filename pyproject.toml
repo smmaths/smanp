@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smanp"
+version = "0.1.0"
+description = "Saint Martin ANP — Setup, Structure, and Data"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=2.2,<2.3",
+  "pandas>=2.2,<3",
+  "python-dateutil>=2.8.2,<3",
+  "scipy>=1.11,<2",
+  "matplotlib>=3.8,<4",
+  "scikit-learn==1.9.1",
+  "pyanp==0.3.1",
+  "PySide6-Essentials>=6.8,<6.9",
+  "markdown>=3.5,<4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<9", "pytest-qt>=4.2,<5"]
+
+[project.scripts]
+smanp = "smanp.cli.main:main"
+smanp-ui = "smanp.ui.app:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["smanp*"]
+
+[tool.setuptools.package-data]
+smanp = ["resources/*.png"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

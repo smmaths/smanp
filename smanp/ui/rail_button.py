@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QIcon, QMouseEvent, QPixmap
+from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
+
+
+class RailButton(QWidget):
+    """Centered icon-over-label control matching the HTML rail mock."""
+
+    clicked = Signal()
+
+    def __init__(self, label: str, icon: QIcon | QPixmap, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("railButton")
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setFixedHeight(64)
+        self.setMinimumWidth(72)
+        self._checked = False
+        self._checkable = False
+        self._auto_exclusive = False
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(4, 6, 4, 4)
+        lay.setSpacing(3)
+        lay.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter)
+
+        self.icon_label = QLabel()
+        self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.icon_label.setFixedSize(30, 30)
+        self.icon_label.setScaledContents(False)
+        lay.addWidget(self.icon_label, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        self.text_label = QLabel(label)
+        self.text_label.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+        self.text_label.setWordWrap(True)
+        self.text_label.setStyleSheet("font-size: 10px; background: transparent;")
+        lay.addWidget(self.text_label, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        self.setIcon(icon)
+        self._apply_style()
+
+    def setCheckable(self, checkable: bool) -> None:
+        self._checkable = checkable
+
+    def setAutoExclusive(self, exclusive: bool) -> None:
+        self._auto_exclusive = exclusive
+
+    def setChecked(self, checked: bool) -> None:
+        self._checked = checked
+        self._apply_style()
+
+    def isChecked(self) -> bool:
+        return self._checked
+
+    def setIcon(self, icon: QIcon | QPixmap) -> None:
+        if isinstance(icon, QPixmap):
+            pix = icon
+        else:
+            pix = icon.pixmap(30, 30)
+        if pix.width() != 30 or pix.height() != 30:
+            pix = pix.scaled(
+                30,
+                30,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        self.icon_label.setPixmap(pix)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            if self._checkable:
+                if self._auto_exclusive:
+                    parent = self.parentWidget()
+                    if parent is not None:
+                        for child in parent.findChildren(RailButton):
+                            if child is not self and child._auto_exclusive:
+                                child.setChecked(False)
+                self.setChecked(True)
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
+
+    def _apply_style(self) -> None:
+        if self._checked:
+            self.setStyleSheet(
+                "QWidget#railButton { background: #2c3544; border-radius: 10px; color: white; }"
+                "QLabel { color: white; background: transparent; }"
+            )
+        else:
+            self.setStyleSheet(
+                "QWidget#railButton { background: transparent; border-radius: 10px; color: #c9c3b8; }"
+                "QWidget#railButton:hover { background: #2c3544; }"
+                "QLabel { color: #c9c3b8; background: transparent; }"
+            )

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ANP layout — Top bar</title>
+  <link rel="stylesheet" href="mock.css">
+</head>
+<body>
+  <div class="page">
+    <p class="blurb"><a href="index.html">All layouts</a> · Top bar. Stages are a bar under the title. Substeps are the next row, so the canvas keeps the full width. <a href="outline.html">Next</a></p>
+    <div id="app"></div>
+  </div>
+  <script src="mock.js"></script>
+  <script>ANPMock.mount({ host: document.getElementById("app"), layout: "top", stage: "structure", sub: "canvas" });</script>
+</body>
+</html>

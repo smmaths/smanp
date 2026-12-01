@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Synthesis layout · Inspector</title>
+  <link rel="stylesheet" href="mock.css">
+  <link rel="stylesheet" href="synthesis-layouts.css">
+  <style>
+    .synth-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      overflow: hidden;
+    }
+    .canvas, .inspector {
+      min-height: 0;
+      overflow: auto;
+      padding: 16px 18px 24px;
+    }
+    .inspector {
+      border-left: 1px solid var(--line);
+      background: #fff;
+    }
+    .picker-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .picker-row .chip {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      font-weight: 650;
+      font-size: 13px;
+    }
+    .picker-row .chip.on {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .hero-scores {
+      max-width: 520px;
+      padding: 18px 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="blurb">
+      <a href="index.html">All layouts</a> ·
+      Option 3: <strong>Inspector</strong> — outcomes fill the main canvas; definition lives in a right property sheet.
+      <a href="synthesis.html">Original 3-column</a>
+    </p>
+    <div class="window layout-synth" id="app"></div>
+  </div>
+  <script src="synthesis-layouts.js"></script>
+  <script>
+    const M = window.SynthMock;
+    const state = M.defaultState();
+
+    function render() {
+      const s = M.selected(state);
+      const rows = M.resultsFor(s);
+      document.getElementById("app").innerHTML = M.shell(
+        `
+        <nav class="subbar">
+          <button type="button" class="on">Synthesizers</button>
+          <button type="button">Compare</button>
+        </nav>
+        <div class="synth-body">
+          <div class="canvas">
+            <p class="pane-kicker">Outcomes</p>
+            <h2 class="pane-title">Alternative scores</h2>
+            <p class="pane-lead">Scores first. Switch synthesizer with the chips, edit details in the inspector.</p>
+            <div class="picker-row">
+              ${state.synths
+                .map(
+                  (x) =>
+                    `<button class="chip ${x.id === state.selected ? "on" : ""}" data-select="${x.id}" type="button">${x.name}</button>`
+                )
+                .join("")}
+              <button class="btn" type="button">+ New</button>
+            </div>
+            <div class="hero-scores">
+              <p class="pane-lead" style="margin-bottom:8px">${M.metaFor(s)}</p>
+              ${M.renderScores(rows)}
+            </div>
+            <p class="note">Feels closest to “see the decision,” with config as secondary.</p>
+          </div>
+          <aside class="inspector">
+            <p class="pane-kicker">Inspector</p>
+            <h2 class="pane-title" style="font-size:18px">${s.name}</h2>
+            <p class="pane-lead">Property sheet for the selected synthesizer.</p>
+            ${M.renderEditorFields(s)}
+            ${s.locked ? "" : `<div class="list-actions"><button class="btn danger" type="button">Remove</button></div>`}
+          </aside>
+        </div>`,
+        "Mock · Inspector"
+      );
+      M.bindSelect(state, render);
+    }
+    render();
+  </script>
+</body>
+</html>

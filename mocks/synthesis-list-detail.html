@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Synthesis layout · List → full-page detail</title>
+  <link rel="stylesheet" href="mock.css">
+  <link rel="stylesheet" href="synthesis-layouts.css">
+  <style>
+    .synth-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 16px 22px 28px;
+    }
+    .list-page { max-width: 720px; }
+    .detail-page {
+      max-width: 880px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(240px, 0.85fr);
+      gap: 28px;
+      align-items: start;
+    }
+    .results-side {
+      position: sticky;
+      top: 0;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .synth-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 12px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      margin-bottom: 10px;
+    }
+    .synth-row:hover { border-color: var(--accent); }
+    .synth-row .name { font-weight: 700; font-size: 16px; }
+    .synth-row .meta { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+    .synth-row .chev { color: var(--muted); font-weight: 700; align-self: center; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="blurb">
+      <a href="index.html">All layouts</a> ·
+      Option 2: <strong>List → full-page detail</strong> — browse the list, open one synthesizer as its own page.
+      <a href="synthesis.html">Original 3-column</a>
+    </p>
+    <div class="window layout-synth" id="app"></div>
+  </div>
+  <script src="synthesis-layouts.js"></script>
+  <script>
+    const M = window.SynthMock;
+    const state = M.defaultState();
+    state.detail = false;
+
+    function renderListPage() {
+      return `
+        <div class="list-page">
+          <h2 class="pane-title">Synthesizers</h2>
+          <p class="pane-lead">Choose a synthesizer to open its definition and scores on a dedicated page.</p>
+          <div class="list-actions">
+            <button class="btn primary" type="button">+ New</button>
+          </div>
+          ${state.synths
+            .map(
+              (s) => `
+            <button class="synth-row" data-select="${s.id}" data-open-detail type="button">
+              <span class="name">${s.name}${s.locked ? " · Default" : ""}</span>
+              <span class="chev">›</span>
+              <span class="meta">${M.metaFor(s)}</span>
+            </button>`
+            )
+            .join("")}
+          <p class="note">Best when the definition form is long. Compare stays a separate substep.</p>
+        </div>`;
+    }
+
+    function renderDetailPage() {
+      const s = M.selected(state);
+      const rows = M.resultsFor(s);
+      return `
+        <div>
+          <button class="back-link" data-back type="button">← All synthesizers</button>
+          <div class="detail-page">
+            <div>
+              <h2 class="pane-title">${s.name}</h2>
+              <p class="pane-lead">Full-width editor for this synthesizer.</p>
+              ${M.renderEditorFields(s)}
+              ${s.locked ? "" : `<div class="list-actions"><button class="btn danger" type="button">Remove synthesizer</button></div>`}
+            </div>
+            <aside class="results-side">
+              <p class="pane-kicker">Results</p>
+              <p class="pane-lead" style="margin-bottom:10px">${M.metaFor(s)}</p>
+              ${M.renderScores(rows)}
+            </aside>
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      document.getElementById("app").innerHTML = M.shell(
+        `
+        <nav class="subbar">
+          <button type="button" class="on">Synthesizers</button>
+          <button type="button">Compare</button>
+        </nav>
+        <div class="synth-body">${state.detail ? renderDetailPage() : renderListPage()}</div>`,
+        "Mock · List → detail"
+      );
+      M.bindSelect(state, render);
+      const back = document.querySelector("[data-back]");
+      if (back) {
+        back.addEventListener("click", () => {
+          state.detail = false;
+          render();
+        });
+      }
+    }
+    render();
+  </script>
+</body>
+</html>

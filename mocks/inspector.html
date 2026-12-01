@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ANP layout — Inspector</title>
+  <link rel="stylesheet" href="mock.css">
+</head>
+<body>
+  <div class="page">
+    <p class="blurb"><a href="index.html">All layouts</a> · Inspector. The network stays in the center. The stage switcher changes the right panel, and that panel’s rows are the substeps. <a href="sections.html">Next</a></p>
+    <div id="app"></div>
+  </div>
+  <script src="mock.js"></script>
+  <script>ANPMock.mount({ host: document.getElementById("app"), layout: "inspector", stage: "data", sub: "judgment" });</script>
+</body>
+</html>

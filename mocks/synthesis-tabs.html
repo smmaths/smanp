@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Synthesis layout · Definition / Results tabs</title>
+  <link rel="stylesheet" href="mock.css">
+  <link rel="stylesheet" href="synthesis-layouts.css">
+  <style>
+    .synth-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      overflow: hidden;
+    }
+    .list-pane, .work-pane {
+      min-height: 0;
+      overflow: auto;
+      padding: 16px 18px 24px;
+    }
+    .list-pane {
+      border-right: 1px solid var(--line);
+      background: #fff;
+    }
+    .work-pane { max-width: 640px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="blurb">
+      <a href="index.html">All layouts</a> ·
+      Option 4: <strong>Tabs</strong> — compact list + one work column with Definition | Results.
+      <a href="synthesis.html">Original 3-column</a>
+    </p>
+    <div class="window layout-synth" id="app"></div>
+  </div>
+  <script src="synthesis-layouts.js"></script>
+  <script>
+    const M = window.SynthMock;
+    const state = M.defaultState();
+    state.tab = "definition";
+
+    function render() {
+      const s = M.selected(state);
+      const rows = M.resultsFor(s);
+      document.getElementById("app").innerHTML = M.shell(
+        `
+        <nav class="subbar">
+          <button type="button" class="on">Synthesizers</button>
+          <button type="button">Compare</button>
+        </nav>
+        <div class="synth-body">
+          <div class="list-pane">
+            <p class="pane-kicker">Synthesizers</p>
+            <div class="list-actions">
+              <button class="btn primary" type="button">+ New</button>
+            </div>
+            ${state.synths
+              .map(
+                (x) => `
+              <button class="synth-card ${x.id === state.selected ? "on" : ""}" data-select="${x.id}" type="button">
+                <span class="name">${x.name}</span>
+                ${x.locked ? `<span class="badge">Default</span>` : `<span></span>`}
+                <span class="meta">${M.metaFor(x)}</span>
+              </button>`
+              )
+              .join("")}
+          </div>
+          <div class="work-pane">
+            <h2 class="pane-title">${s.name}</h2>
+            <p class="pane-lead">One content column. Switch between editing and scores.</p>
+            <div class="inner-tabs">
+              <button type="button" data-tab="definition" class="${state.tab === "definition" ? "on" : ""}">Definition</button>
+              <button type="button" data-tab="results" class="${state.tab === "results" ? "on" : ""}">Results</button>
+            </div>
+            ${
+              state.tab === "definition"
+                ? `${M.renderEditorFields(s)}${
+                    s.locked
+                      ? ""
+                      : `<div class="list-actions"><button class="btn danger" type="button">Remove synthesizer</button></div>`
+                  }`
+                : `<p class="pane-lead">${M.metaFor(s)}</p>${M.renderScores(rows)}`
+            }
+            <p class="note">Never shows definition and scores at once — least crowded of the options.</p>
+          </div>
+        </div>`,
+        "Mock · Tabs"
+      );
+      M.bindSelect(state, render);
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.tab = btn.getAttribute("data-tab");
+          render();
+        });
+      });
+    }
+    render();
+  </script>
+</body>
+</html>

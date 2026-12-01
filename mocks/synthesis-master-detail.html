@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Synthesis layout · Master–detail (2 columns)</title>
+  <link rel="stylesheet" href="mock.css">
+  <link rel="stylesheet" href="synthesis-layouts.css">
+  <style>
+    .synth-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      overflow: hidden;
+    }
+    .list-pane, .detail-pane {
+      min-height: 0;
+      overflow: auto;
+      padding: 16px 18px 24px;
+    }
+    .list-pane {
+      border-right: 1px solid var(--line);
+      background: #fff;
+    }
+    .detail-stack {
+      display: grid;
+      gap: 22px;
+      max-width: 720px;
+    }
+    .results-block {
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="blurb">
+      <a href="index.html">All layouts</a> ·
+      Option 1: <strong>Master–detail</strong> — list left; definition + results stacked on the right.
+      <a href="synthesis.html">Original 3-column</a>
+    </p>
+    <div class="window layout-synth" id="app"></div>
+  </div>
+  <script src="synthesis-layouts.js"></script>
+  <script>
+    const M = window.SynthMock;
+    const state = M.defaultState();
+
+    function renderList() {
+      return `
+        <div class="list-pane">
+          <p class="pane-kicker">Synthesizers</p>
+          <div class="list-actions">
+            <button class="btn primary" type="button">+ New</button>
+          </div>
+          ${state.synths
+            .map(
+              (s) => `
+            <button class="synth-card ${s.id === state.selected ? "on" : ""}" data-select="${s.id}" type="button">
+              <span class="name">${s.name}</span>
+              ${s.locked ? `<span class="badge">Default</span>` : `<span></span>`}
+              <span class="meta">${M.metaFor(s)}</span>
+            </button>`
+            )
+            .join("")}
+          <p class="note">Two columns only. Results sit under the definition so the form keeps full width.</p>
+        </div>`;
+    }
+
+    function renderDetail() {
+      const s = M.selected(state);
+      const rows = M.resultsFor(s);
+      return `
+        <div class="detail-pane">
+          <div class="detail-stack">
+            <div>
+              <h2 class="pane-title">${s.name}</h2>
+              <p class="pane-lead">Edit the synthesizer, then scan scores below without a third column.</p>
+              ${M.renderEditorFields(s)}
+              ${s.locked ? "" : `<div class="list-actions"><button class="btn danger" type="button">Remove synthesizer</button></div>`}
+            </div>
+            <div class="results-block">
+              <p class="pane-kicker">Results</p>
+              <h3 class="pane-title" style="font-size:18px">Alternative scores</h3>
+              <p class="pane-lead">${M.metaFor(s)}</p>
+              ${M.renderScores(rows)}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      document.getElementById("app").innerHTML = M.shell(
+        `
+        <nav class="subbar">
+          <button type="button" class="on">Synthesizers</button>
+          <button type="button">Compare</button>
+        </nav>
+        <div class="synth-body">${renderList()}${renderDetail()}</div>`,
+        "Mock · Master–detail"
+      );
+      M.bindSelect(state, render);
+    }
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Synthesis layout · Card gallery</title>
+  <link rel="stylesheet" href="mock.css">
+  <link rel="stylesheet" href="synthesis-layouts.css">
+  <style>
+    .synth-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 16px 22px 28px;
+    }
+    .gallery-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .gallery-card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 220px;
+    }
+    .gallery-card.on {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .gallery-card h3 {
+      margin: 0;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .gallery-card .meta {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      flex: 1;
+    }
+    .gallery-card .mini .score-list li { padding: 6px 0; }
+    .gallery-card .mini .bar { height: 4px; }
+    .drawer-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(29, 36, 48, 0.28);
+      display: flex;
+      justify-content: flex-end;
+      z-index: 5;
+    }
+    .drawer {
+      width: min(420px, 100%);
+      height: 100%;
+      background: #fff;
+      border-left: 1px solid var(--line);
+      padding: 18px 18px 24px;
+      overflow: auto;
+      box-shadow: -12px 0 40px rgba(29, 36, 48, 0.12);
+    }
+    .window { position: relative; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <p class="blurb">
+      <a href="index.html">All layouts</a> ·
+      Option 5: <strong>Card gallery</strong> — overview cards with mini scores; click opens an edit drawer.
+      <a href="synthesis.html">Original 3-column</a>
+    </p>
+    <div class="window layout-synth" id="app"></div>
+  </div>
+  <script src="synthesis-layouts.js"></script>
+  <script>
+    const M = window.SynthMock;
+    const state = M.defaultState();
+    state.drawer = false;
+
+    function miniScores(s) {
+      const rows = M.resultsFor(s).slice(0, 3);
+      const max = Math.max(...rows.map((r) => r[1]), 0.01);
+      return `<ul class="score-list mini">${rows
+        .map(
+          ([name, val], i) => `
+        <li>
+          <span class="rank">${i + 1}</span>
+          <span class="name">${name}</span>
+          <span class="val">${val.toFixed(2)}</span>
+          <div class="bar"><i style="width:${(100 * val) / max}%"></i></div>
+        </li>`
+        )
+        .join("")}</ul>`;
+    }
+
+    function renderDrawer() {
+      if (!state.drawer) return "";
+      const s = M.selected(state);
+      return `
+        <div class="drawer-backdrop" data-close>
+          <aside class="drawer" data-drawer>
+            <button class="back-link" data-close type="button">Close</button>
+            <h2 class="pane-title">${s.name}</h2>
+            <p class="pane-lead">Edit in a drawer; gallery stays visible behind.</p>
+            ${M.renderEditorFields(s)}
+            ${s.locked ? "" : `<div class="list-actions"><button class="btn danger" type="button">Remove synthesizer</button></div>`}
+          </aside>
+        </div>`;
+    }
+
+    function render() {
+      document.getElementById("app").innerHTML = M.shell(
+        `
+        <nav class="subbar">
+          <button type="button" class="on">Synthesizers</button>
+          <button type="button">Compare</button>
+        </nav>
+        <div class="synth-body">
+          <div class="gallery-head">
+            <div>
+              <h2 class="pane-title">Synthesizers</h2>
+              <p class="pane-lead" style="margin:0">Scan outcomes across recipes, then open one to edit.</p>
+            </div>
+            <button class="btn primary" type="button">+ New</button>
+          </div>
+          <div class="card-grid">
+            ${state.synths
+              .map(
+                (s) => `
+              <button class="gallery-card ${s.id === state.selected && state.drawer ? "on" : ""}" data-open="${s.id}" type="button">
+                <h3>${s.name}${s.locked ? ` <span class="badge">Default</span>` : ""}</h3>
+                <p class="meta">${M.metaFor(s)}</p>
+                ${miniScores(s)}
+                <span class="btn ghost" style="align-self:start;margin-top:4px">Edit…</span>
+              </button>`
+              )
+              .join("")}
+          </div>
+          <p class="note">Strong for Compare-adjacent browsing. Editing is secondary via the drawer.</p>
+        </div>
+        ${renderDrawer()}`,
+        "Mock · Card gallery"
+      );
+
+      document.querySelectorAll("[data-open]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selected = btn.getAttribute("data-open");
+          state.drawer = true;
+          render();
+        });
+      });
+      document.querySelectorAll("[data-close]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("[data-drawer]") && !e.target.matches("[data-close]")) return;
+          if (e.currentTarget.hasAttribute("data-drawer")) return;
+          state.drawer = false;
+          render();
+        });
+      });
+      const drawer = document.querySelector("[data-drawer]");
+      if (drawer) {
+        drawer.addEventListener("click", (e) => e.stopPropagation());
+      }
+    }
+    render();
+  </script>
+</body>
+</html>
