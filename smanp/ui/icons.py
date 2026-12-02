@@ -47,3 +47,18 @@ def avatar_pixmap(initials: str = "WA", size: int = 22) -> QPixmap:
     painter.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, initials)
     painter.end()
     return pix
+
+
+def brand_pixmap(size: int = 30) -> QPixmap:
+    """Product mark for the Configuration rail control."""
+    from smanp.resources import APP_ICON_PATH
+
+    src = QPixmap(str(APP_ICON_PATH))
+    if src.isNull():
+        return avatar_pixmap("SM", size=size)
+    return src.scaled(
+        size,
+        size,
+        Qt.AspectRatioMode.KeepAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )

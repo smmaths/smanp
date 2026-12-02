@@ -73,9 +73,29 @@ class DecisionAPI:
 
     # --- persistence ---
 
-    def new(self, name: str = "Untitled") -> Decision:
+    def new(
+        self,
+        name: str = "Untitled",
+        *,
+        prefer: float | None = None,
+        strongly_prefer: float | None = None,
+        subnetwork_mode: str | None = None,
+    ) -> Decision:
+        """Create an untitled decision.
+
+        Optional ``prefer`` / ``strongly_prefer`` / ``subnetwork_mode`` override the
+        library hardcodes (used by the UI for app Configuration defaults).
+        """
         self.decision = Decision.new(name)
         self.path = None
+        if prefer is not None:
+            self.decision.prefer = float(prefer)
+        if strongly_prefer is not None:
+            self.decision.strongly_prefer = float(strongly_prefer)
+        if subnetwork_mode is not None:
+            if subnetwork_mode not in ("v1", "v2"):
+                raise ValueError("subnetwork_mode must be v1 or v2")
+            self.decision.subnetwork_mode = subnetwork_mode
         return self.decision
 
     def open(self, path: str | Path) -> Decision:

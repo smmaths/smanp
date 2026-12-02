@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 from smanp.branding import PRODUCT_NAME
 from smanp.resources import APP_ICON_PATH
 from smanp.ui.main_window import MainWindow
+from smanp.ui.preferences import apply_appearance
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName(PRODUCT_NAME)
     app.setApplicationDisplayName(PRODUCT_NAME)
     app.setDesktopFileName("smanp")
+    apply_appearance(app=app)
     icon = QIcon(str(APP_ICON_PATH))
     app.setWindowIcon(icon)
     window = MainWindow()

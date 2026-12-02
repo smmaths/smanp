@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSettings
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -21,15 +22,17 @@ from smanp import __version__
 from smanp.branding import ORGANIZATION_NAME, PRODUCT_NAME, PRODUCT_TAGLINE
 from smanp.library import DecisionAPI
 from smanp.resources import APP_ICON_PATH
+from smanp.ui.analysis_panel import AnalysisPanel
+from smanp.ui.configuration_panel import ConfigurationPanel
 from smanp.ui.data_panel import DataPanel
-from smanp.ui.icons import avatar_pixmap, rail_pixmap
+from smanp.ui.icons import brand_pixmap, rail_pixmap
+from smanp.ui.ipc_bridge import IpcBridge
+from smanp.ui.preferences import AppPreferences, apply_appearance
 from smanp.ui.rail_button import RailButton
+from smanp.ui.reports_panel import ReportsPanel
 from smanp.ui.setup_panel import SetupPanel
 from smanp.ui.structure_canvas import StructureCanvas
 from smanp.ui.styles import APP_STYLESHEET
-from smanp.ui.analysis_panel import AnalysisPanel
-from smanp.ui.ipc_bridge import IpcBridge
-from smanp.ui.reports_panel import ReportsPanel
 from smanp.ui.synthesis_panel import SynthesisPanel
 
 STAGES = [
@@ -41,20 +44,20 @@ STAGES = [
     ("reports", "Reports"),
 ]
 
-RECENT_MAX = 10
-SETTINGS_ORG = "SaintMartinMathematics"
-SETTINGS_APP = "SaintMartinANP"
-RECENT_KEY = "recentFiles"
+STAGE_TITLES = {key: label for key, label in STAGES}
+STAGE_TITLES["config"] = "Configuration"
+
 APP_TITLE = PRODUCT_NAME
 
 
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        self._prefs = AppPreferences()
         self.api = DecisionAPI()
-        self.api.new("Untitled")
+        self._new_decision()
         self._dirty = False
-        self._settings = QSettings(SETTINGS_ORG, SETTINGS_APP)
+        self._place = "setup"
         self._ipc = IpcBridge(self, self.api)
         self.setWindowTitle(APP_TITLE)
         self.resize(1280, 800)
@@ -65,6 +68,15 @@ class MainWindow(QMainWindow):
         self._sync_identity()
         self._set_dirty(False)
         self.show_stage("setup")
+
+    def _new_decision(self, name: str = "Untitled") -> None:
+        defaults = self._prefs.new_model_defaults()
+        self.api.new(
+            name,
+            prefer=float(defaults["prefer"]),
+            strongly_prefer=float(defaults["strongly_prefer"]),
+            subnetwork_mode=str(defaults["subnetwork_mode"]),
+        )
 
     def _build_menu(self) -> None:
         row = QWidget()
@@ -90,6 +102,7 @@ class MainWindow(QMainWindow):
         file_menu.addAction(act_open)
 
         self.recents_menu = file_menu.addMenu("Open &Recent")
+        self.recents_menu.setToolTipsVisible(True)
         self.recents_menu.aboutToShow.connect(self._rebuild_recents_menu)
 
         act_import_sd = QAction("Import SuperDecisions Model…", self)
@@ -113,6 +126,36 @@ class MainWindow(QMainWindow):
         act_quit.triggered.connect(self._quit)
         file_menu.addAction(act_quit)
 
+        edit_menu = self._menu_bar.addMenu("&Edit")
+        for standard, label in (
+            (QKeySequence.StandardKey.Cut, "Cu&t"),
+            (QKeySequence.StandardKey.Copy, "&Copy"),
+            (QKeySequence.StandardKey.Paste, "&Paste"),
+            (QKeySequence.StandardKey.SelectAll, "Select &All"),
+        ):
+            act = QAction(label, self)
+            act.setShortcut(QKeySequence(standard))
+            act.triggered.connect(lambda _=False, s=standard: self._edit_standard(s))
+            edit_menu.addAction(act)
+        edit_menu.addSeparator()
+        act_prefs = QAction("&Preferences…", self)
+        act_prefs.setShortcut(QKeySequence(QKeySequence.StandardKey.Preferences))
+        act_prefs.setMenuRole(QAction.MenuRole.PreferencesRole)
+        act_prefs.triggered.connect(self._show_config)
+        edit_menu.addAction(act_prefs)
+
+        self._stage_menu = self._menu_bar.addMenu("Setup")
+
+        view_menu = self._menu_bar.addMenu("&View")
+        for key, label in STAGES:
+            act = QAction(label, self)
+            act.triggered.connect(lambda _=False, k=key: self.show_stage(k))
+            view_menu.addAction(act)
+        view_menu.addSeparator()
+        act_view_config = QAction("Configuration", self)
+        act_view_config.triggered.connect(self._show_config)
+        view_menu.addAction(act_view_config)
+
         help_menu = self._menu_bar.addMenu("&Help")
         act_about = QAction(f"About {PRODUCT_NAME}", self)
         act_about.setMenuRole(QAction.MenuRole.AboutRole)
@@ -121,6 +164,83 @@ class MainWindow(QMainWindow):
 
         self._build_doc_slot(lay)
         self.setMenuWidget(row)
+
+    def _edit_standard(self, standard: QKeySequence.StandardKey) -> None:
+        widget = QApplication.focusWidget()
+        if widget is None:
+            return
+        mapping = {
+            QKeySequence.StandardKey.Cut: "cut",
+            QKeySequence.StandardKey.Copy: "copy",
+            QKeySequence.StandardKey.Paste: "paste",
+            QKeySequence.StandardKey.SelectAll: "selectAll",
+        }
+        method = mapping.get(standard)
+        if method and hasattr(widget, method):
+            getattr(widget, method)()
+
+    def _rebuild_stage_menu(self) -> None:
+        place = self._place
+        title = STAGE_TITLES.get(place, "Setup")
+        self._stage_menu.setTitle(title)
+        self._stage_menu.clear()
+
+        if place == "setup":
+            for key, label in (
+                ("context", "Context"),
+                ("alts", "Alternatives"),
+                ("viewpoints", "View Points"),
+                ("files", "Attachments"),
+            ):
+                act = QAction(label, self)
+                act.triggered.connect(lambda _=False, k=key: self._goto_setup_sub(k))
+                self._stage_menu.addAction(act)
+            self._stage_menu.addSeparator()
+            self._stage_menu.addAction("Add alternative…", self.setup_panel._add_alt)
+            self._stage_menu.addAction("Add view point…", self.setup_panel._add_vp)
+            self._stage_menu.addAction("Add attachment…", self.setup_panel._add_file)
+        elif place == "structure":
+            self._stage_menu.addAction("Add cluster…", self.structure_panel._add_clusters_loop)
+            self._stage_menu.addSeparator()
+            act_v2 = QAction("Subnetwork mode: v2", self)
+            act_v2.setCheckable(True)
+            act_v2.setChecked(self.api.decision.subnetwork_mode == "v2")
+            act_v2.triggered.connect(lambda: self._set_structure_mode("v2"))
+            self._stage_menu.addAction(act_v2)
+            act_v1 = QAction("Subnetwork mode: v1", self)
+            act_v1.setCheckable(True)
+            act_v1.setChecked(self.api.decision.subnetwork_mode == "v1")
+            act_v1.triggered.connect(lambda: self._set_structure_mode("v1"))
+            self._stage_menu.addAction(act_v1)
+        elif place == "data":
+            hint = QAction("Enter judgments in the Data panel", self)
+            hint.setEnabled(False)
+            self._stage_menu.addAction(hint)
+        elif place == "synthesis":
+            self._stage_menu.addAction(
+                "New synthesizer…", self.synthesis_panel._add_synthesizer
+            )
+        elif place == "analysis":
+            self._stage_menu.addAction("New analysis…", self.analysis_panel._add_analysis)
+        elif place == "reports":
+            self._stage_menu.addAction("New report…", self.reports_panel._new_report)
+        elif place == "config":
+            self._stage_menu.addAction(
+                "New model defaults", self.config_panel.focus_new_models
+            )
+            self._stage_menu.addAction("Appearance", self.config_panel.focus_appearance)
+            self._stage_menu.addSeparator()
+            self._stage_menu.addAction(f"About {PRODUCT_NAME}", self._about)
+
+    def _goto_setup_sub(self, key: str) -> None:
+        self.show_stage("setup")
+        self.setup_panel.show_sub(key)
+
+    def _set_structure_mode(self, mode: str) -> None:
+        self.show_stage("structure")
+        idx = self.structure_panel.mode_combo.findData(mode)
+        if idx >= 0:
+            self.structure_panel.mode_combo.setCurrentIndex(idx)
 
     def _about(self) -> None:
         QMessageBox.about(
@@ -209,9 +329,10 @@ class MainWindow(QMainWindow):
             rail_lay.addWidget(btn)
             self.rail_buttons[key] = btn
         rail_lay.addStretch(1)
-        config = RailButton("Configuration", avatar_pixmap("WA", 30))
-        config.clicked.connect(self._show_config)
-        rail_lay.addWidget(config)
+        self.config_button = RailButton("Configuration", brand_pixmap(30))
+        self.config_button.setCheckable(True)
+        self.config_button.clicked.connect(self._show_config)
+        rail_lay.addWidget(self.config_button)
         body.addWidget(rail)
 
         self.stack = QStackedWidget()
@@ -242,17 +363,8 @@ class MainWindow(QMainWindow):
         self.reports_panel.changed.connect(self._on_changed)
         self.stack.addWidget(self.reports_panel)
 
-        config_page = QWidget()
-        lay = QVBoxLayout(config_page)
-        lay.setContentsMargins(24, 22, 24, 24)
-        title = QLabel("Config")
-        title.setObjectName("sheetTitle")
-        lay.addWidget(title)
-        lead = QLabel("This stage is specified for later builds.")
-        lead.setObjectName("sheetLead")
-        lay.addWidget(lead)
-        lay.addStretch(1)
-        self.stack.addWidget(config_page)
+        self.config_panel = ConfigurationPanel(self._prefs)
+        self.stack.addWidget(self.config_panel)
 
         self._stage_index = {
             "setup": 0,
@@ -265,6 +377,8 @@ class MainWindow(QMainWindow):
         }
 
     def show_stage(self, key: str) -> None:
+        self._place = key
+        self.config_button.setChecked(False)
         for k, btn in self.rail_buttons.items():
             selected = k == key
             btn.setChecked(selected)
@@ -287,12 +401,18 @@ class MainWindow(QMainWindow):
         elif key == "reports":
             self.structure_panel.clear_connection_selection(refresh=False)
             self.reports_panel.refresh()
+        self._rebuild_stage_menu()
 
     def _show_config(self) -> None:
+        self._place = "config"
         for k, btn in self.rail_buttons.items():
             btn.setChecked(False)
             btn.setIcon(rail_pixmap(k, color="#c9c3b8", size=30))
+        self.config_button.setChecked(True)
+        self.config_button.setIcon(brand_pixmap(30))
         self.stack.setCurrentIndex(self._stage_index["config"])
+        self.config_panel.refresh()
+        self._rebuild_stage_menu()
 
     def _network_changed(self, network_id: str) -> None:
         self.data_panel.set_network(network_id)
@@ -306,16 +426,10 @@ class MainWindow(QMainWindow):
         self.saved_label.setText("Unsaved" if dirty else "Saved")
 
     def _recent_paths(self) -> list[str]:
-        raw = self._settings.value(RECENT_KEY, [])
-        if not isinstance(raw, list):
-            return []
-        return [str(p) for p in raw if p]
+        return self._prefs.recent_paths()
 
     def _remember_path(self, path: str | Path) -> None:
-        resolved = str(Path(path).resolve())
-        paths = [p for p in self._recent_paths() if p != resolved]
-        paths.insert(0, resolved)
-        self._settings.setValue(RECENT_KEY, paths[:RECENT_MAX])
+        self._prefs.remember_path(path)
 
     def _rebuild_recents_menu(self) -> None:
         self.recents_menu.clear()
@@ -325,8 +439,10 @@ class MainWindow(QMainWindow):
             empty.setEnabled(False)
             self.recents_menu.addAction(empty)
             return
-        for path in paths:
-            act = QAction(path, self)
+        for label, tip, path in AppPreferences.recent_menu_entries(paths):
+            act = QAction(label, self)
+            act.setToolTip(tip)
+            act.setStatusTip(tip)
             act.triggered.connect(lambda _=False, p=path: self._open_path(p))
             self.recents_menu.addAction(act)
         self.recents_menu.addSeparator()
@@ -335,7 +451,7 @@ class MainWindow(QMainWindow):
         self.recents_menu.addAction(clear)
 
     def _clear_recents(self) -> None:
-        self._settings.setValue(RECENT_KEY, [])
+        self._prefs.clear_recents()
 
     def _load_decision(self, path: str | Path | None = None) -> None:
         """Refresh panels after new/open. Records ``path`` in Recents when given."""
@@ -354,7 +470,7 @@ class MainWindow(QMainWindow):
     def _new(self) -> None:
         if not self._confirm_discard():
             return
-        self.api.new("Untitled")
+        self._new_decision()
         self._load_decision()
         self.show_stage("setup")
 
@@ -403,8 +519,7 @@ class MainWindow(QMainWindow):
         target = Path(path)
         if not target.exists():
             QMessageBox.warning(self, "Missing file", f"File not found:\n{path}")
-            paths = [p for p in self._recent_paths() if p != str(target.resolve()) and p != path]
-            self._settings.setValue(RECENT_KEY, paths)
+            self._prefs.remove_recent(path)
             return
         if confirm and not self._confirm_discard():
             return

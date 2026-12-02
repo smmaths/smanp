@@ -90,6 +90,52 @@ def test_rail_stage_buttons(window, qtbot) -> None:
     assert window.stack.currentWidget() is window.structure_panel
 
 
+def test_config_rail_and_dynamic_menu(window, qtbot, tmp_path) -> None:
+    from PySide6.QtCore import QSettings
+
+    from smanp.ui.preferences import AppPreferences
+
+    settings = QSettings(str(tmp_path / "ui-prefs.ini"), QSettings.Format.IniFormat)
+    prefs = AppPreferences(settings)
+    prefs.set_default_prefer(4.5)
+    prefs.set_default_strongly_prefer(8.5)
+    prefs.set_default_subnetwork_mode("v1")
+    window._prefs = prefs
+    window.config_panel.prefs = prefs
+    window.config_panel.refresh()
+
+    window.show_stage("setup")
+    assert window._stage_menu.title() == "Setup"
+    window.show_stage("structure")
+    assert window._stage_menu.title() == "Structure"
+    window._show_config()
+    assert window.config_button.isChecked()
+    assert window.stack.currentWidget() is window.config_panel
+    assert window._stage_menu.title() == "Configuration"
+    assert not window.rail_buttons["setup"].isChecked()
+
+    window._new_decision()
+    assert window.api.decision.prefer == 4.5
+    assert window.api.decision.strongly_prefer == 8.5
+    assert window.api.decision.subnetwork_mode == "v1"
+
+
+def test_edit_menu_has_preferences(window, qtbot) -> None:
+    from PySide6.QtGui import QAction
+
+    found = False
+    for action in window._menu_bar.actions():
+        menu = action.menu()
+        if menu is None or action.text().replace("&", "") != "Edit":
+            continue
+        for sub in menu.actions():
+            if "Preferences" in sub.text().replace("&", ""):
+                found = True
+                assert sub.menuRole() == QAction.MenuRole.PreferencesRole
+                break
+    assert found
+
+
 def test_synthesis_expand_hides_edit_keeps_list(window, qtbot) -> None:
     api = window.api
     costs = api.add_cluster("Costs")
