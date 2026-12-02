@@ -66,30 +66,9 @@ jobs:
           path: dist/smanp-*-macos-arm64.dmg
           if-no-files-found: error
 
-  macos-x86_64:
-    name: macOS x86_64 .dmg
-    runs-on: macos-13
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build DMG
-        run: ./packaging/build-macos-app.sh
-
-      - name: Smoke CLI from staged helpers
-        run: |
-          set -euo pipefail
-          DMG=$(ls dist/smanp-*-macos-x86_64.dmg | head -n1)
-          MOUNT="/tmp/smanp-dmg-x86_64"
-          mkdir -p "$MOUNT"
-          hdiutil attach "$DMG" -nobrowse -mountpoint "$MOUNT"
-          "$MOUNT/bin/smanp" --help
-          hdiutil detach "$MOUNT" -quiet || hdiutil detach "$MOUNT" -force
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-x86_64
-          path: dist/smanp-*-macos-x86_64.dmg
-          if-no-files-found: error
+  # macOS Intel (x86_64 / macos-13) disabled for now: GitHub runner queue never
+  # drained. Re-enable when Intel runners are reliable again.
+  # Local: ./packaging/build-macos-app.sh on an Intel Mac.
 
   windows-x64:
     name: Windows portable zip
@@ -116,7 +95,7 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: [linux-deb, macos-arm64, macos-x86_64, windows-x64]
+    needs: [linux-deb, macos-arm64, windows-x64]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
@@ -144,8 +123,9 @@ jobs:
             |---|---|
             | Linux | `smanp_*_*.deb` |
             | macOS Apple Silicon | `smanp-*-macos-arm64.dmg` |
-            | macOS Intel | `smanp-*-macos-x86_64.dmg` |
             | Windows | `smanp-*-windows-x64.zip` |
+
+            macOS Intel CI builds are temporarily disabled (scarce `macos-13` runners). Build locally with `./packaging/build-macos-app.sh` on an Intel Mac.
 
             See the README **Install** section for Gatekeeper / SmartScreen notes and example model paths.
         env:

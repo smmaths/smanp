@@ -21,8 +21,9 @@ Release builds (GitHub Actions on tag `v*`) ship a **private bundled Python** wi
 |---|---|---|
 | Linux | `smanp_<ver>_<arch>.deb` | Examples at `/usr/share/smanp/examples/` |
 | macOS Apple Silicon | `smanp-<ver>-macos-arm64.dmg` | App + `examples/` + `bin/` |
-| macOS Intel | `smanp-<ver>-macos-x86_64.dmg` | Same layout |
 | Windows | `smanp-<ver>-windows-x64.zip` | Portable folder (no MSI) |
+
+macOS Intel CI is temporarily disabled (GitHub `macos-13` runners stay queued). On an Intel Mac: `./packaging/build-macos-app.sh`.
 
 ### Linux (`.deb`)
 
@@ -44,7 +45,7 @@ conda deactivate 2>/dev/null || true
 
 ### macOS (`.dmg`)
 
-1. Open the DMG for your chip (arm64 or Intel).
+1. Open the arm64 DMG from the release (Apple Silicon).
 2. Copy **Saint Martin ANP.app**, `examples/`, and `bin/` somewhere permanent (e.g. Applications + a sibling folder, or keep the whole volume tree).
 3. Double-click the app. This build is **not notarized** — if Gatekeeper blocks it, right-click → **Open**, or run `xattr -dr com.apple.quarantine "/path/to/Saint Martin ANP.app"`.
 4. For agents / Terminal: `export PATH="/path/to/that/folder/bin:$PATH"` then `smanp --help`.
