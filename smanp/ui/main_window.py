@@ -44,9 +44,6 @@ STAGES = [
     ("reports", "Reports"),
 ]
 
-STAGE_TITLES = {key: label for key, label in STAGES}
-STAGE_TITLES["config"] = "Configuration"
-
 APP_TITLE = PRODUCT_NAME
 
 
@@ -57,7 +54,6 @@ class MainWindow(QMainWindow):
         self.api = DecisionAPI()
         self._new_decision()
         self._dirty = False
-        self._place = "setup"
         self._ipc = IpcBridge(self, self.api)
         self.setWindowTitle(APP_TITLE)
         self.resize(1280, 800)
@@ -144,13 +140,21 @@ class MainWindow(QMainWindow):
         act_prefs.triggered.connect(self._show_config)
         edit_menu.addAction(act_prefs)
 
-        self._stage_menu = self._menu_bar.addMenu("Setup")
-
         view_menu = self._menu_bar.addMenu("&View")
         for key, label in STAGES:
             act = QAction(label, self)
             act.triggered.connect(lambda _=False, k=key: self.show_stage(k))
             view_menu.addAction(act)
+        setup_subs = view_menu.addMenu("Setup substeps")
+        for key, label in (
+            ("context", "Context"),
+            ("alts", "Alternatives"),
+            ("viewpoints", "View Points"),
+            ("files", "Attachments"),
+        ):
+            act = QAction(label, self)
+            act.triggered.connect(lambda _=False, k=key: self._goto_setup_sub(k))
+            setup_subs.addAction(act)
         view_menu.addSeparator()
         act_view_config = QAction("Configuration", self)
         act_view_config.triggered.connect(self._show_config)
@@ -179,68 +183,9 @@ class MainWindow(QMainWindow):
         if method and hasattr(widget, method):
             getattr(widget, method)()
 
-    def _rebuild_stage_menu(self) -> None:
-        place = self._place
-        title = STAGE_TITLES.get(place, "Setup")
-        self._stage_menu.setTitle(title)
-        self._stage_menu.clear()
-
-        if place == "setup":
-            for key, label in (
-                ("context", "Context"),
-                ("alts", "Alternatives"),
-                ("viewpoints", "View Points"),
-                ("files", "Attachments"),
-            ):
-                act = QAction(label, self)
-                act.triggered.connect(lambda _=False, k=key: self._goto_setup_sub(k))
-                self._stage_menu.addAction(act)
-            self._stage_menu.addSeparator()
-            self._stage_menu.addAction("Add alternative…", self.setup_panel._add_alt)
-            self._stage_menu.addAction("Add view point…", self.setup_panel._add_vp)
-            self._stage_menu.addAction("Add attachment…", self.setup_panel._add_file)
-        elif place == "structure":
-            self._stage_menu.addAction("Add cluster…", self.structure_panel._add_clusters_loop)
-            self._stage_menu.addSeparator()
-            act_v2 = QAction("Subnetwork mode: v2", self)
-            act_v2.setCheckable(True)
-            act_v2.setChecked(self.api.decision.subnetwork_mode == "v2")
-            act_v2.triggered.connect(lambda: self._set_structure_mode("v2"))
-            self._stage_menu.addAction(act_v2)
-            act_v1 = QAction("Subnetwork mode: v1", self)
-            act_v1.setCheckable(True)
-            act_v1.setChecked(self.api.decision.subnetwork_mode == "v1")
-            act_v1.triggered.connect(lambda: self._set_structure_mode("v1"))
-            self._stage_menu.addAction(act_v1)
-        elif place == "data":
-            hint = QAction("Enter judgments in the Data panel", self)
-            hint.setEnabled(False)
-            self._stage_menu.addAction(hint)
-        elif place == "synthesis":
-            self._stage_menu.addAction(
-                "New synthesizer…", self.synthesis_panel._add_synthesizer
-            )
-        elif place == "analysis":
-            self._stage_menu.addAction("New analysis…", self.analysis_panel._add_analysis)
-        elif place == "reports":
-            self._stage_menu.addAction("New report…", self.reports_panel._new_report)
-        elif place == "config":
-            self._stage_menu.addAction(
-                "New model defaults", self.config_panel.focus_new_models
-            )
-            self._stage_menu.addAction("Appearance", self.config_panel.focus_appearance)
-            self._stage_menu.addSeparator()
-            self._stage_menu.addAction(f"About {PRODUCT_NAME}", self._about)
-
     def _goto_setup_sub(self, key: str) -> None:
         self.show_stage("setup")
         self.setup_panel.show_sub(key)
-
-    def _set_structure_mode(self, mode: str) -> None:
-        self.show_stage("structure")
-        idx = self.structure_panel.mode_combo.findData(mode)
-        if idx >= 0:
-            self.structure_panel.mode_combo.setCurrentIndex(idx)
 
     def _about(self) -> None:
         QMessageBox.about(
@@ -377,7 +322,6 @@ class MainWindow(QMainWindow):
         }
 
     def show_stage(self, key: str) -> None:
-        self._place = key
         self.config_button.setChecked(False)
         for k, btn in self.rail_buttons.items():
             selected = k == key
@@ -401,10 +345,8 @@ class MainWindow(QMainWindow):
         elif key == "reports":
             self.structure_panel.clear_connection_selection(refresh=False)
             self.reports_panel.refresh()
-        self._rebuild_stage_menu()
 
     def _show_config(self) -> None:
-        self._place = "config"
         for k, btn in self.rail_buttons.items():
             btn.setChecked(False)
             btn.setIcon(rail_pixmap(k, color="#c9c3b8", size=30))
@@ -412,7 +354,6 @@ class MainWindow(QMainWindow):
         self.config_button.setIcon(brand_pixmap(30))
         self.stack.setCurrentIndex(self._stage_index["config"])
         self.config_panel.refresh()
-        self._rebuild_stage_menu()
 
     def _network_changed(self, network_id: str) -> None:
         self.data_panel.set_network(network_id)

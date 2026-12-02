@@ -191,14 +191,6 @@ class ConfigurationPanel(QWidget):
             self.appear_system.setChecked(True)
         self._loading = False
 
-    def focus_new_models(self) -> None:
-        self._new_models_section.setFocus(Qt.FocusReason.OtherFocusReason)
-        self.prefer_spin.setFocus(Qt.FocusReason.OtherFocusReason)
-
-    def focus_appearance(self) -> None:
-        self._appearance_section.setFocus(Qt.FocusReason.OtherFocusReason)
-        self.appear_system.setFocus(Qt.FocusReason.OtherFocusReason)
-
     def _on_prefer_changed(self, value: float) -> None:
         if self._loading:
             return

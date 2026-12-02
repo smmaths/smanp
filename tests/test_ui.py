@@ -90,7 +90,7 @@ def test_rail_stage_buttons(window, qtbot) -> None:
     assert window.stack.currentWidget() is window.structure_panel
 
 
-def test_config_rail_and_dynamic_menu(window, qtbot, tmp_path) -> None:
+def test_config_rail_and_new_model_prefs(window, qtbot, tmp_path) -> None:
     from PySide6.QtCore import QSettings
 
     from smanp.ui.preferences import AppPreferences
@@ -105,14 +105,14 @@ def test_config_rail_and_dynamic_menu(window, qtbot, tmp_path) -> None:
     window.config_panel.refresh()
 
     window.show_stage("setup")
-    assert window._stage_menu.title() == "Setup"
-    window.show_stage("structure")
-    assert window._stage_menu.title() == "Structure"
     window._show_config()
     assert window.config_button.isChecked()
     assert window.stack.currentWidget() is window.config_panel
-    assert window._stage_menu.title() == "Configuration"
     assert not window.rail_buttons["setup"].isChecked()
+
+    titles = [a.text().replace("&", "") for a in window._menu_bar.actions()]
+    assert titles[:4] == ["File", "Edit", "View", "Help"]
+    assert not hasattr(window, "_stage_menu")
 
     window._new_decision()
     assert window.api.decision.prefer == 4.5
