@@ -24,10 +24,12 @@ from smanp.analysis import get as get_analysis_type
 from smanp.analysis import list_types
 from smanp.library import DecisionAPI
 from smanp.model.decision import AnalysisInstance
+from smanp.ui.widgets import enable_cross_links
 
 
 class AnalysisPanel(QWidget):
     changed = Signal()
+    goto_synthesis = Signal()
 
     def __init__(self, api: DecisionAPI, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -121,8 +123,9 @@ class AnalysisPanel(QWidget):
         self.type_pill.setWordWrap(True)
         self.edit_lay.addWidget(self.type_pill)
 
-        syn_label = QLabel("Synthesizer")
+        syn_label = QLabel('<a href="#synthesis">Synthesizer</a>')
         syn_label.setObjectName("fieldLabel")
+        enable_cross_links(syn_label, lambda _href: self.goto_synthesis.emit())
         self.edit_lay.addWidget(syn_label)
         self.syn_combo = QComboBox()
         self.syn_combo.currentIndexChanged.connect(self._on_syn_changed)

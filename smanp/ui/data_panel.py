@@ -28,6 +28,7 @@ from smanp.ui.widgets import PillChooser
 
 class DataPanel(QWidget):
     changed = Signal()
+    goto_setup_viewpoints = Signal()
 
     def __init__(self, api: DecisionAPI, parent=None) -> None:
         super().__init__(parent)
@@ -62,7 +63,10 @@ class DataPanel(QWidget):
         self.type_combo.addItem("Cluster → cluster", "cluster")
         self.source_combo = PillChooser("Source node", grow=True)
         self.dest_combo = PillChooser("Destination cluster", grow=True)
-        self.vp_combo = PillChooser("View point")
+        self.vp_combo = PillChooser("View point", link_href="#viewpoints")
+        self.vp_combo.linkActivated.connect(
+            lambda _href: self.goto_setup_viewpoints.emit()
+        )
 
         fields.addWidget(self.net_combo)
         fields.addWidget(self.type_combo)

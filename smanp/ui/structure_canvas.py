@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from smanp.library import DecisionAPI
 from smanp.model.network import Cluster, Connection
 from smanp.ui.theme import qcolor
-from smanp.ui.widgets import add_button
+from smanp.ui.widgets import add_button, enable_cross_links
 
 FADED_LINK_ALPHA = 0.07
 HEADER_HEIGHT = 28
@@ -613,6 +613,7 @@ class ClusterLinkVisual:
 class StructureCanvas(QWidget):
     changed = Signal()
     network_changed = Signal(str)
+    goto_setup_alts = Signal()
 
     def __init__(self, api: DecisionAPI, parent=None) -> None:
         super().__init__(parent)
@@ -651,6 +652,8 @@ class StructureCanvas(QWidget):
         self.lead = QLabel()
         self.lead.setObjectName("sheetLead")
         self.lead.setContentsMargins(16, 4, 16, 4)
+        self.lead.setWordWrap(True)
+        enable_cross_links(self.lead, lambda _href: self.goto_setup_alts.emit())
         root.addWidget(self.lead)
 
         self.scene = QGraphicsScene(self)
@@ -826,7 +829,10 @@ class StructureCanvas(QWidget):
         n = len(self._connect_sources)
         mode = self.api.decision.subnetwork_mode
         if self.api.network_is_v1_control(self.network_id) and mode == "v1":
-            control_note = " Control network: alternatives live in leaf subnetworks."
+            control_note = (
+                ' Control network: <a href="#alts">alternatives</a> live in leaf '
+                "subnetworks."
+            )
         else:
             control_note = ""
         if n == 0:

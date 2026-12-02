@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from smanp.library import DecisionAPI
-from smanp.ui.widgets import add_button
+from smanp.ui.widgets import add_button, enable_cross_links
 
 ALT_MIME = "application/x-smanp-alt-id"
 VP_MIME = "application/x-smanp-vp-id"
@@ -392,10 +392,11 @@ class SetupPanel(QWidget):
         detail_lay.addWidget(self.alt_title)
         self.alt_lead = QLabel(
             "Edit this alternative. Attachments here belong to this choice only; "
-            "decision-wide files stay under the Attachments substep."
+            'decision-wide files stay under the <a href="#files">Attachments</a> substep.'
         )
         self.alt_lead.setObjectName("sheetLead")
         self.alt_lead.setWordWrap(True)
+        enable_cross_links(self.alt_lead, self._on_setup_cross_link)
         detail_lay.addWidget(self.alt_lead)
 
         name_label = QLabel("Name")
@@ -830,10 +831,11 @@ class SetupPanel(QWidget):
         detail_lay.addWidget(self.vp_title)
         self.vp_lead = QLabel(
             "Edit this view point. Attachments here belong to this perspective only; "
-            "decision-wide files stay under the Attachments substep."
+            'decision-wide files stay under the <a href="#files">Attachments</a> substep.'
         )
         self.vp_lead.setObjectName("sheetLead")
         self.vp_lead.setWordWrap(True)
+        enable_cross_links(self.vp_lead, self._on_setup_cross_link)
         detail_lay.addWidget(self.vp_lead)
 
         name_label = QLabel("Name")
@@ -1148,13 +1150,24 @@ class SetupPanel(QWidget):
             self._refresh_vp_files(vp.id)
         self._refresh_vp_list()
 
+    def _on_setup_cross_link(self, href: str) -> None:
+        key = href.lstrip("#")
+        if key in ("context", "alts", "viewpoints", "files"):
+            self.show_sub(key)
+
     def _build_files(self) -> QWidget:
         page, lay = self._sheet(
             "Attachments",
-            "Files on the decision itself. Alternative and view point files stay on those items.",
+            "Files on the decision itself. "
+            '<a href="#alts">Alternative</a> and '
+            '<a href="#viewpoints">view point</a> files stay on those items.',
             add_tooltip="Add attachment",
             on_add=self._add_file,
         )
+        # Lead is the widget after the title-row layout.
+        lead = lay.itemAt(1).widget()
+        if isinstance(lead, QLabel):
+            enable_cross_links(lead, self._on_setup_cross_link)
         self.file_list = QListWidget()
         lay.addWidget(self.file_list, stretch=1)
         return page

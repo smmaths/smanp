@@ -490,3 +490,35 @@ def test_nav_history_cleared_on_new(window, qtbot) -> None:
     assert window.current_place().stage == "setup"
     assert not window.act_back.isEnabled()
     assert not window.act_forward.isEnabled()
+
+
+def test_cross_links_jump_and_back(window, qtbot) -> None:
+    from smanp.ui.main_window import Place
+
+    window.show_stage("analysis")
+    window.analysis_panel.goto_synthesis.emit()
+    assert window.current_place() == Place("synthesis", "synthesizers")
+    window._nav_go_back()
+    assert window.current_place() == Place("analysis")
+
+    window.show_stage("data")
+    window.data_panel.goto_setup_viewpoints.emit()
+    assert window.current_place() == Place("setup", "viewpoints")
+
+    window.show_stage("synthesis")
+    window.synthesis_panel.goto_structure.emit()
+    assert window.current_place() == Place("structure")
+
+    window._show_config()
+    window.config_panel.goto_structure.emit()
+    assert window.current_place() == Place("structure")
+
+    window.show_stage("structure")
+    window.structure_panel.goto_setup_alts.emit()
+    assert window.current_place() == Place("setup", "alts")
+
+    window.setup_panel.show_sub("alts")
+    window.setup_panel._on_setup_cross_link("#files")
+    assert window.current_place() == Place("setup", "files")
+    window.setup_panel._on_setup_cross_link("#viewpoints")
+    assert window.current_place() == Place("setup", "viewpoints")

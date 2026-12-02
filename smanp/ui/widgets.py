@@ -23,22 +23,47 @@ def add_button(tooltip: str = "Add") -> QToolButton:
     return btn
 
 
+def enable_cross_links(label: QLabel, on_activated) -> None:
+    """Make ``label`` handle in-app ``<a href>`` jumps (idempotent)."""
+    label.setTextFormat(Qt.TextFormat.RichText)
+    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+    label.setOpenExternalLinks(False)
+    if getattr(label, "_cross_links_wired", False):
+        return
+    label.linkActivated.connect(on_activated)
+    label._cross_links_wired = True  # type: ignore[attr-defined]
+
+
 class PillChooser(QWidget):
     """Labeled chooser that matches the method pill (soft green pill + menu)."""
 
     currentIndexChanged = Signal(int)
+    linkActivated = Signal(str)
 
-    def __init__(self, label: str = "", *, grow: bool = False, parent=None) -> None:
+    def __init__(
+        self,
+        label: str = "",
+        *,
+        grow: bool = False,
+        link_href: str | None = None,
+        parent=None,
+    ) -> None:
         super().__init__(parent)
         self._items: list[tuple[str, object]] = []
         self._index = -1
         self._blocked = False
+        self._link_href = link_href
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(4)
 
-        self._label = QLabel(label.upper() if label else "")
+        caption = label.upper() if label else ""
+        if link_href and caption:
+            self._label = QLabel(f'<a href="{link_href}">{caption}</a>')
+            enable_cross_links(self._label, self.linkActivated.emit)
+        else:
+            self._label = QLabel(caption)
         self._label.setObjectName("cascadeLabel")
         self._label.setVisible(bool(label))
         root.addWidget(self._label)

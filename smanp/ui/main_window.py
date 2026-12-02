@@ -271,12 +271,14 @@ class MainWindow(QMainWindow):
         if method and hasattr(widget, method):
             getattr(widget, method)()
 
-    def _goto_setup_sub(self, key: str) -> None:
-        dest = Place("setup", key)
+    def _goto_place(self, place: Place) -> None:
         current = self.current_place()
-        if dest != current:
+        if place != current:
             self._push_back(current)
-        self._apply_place(dest)
+        self._apply_place(place)
+
+    def _goto_setup_sub(self, key: str) -> None:
+        self._goto_place(Place("setup", key))
 
     def _about(self) -> None:
         QMessageBox.about(
@@ -385,16 +387,23 @@ class MainWindow(QMainWindow):
         self.structure_panel = StructureCanvas(self.api)
         self.structure_panel.changed.connect(self._on_changed)
         self.structure_panel.network_changed.connect(self._network_changed)
+        self.structure_panel.goto_setup_alts.connect(lambda: self._goto_setup_sub("alts"))
         self.stack.addWidget(self.structure_panel)
 
         self.data_panel = DataPanel(self.api)
         self.data_panel.changed.connect(self._on_changed)
+        self.data_panel.goto_setup_viewpoints.connect(
+            lambda: self._goto_setup_sub("viewpoints")
+        )
         self.stack.addWidget(self.data_panel)
 
         self.synthesis_panel = SynthesisPanel(self.api)
         self.synthesis_panel.changed.connect(self._on_changed)
         self.synthesis_panel.goto_setup_viewpoints.connect(
             lambda: self._goto_setup_sub("viewpoints")
+        )
+        self.synthesis_panel.goto_structure.connect(
+            lambda: self._goto_place(Place("structure"))
         )
         self.synthesis_panel.navigated.connect(
             lambda _key: self._on_sub_navigated("synthesis")
@@ -403,6 +412,9 @@ class MainWindow(QMainWindow):
 
         self.analysis_panel = AnalysisPanel(self.api)
         self.analysis_panel.changed.connect(self._on_changed)
+        self.analysis_panel.goto_synthesis.connect(
+            lambda: self._goto_place(Place("synthesis", "synthesizers"))
+        )
         self.stack.addWidget(self.analysis_panel)
 
         self.reports_panel = ReportsPanel(self.api)
@@ -415,6 +427,9 @@ class MainWindow(QMainWindow):
         self.config_panel = ConfigurationPanel(self._prefs)
         self.config_panel.navigated.connect(
             lambda _key: self._on_sub_navigated("config")
+        )
+        self.config_panel.goto_structure.connect(
+            lambda: self._goto_place(Place("structure"))
         )
         self.stack.addWidget(self.config_panel)
 

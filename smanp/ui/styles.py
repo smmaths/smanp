@@ -90,6 +90,9 @@ QLabel#sheetLead {
   color: {muted};
   font-size: 13px;
 }
+QLabel#fieldLabel a, QLabel#hintLabel a, QLabel#sheetLead a, QLabel#cascadeLabel a {
+  color: {accent};
+}
 QFrame#card, QFrame#qCard {
   background: {surface};
   border: 1px solid {line};

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from smanp.library import DecisionAPI, PreparedSynthesisSession
+from smanp.ui.widgets import enable_cross_links
 from smanp.model.decision import (
     BINDING_MULTIPLY,
     BINDING_POWER,
@@ -121,6 +122,7 @@ def _delta_label(delta: int) -> tuple[str, str]:
 class SynthesisPanel(QWidget):
     changed = Signal()
     goto_setup_viewpoints = Signal()
+    goto_structure = Signal()
     navigated = Signal(str)
 
     def __init__(self, api: DecisionAPI, parent=None) -> None:
@@ -245,10 +247,7 @@ class SynthesisPanel(QWidget):
 
         vp_label = QLabel('<a href="#viewpoints">View Points</a>')
         vp_label.setObjectName("fieldLabel")
-        vp_label.setTextFormat(Qt.TextFormat.RichText)
-        vp_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
-        vp_label.setOpenExternalLinks(False)
-        vp_label.linkActivated.connect(lambda _href: self.goto_setup_viewpoints.emit())
+        enable_cross_links(vp_label, lambda _href: self.goto_setup_viewpoints.emit())
         self.edit_lay.addWidget(vp_label)
         self.vp_host = QVBoxLayout()
         self.vp_host.setSpacing(6)
@@ -321,6 +320,9 @@ class SynthesisPanel(QWidget):
         self.formula_hint = QLabel("")
         self.formula_hint.setObjectName("hintLabel")
         self.formula_hint.setWordWrap(True)
+        enable_cross_links(
+            self.formula_hint, lambda _href: self.goto_structure.emit()
+        )
         self.edit_lay.addWidget(self.formula_hint)
 
         self.remove_btn = QPushButton("Remove synthesizer")
@@ -653,18 +655,21 @@ class SynthesisPanel(QWidget):
         self.formula_invert_mode.setEnabled(show_invert)
         hosts = self.api.v1_hosts_in_network(self.api.decision.root.id)
         host_names = ", ".join(h.name for h in hosts) if hosts else "none yet"
+        structure = '<a href="#structure">Structure</a>'
         if not v1:
-            self.formula_hint.setText("Switch Structure to v1 mode to use subnet formulas.")
+            self.formula_hint.setText(
+                f"Switch {structure} to v1 mode to use subnet formulas."
+            )
         elif syn.locked:
             self.formula_hint.setText(
                 "Standard has no formula. With v1 hosts it uses additive "
-                "(Σ bound hosts; red Structure badges are inverted). "
+                f"(Σ bound hosts; red {structure} badges are inverted). "
                 f"Hosts: {host_names}."
             )
         elif syn.formula_kind == FORMULA_NONE:
             self.formula_hint.setText(
                 "None: root limit when there are no hosts; with hosts, additive "
-                "(Σ bound values). Mark cost/risk subnets inverted (red) in Structure. "
+                f"(Σ bound values). Mark cost/risk subnets inverted (red) in {structure}. "
                 f"Hosts: {host_names}."
             )
         elif syn.formula_kind == FORMULA_ADDITIVE:

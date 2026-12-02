@@ -28,6 +28,7 @@ from smanp.ui.preferences import (
     SubnetworkMode,
     apply_appearance,
 )
+from smanp.ui.widgets import enable_cross_links
 
 # Left-nav categories → stacked page index.
 CATEGORIES = (
@@ -41,6 +42,7 @@ class ConfigurationPanel(QWidget):
 
     preferences_changed = Signal()
     navigated = Signal(str)
+    goto_structure = Signal()
 
     def __init__(self, prefs: AppPreferences | None = None, parent=None) -> None:
         super().__init__(parent)
@@ -203,10 +205,11 @@ class ConfigurationPanel(QWidget):
             "v2 attaches a child network to a connection (split circle on the link). "
             "v1 attaches a child network under a host node; alternatives for synthesis "
             "live in leaf subnets. Applies to new models only — change the open decision "
-            "from Structure."
+            'from <a href="#structure">Structure</a>.'
         )
         mode_help.setObjectName("sheetLead")
         mode_help.setWordWrap(True)
+        enable_cross_links(mode_help, lambda _href: self.goto_structure.emit())
         lay.addWidget(mode_help)
         lay.addStretch(1)
         return page
