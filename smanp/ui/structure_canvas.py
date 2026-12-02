@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QPainter, QPainterPath, QPen
@@ -28,34 +29,68 @@ from PySide6.QtWidgets import (
 
 from smanp.library import DecisionAPI
 from smanp.model.network import Cluster, Connection
+from smanp.ui.theme import qcolor
 from smanp.ui.widgets import add_button
 
-HEADER = {
-    "Benefits": QColor("#e5f2ea"),
-    "Costs": QColor("#f8efe3"),
-    "Alternatives": QColor("#e6eef8"),
-}
-DEFAULT_HEADER = QColor("#ece8e0")
-LINK_COLOR = QColor("#b7c4be")
 FADED_LINK_ALPHA = 0.07
-NODE_FILL = QColor("#f7f6f3")
-NODE_PEN = QColor("#e2ddd4")
-NODE_SELECTED_FILL = QColor("#d8eee7")
-NODE_SELECTED_PEN = QColor("#0e6b56")
-SUBNET_FILL = QColor("#0e6b56")  # present, not inverted
-SUBNET_INVERTED = QColor("#b42318")  # present, inverted (cost/risk-like)
-SUBNET_EMPTY = QColor("#ffffff")
 HEADER_HEIGHT = 28
 ARROW_SIZE = 9.0
 HANDLE_WIDTH = 16
 CONTENT_WIDTH = 200
 CLUSTER_WIDTH = HANDLE_WIDTH + CONTENT_WIDTH
-HANDLE_FILL = QColor("#ebe7e0")
-HANDLE_PEN = QColor("#d2ccc1")
-HANDLE_DOT = QColor("#9a9388")
 MENU_BTN = 22
-MENU_COLOR = QColor("#6e675f")
 SUBNET_BADGE = 12
+
+
+@dataclass(frozen=True)
+class CanvasColors:
+    """Structure canvas paints; always built from current_tokens()."""
+
+    header: dict[str, QColor]
+    default_header: QColor
+    link: QColor
+    node_fill: QColor
+    node_pen: QColor
+    node_selected_fill: QColor
+    node_selected_pen: QColor
+    subnet_fill: QColor
+    subnet_inverted: QColor
+    subnet_empty: QColor
+    handle_fill: QColor
+    handle_pen: QColor
+    handle_dot: QColor
+    menu: QColor
+    cluster_body: QColor
+    cluster_border: QColor
+    canvas: QColor
+    ink: QColor
+
+
+def canvas_colors() -> CanvasColors:
+    return CanvasColors(
+        header={
+            "Benefits": qcolor("benefits"),
+            "Costs": qcolor("costs"),
+            "Alternatives": qcolor("alts"),
+        },
+        default_header=qcolor("score_track"),
+        link=qcolor("line_strong"),
+        node_fill=qcolor("paper"),
+        node_pen=qcolor("line"),
+        node_selected_fill=qcolor("accent_soft"),
+        node_selected_pen=qcolor("accent"),
+        subnet_fill=qcolor("accent"),
+        subnet_inverted=qcolor("inverted"),
+        subnet_empty=qcolor("surface"),
+        handle_fill=qcolor("surface_2"),
+        handle_pen=qcolor("line_strong"),
+        handle_dot=qcolor("muted"),
+        menu=qcolor("muted"),
+        cluster_body=qcolor("surface"),
+        cluster_border=qcolor("line_strong"),
+        canvas=qcolor("canvas"),
+        ink=qcolor("ink"),
+    )
 
 
 def point_on_rect_edge(rect: QRectF, toward: QPointF) -> QPointF:
@@ -172,8 +207,9 @@ class ClusterHandleItem(QGraphicsRectItem):
         self._cluster_item = cluster_item
         self._dragging = False
         self._last_scene = QPointF()
-        self.setBrush(QBrush(HANDLE_FILL))
-        self.setPen(QPen(HANDLE_PEN, 1.0))
+        c = canvas_colors()
+        self.setBrush(QBrush(c.handle_fill))
+        self.setPen(QPen(c.handle_pen, 1.0))
         self.setCursor(Qt.CursorShape.SizeAllCursor)
         self.setData(1, "handle")
         self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
@@ -190,11 +226,12 @@ class ClusterHandleItem(QGraphicsRectItem):
         self._dots.clear()
         cx = HANDLE_WIDTH / 2.0
         mid = HEADER_HEIGHT / 2.0
+        dot_color = canvas_colors().handle_dot
         for dy in (-5.0, 0.0, 5.0):
             for dx in (-2.5, 2.5):
                 dot = QGraphicsEllipseItem(-1.4, -1.4, 2.8, 2.8, self)
                 dot.setPos(cx + dx, mid + dy)
-                dot.setBrush(QBrush(HANDLE_DOT))
+                dot.setBrush(QBrush(dot_color))
                 dot.setPen(QPen(Qt.PenStyle.NoPen))
                 dot.setData(1, "handle")
                 dot.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
@@ -253,7 +290,7 @@ class EllipsisMenuItem(QGraphicsRectItem):
         font.setBold(True)
         font.setPointSize(11)
         label.setFont(font)
-        label.setBrush(QBrush(MENU_COLOR))
+        label.setBrush(QBrush(canvas_colors().menu))
         label.setData(1, "menu")
         label.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         # Center the glyph in the hit box.
@@ -276,17 +313,19 @@ class ClusterItem(QGraphicsRectItem):
         # Moving is only via the title handle — body clicks select for connecting.
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
-        self.setBrush(QBrush(QColor("#ffffff")))
-        self.setPen(QPen(QColor("#d2ccc1"), 1.2))
+        c = canvas_colors()
+        self.setBrush(QBrush(c.cluster_body))
+        self.setPen(QPen(c.cluster_border, 1.2))
         self.setPos(cluster.x, cluster.y)
         self.handle = ClusterHandleItem(self)
         self.header = QGraphicsRectItem(HANDLE_WIDTH, 0, CONTENT_WIDTH, HEADER_HEIGHT, self)
-        self.header.setBrush(QBrush(HEADER.get(cluster.name, DEFAULT_HEADER)))
+        self.header.setBrush(QBrush(c.header.get(cluster.name, c.default_header)))
         self.header.setPen(QPen(Qt.PenStyle.NoPen))
         self.header.setData(1, "header")
         self.title = QGraphicsSimpleTextItem(cluster.name, self)
         self.title.setPos(HANDLE_WIDTH + 10, 7)
         self.title.setData(1, "header")
+        self.title.setBrush(QBrush(c.ink))
         font = QFont()
         font.setBold(True)
         self.title.setFont(font)
@@ -304,14 +343,16 @@ class ClusterItem(QGraphicsRectItem):
         y = 36
         selected = self.canvas._connect_sources
         v1_mode = self.canvas.api.decision.subnetwork_mode == "v1"
+        c = canvas_colors()
         for node in self.cluster.nodes:
             box = QGraphicsRectItem(0, 0, CONTENT_WIDTH - 16, 28, self)
             box.setPos(HANDLE_WIDTH + 8, y)
             is_sel = node.id in selected
-            box.setBrush(QBrush(NODE_SELECTED_FILL if is_sel else NODE_FILL))
-            box.setPen(QPen(NODE_SELECTED_PEN if is_sel else NODE_PEN, 1.6 if is_sel else 1.0))
+            box.setBrush(QBrush(c.node_selected_fill if is_sel else c.node_fill))
+            box.setPen(QPen(c.node_selected_pen if is_sel else c.node_pen, 1.6 if is_sel else 1.0))
             box.setData(0, node.id)
             label = QGraphicsSimpleTextItem(node.name, box)
+            label.setBrush(QBrush(c.ink))
             label.setPos(10, 7)
             EllipsisMenuItem(box, self.canvas, "node", node.id).setPos(
                 CONTENT_WIDTH - 16 - MENU_BTN - 2, (28 - MENU_BTN) / 2
@@ -333,11 +374,11 @@ class ClusterItem(QGraphicsRectItem):
         # Emphasize header when every node in the cluster is a selected source.
         node_ids = {n.id for n in self.cluster.nodes}
         all_selected = bool(node_ids) and node_ids <= selected
-        base = HEADER.get(self.cluster.name, DEFAULT_HEADER)
+        c = canvas_colors()
+        base = c.header.get(self.cluster.name, c.default_header)
         if all_selected:
-            hi = QColor(NODE_SELECTED_FILL)
-            self.header.setBrush(QBrush(hi))
-            self.header.setPen(QPen(NODE_SELECTED_PEN, 1.6))
+            self.header.setBrush(QBrush(QColor(c.node_selected_fill)))
+            self.header.setPen(QPen(c.node_selected_pen, 1.6))
         else:
             self.header.setBrush(QBrush(base))
             self.header.setPen(QPen(Qt.PenStyle.NoPen))
@@ -374,8 +415,9 @@ class JunctionItem(QGraphicsEllipseItem):
         super().__init__(-8, -8, 16, 16)
         self.connection_id = connection_id
         self.canvas = canvas
-        self.setBrush(QBrush(QColor("#0e6b56") if filled else QColor("#ffffff")))
-        self.setPen(QPen(QColor("#0e6b56"), 2))
+        c = canvas_colors()
+        self.setBrush(QBrush(c.subnet_fill if filled else c.subnet_empty))
+        self.setPen(QPen(c.subnet_fill, 2))
         self.setZValue(10)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
         self.setData(1, "subnet")
@@ -399,10 +441,11 @@ class NodeSubnetBadge(QGraphicsEllipseItem):
         super().__init__(0, 0, SUBNET_BADGE, SUBNET_BADGE, parent)
         self.node_id = node_id
         self.canvas = canvas
-        fill = SUBNET_EMPTY
-        pen = SUBNET_FILL
+        c = canvas_colors()
+        fill = c.subnet_empty
+        pen = c.subnet_fill
         if filled:
-            fill = SUBNET_INVERTED if inverted else SUBNET_FILL
+            fill = c.subnet_inverted if inverted else c.subnet_fill
             pen = fill
         self.setBrush(QBrush(fill))
         self.setPen(QPen(pen, 1.6))
@@ -443,7 +486,7 @@ class ConnectionVisual:
         self.arrows: list[QGraphicsPathItem] = []
         self.junction: JunctionItem | None = None
 
-        color = QColor(LINK_COLOR)
+        color = QColor(canvas_colors().link)
         if faded:
             color.setAlphaF(FADED_LINK_ALPHA)
         pen = QPen(color, 2)
@@ -522,7 +565,7 @@ class ClusterLinkVisual:
         self.arrow_at_a = arrow_at_a  # B → A
         self.arrow_at_b = arrow_at_b  # A → B
 
-        color = QColor(LINK_COLOR)
+        color = QColor(canvas_colors().link)
         pen = QPen(color, 2)
 
         self.line = QGraphicsLineItem()
@@ -611,13 +654,11 @@ class StructureCanvas(QWidget):
         root.addWidget(self.lead)
 
         self.scene = QGraphicsScene(self)
-        self.scene.setBackgroundBrush(QBrush(QColor("#fbfaf7")))
         self.view = ClickableView(self.scene, self)
         self.view.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.view.setDragMode(QGraphicsView.DragMode.NoDrag)
         self.view.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         root.addWidget(self.view, stretch=1)
-
         self.refresh()
 
     @property
@@ -632,6 +673,9 @@ class StructureCanvas(QWidget):
         self.network_changed.emit(network_id)
 
     def refresh(self) -> None:
+        brush = QBrush(canvas_colors().canvas)
+        self.scene.setBackgroundBrush(brush)
+        self.view.setBackgroundBrush(brush)
         self._suppress_move = True
         # Drop Python wrappers before scene.clear() so we don't double-free Qt items
         # (common crash after connection-mode visuals + stage switches).

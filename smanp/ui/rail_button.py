@@ -4,6 +4,8 @@ from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
+from smanp.ui.theme import current_tokens, qcolor
+
 
 class RailButton(QWidget):
     """Centered icon-over-label control; selected = flat glass wash + teal leading bar."""
@@ -36,6 +38,7 @@ class RailButton(QWidget):
         lay.addWidget(self.icon_label, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self.text_label = QLabel(label)
+        self.text_label.setObjectName("railButtonLabel")
         self.text_label.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         self.text_label.setWordWrap(True)
         self.text_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -102,32 +105,41 @@ class RailButton(QWidget):
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         path = QPainterPath()
         path.addRoundedRect(rect, 10.0, 10.0)
+        tokens = current_tokens()
+        accent = qcolor("accent", tokens)
+        wash = qcolor("rail_ink_active", tokens)
 
         if self._checked:
-            # Flat frosted glass wash (no drop shadow / raised bubble).
             grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
-            grad.setColorAt(0.0, QColor(255, 255, 255, 51))  # ~0.20
-            grad.setColorAt(0.45, QColor(255, 255, 255, 20))  # ~0.08
-            grad.setColorAt(1.0, QColor(255, 255, 255, 13))  # ~0.05
+            c0 = QColor(wash)
+            c0.setAlpha(51)
+            c1 = QColor(wash)
+            c1.setAlpha(20)
+            c2 = QColor(wash)
+            c2.setAlpha(13)
+            grad.setColorAt(0.0, c0)
+            grad.setColorAt(0.45, c1)
+            grad.setColorAt(1.0, c2)
             painter.fillPath(path, grad)
-            painter.setPen(QColor(255, 255, 255, 31))  # ~0.12 inset rim
+            rim = QColor(wash)
+            rim.setAlpha(31)
+            painter.setPen(rim)
             painter.drawPath(path)
-            # Teal leading indicator
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#0e6b56"))
+            painter.setBrush(accent)
             bar = QRectF(0.0, 10.0, 3.0, max(8.0, self.height() - 20.0))
             painter.drawRoundedRect(bar, 1.5, 1.5)
         elif self._hovered:
-            painter.fillPath(path, QColor(255, 255, 255, 15))  # ~0.06
+            hover = QColor(wash)
+            hover.setAlpha(15)
+            painter.fillPath(path, hover)
 
     def _apply_style(self) -> None:
-        # Background is painted; stylesheet only colors the label text.
-        if self._checked:
-            self.text_label.setStyleSheet(
-                "font-size: 10px; font-weight: 650; color: #ffffff; background: transparent;"
-            )
-        else:
-            self.text_label.setStyleSheet(
-                "font-size: 10px; font-weight: 500; color: #c9c3b8; background: transparent;"
-            )
-        self.setStyleSheet("QWidget#railButton { background: transparent; }")
+        # Color comes from the application stylesheet (railButtonLabel).
+        self.setProperty("selected", self._checked)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        weight = "650" if self._checked else "500"
+        self.text_label.setStyleSheet(
+            f"font-size: 10px; font-weight: {weight}; background: transparent;"
+        )

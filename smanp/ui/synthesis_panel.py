@@ -669,10 +669,7 @@ class SynthesisPanel(QWidget):
         lay.setSpacing(0)
         chips = QHBoxLayout()
         pri = QLabel("Limit priorities")
-        pri.setStyleSheet(
-            "background:#e4f2ed;color:#0e6b56;font-weight:650;font-size:12px;"
-            "border-radius:999px;padding:3px 10px;"
-        )
+        pri.setObjectName("priorityChip")
         chips.addWidget(pri)
         chips.addStretch(1)
         lay.addLayout(chips)
@@ -707,18 +704,21 @@ class SynthesisPanel(QWidget):
             track_lay.addStretch(max(1, int((1 - pct) * 1000)))
             grid.addWidget(track)
             line = QFrame()
+            line.setObjectName("synthDivider")
             line.setFrameShape(QFrame.Shape.HLine)
-            line.setStyleSheet("color: #e2ddd4;")
             grid.addWidget(line)
             lay.addWidget(item)
         return wrap
 
     def _matrix_heat(self, value: float, peak: float) -> QColor:
+        from smanp.ui.theme import qcolor
+
         if value <= 0 or peak <= 0:
-            return QColor("#f3f1eb")
+            return qcolor("surface_2")
         t = min(1.0, float(value) / peak)
         alpha = int(20 + t * 110)
-        return QColor(14, 107, 86, alpha)
+        base = qcolor("accent")
+        return QColor(base.red(), base.green(), base.blue(), alpha)
 
     def _current_network_pack(self) -> dict[str, Any] | None:
         if not self._last_result:

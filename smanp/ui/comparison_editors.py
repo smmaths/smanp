@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QMimeData, Qt, Signal
-from PySide6.QtGui import QDrag, QPainter, QColor, QPen
+from PySide6.QtGui import QDrag, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from smanp.library import DecisionAPI
+from smanp.ui.theme import qcolor
 
 SAATY_VALUES = [
     (1 / 9, "1/9"),
@@ -81,14 +82,15 @@ class LikertRadio(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = self.rect().adjusted(1, 1, -1, -1)
         if self._checked:
-            painter.setPen(QPen(QColor("#0e6b56"), 2))
+            accent = qcolor("accent")
+            painter.setPen(QPen(accent, 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(rect)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#0e6b56"))
+            painter.setBrush(accent)
             painter.drawEllipse(rect.adjusted(3, 3, -3, -3))
         else:
-            painter.setPen(QPen(QColor("#cfc8bc"), 2))
+            painter.setPen(QPen(qcolor("line_dashed"), 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(rect)
         painter.end()
@@ -932,11 +934,9 @@ class RankRow(QFrame):
         handle = QLabel("⋮⋮")
         handle.setObjectName("sheetLead")
         ord_lbl = QLabel(str(level))
+        ord_lbl.setObjectName("ordinalChip")
         ord_lbl.setFixedSize(28, 28)
         ord_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ord_lbl.setStyleSheet(
-            "background: #e4f2ed; color: #0e6b56; border-radius: 8px; font-weight: 700;"
-        )
         name_lbl = QLabel(name)
         name_lbl.setStyleSheet("font-weight: 650;")
         lay.addWidget(handle)
@@ -1031,10 +1031,10 @@ class PriorityBar(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor("#ece8e0"))
+        painter.setBrush(qcolor("score_track"))
         painter.drawRoundedRect(self.rect(), 4, 4)
         fill = self.rect()
         fill.setWidth(max(2, int(self.width() * self.value)))
-        painter.setBrush(QColor("#0e6b56"))
+        painter.setBrush(qcolor("accent"))
         painter.drawRoundedRect(fill, 4, 4)
         painter.end()

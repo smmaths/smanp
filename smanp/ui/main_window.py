@@ -27,12 +27,12 @@ from smanp.ui.configuration_panel import ConfigurationPanel
 from smanp.ui.data_panel import DataPanel
 from smanp.ui.icons import brand_pixmap, rail_pixmap
 from smanp.ui.ipc_bridge import IpcBridge
-from smanp.ui.preferences import AppPreferences, apply_appearance
+from smanp.ui.preferences import AppPreferences
 from smanp.ui.rail_button import RailButton
 from smanp.ui.reports_panel import ReportsPanel
 from smanp.ui.setup_panel import SetupPanel
 from smanp.ui.structure_canvas import StructureCanvas
-from smanp.ui.styles import APP_STYLESHEET
+from smanp.ui.theme import add_theme_listener, current_tokens, remove_theme_listener
 from smanp.ui.synthesis_panel import SynthesisPanel
 
 STAGES = [
@@ -57,13 +57,42 @@ class MainWindow(QMainWindow):
         self._ipc = IpcBridge(self, self.api)
         self.setWindowTitle(APP_TITLE)
         self.resize(1280, 800)
-        self.setStyleSheet(APP_STYLESHEET)
+        # Chrome stylesheet lives on QApplication (see apply_appearance).
 
         self._build_menu()
         self._build_body()
         self._sync_identity()
         self._set_dirty(False)
+        add_theme_listener(self._on_theme_changed)
         self.show_stage("setup")
+
+    def _on_theme_changed(self) -> None:
+        """Retint the rail and redraw Structure; panels pick up QSS from the app."""
+        self._retint_rail()
+        self.structure_panel.refresh()
+
+    def _retint_rail(self) -> None:
+        tokens = current_tokens()
+        current = self.stack.currentWidget()
+        if current is self.config_panel:
+            idle = tokens["rail_ink"]
+            for key, btn in self.rail_buttons.items():
+                btn.setChecked(False)
+                btn.setIcon(rail_pixmap(key, color=idle, size=30))
+            self.config_button.setChecked(True)
+            self.config_button.setIcon(brand_pixmap(30))
+            return
+        active_key = None
+        for key, index in self._stage_index.items():
+            if key != "config" and self.stack.widget(index) is current:
+                active_key = key
+                break
+        self.config_button.setChecked(False)
+        for key, btn in self.rail_buttons.items():
+            selected = key == active_key
+            btn.setChecked(selected)
+            tint = tokens["rail_ink_active"] if selected else tokens["rail_ink"]
+            btn.setIcon(rail_pixmap(key, color=tint, size=30))
 
     def _new_decision(self, name: str = "Untitled") -> None:
         defaults = self._prefs.new_model_defaults()
@@ -250,6 +279,7 @@ class MainWindow(QMainWindow):
         self.close()
 
     def closeEvent(self, event) -> None:  # noqa: N802 — Qt
+        remove_theme_listener(self._on_theme_changed)
         self._ipc.stop()
         super().closeEvent(event)
 
@@ -333,7 +363,9 @@ class MainWindow(QMainWindow):
         for k, btn in self.rail_buttons.items():
             selected = k == key
             btn.setChecked(selected)
-            btn.setIcon(rail_pixmap(k, color="#ffffff" if selected else "#c9c3b8", size=30))
+            tokens = current_tokens()
+            tint = tokens["rail_ink_active"] if selected else tokens["rail_ink"]
+            btn.setIcon(rail_pixmap(k, color=tint, size=30))
         self.stack.setCurrentIndex(self._stage_index[key])
         if key == "setup":
             self.setup_panel.refresh()
@@ -354,9 +386,10 @@ class MainWindow(QMainWindow):
             self.reports_panel.refresh()
 
     def _show_config(self) -> None:
+        tint = current_tokens()["rail_ink"]
         for k, btn in self.rail_buttons.items():
             btn.setChecked(False)
-            btn.setIcon(rail_pixmap(k, color="#c9c3b8", size=30))
+            btn.setIcon(rail_pixmap(k, color=tint, size=30))
         self.config_button.setChecked(True)
         self.config_button.setIcon(brand_pixmap(30))
         self.stack.setCurrentIndex(self._stage_index["config"])

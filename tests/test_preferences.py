@@ -93,7 +93,9 @@ def test_decision_api_new_applies_kwargs() -> None:
 def test_apply_appearance_sets_scheme(qapp) -> None:
     # Offscreen platforms may ignore Dark; just ensure the call does not raise.
     apply_appearance("light", app=qapp)
+    assert qapp.styleSheet()
     apply_appearance("dark", app=qapp)
+    assert "#171b22" in qapp.styleSheet()  # dark paper from theme-explorer
     apply_appearance("system", app=qapp)
     assert QGuiApplication.styleHints().colorScheme() in (
         Qt.ColorScheme.Light,

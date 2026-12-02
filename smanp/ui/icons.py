@@ -14,12 +14,20 @@ _SVGS = {
 }
 
 
-def rail_pixmap(name: str, color: str = "#c9c3b8", size: int = 30) -> QPixmap:
+def _default_rail_ink() -> str:
+    from smanp.ui.theme import current_tokens
+
+    return current_tokens()["rail_ink"]
+
+
+def rail_pixmap(name: str, color: str | None = None, size: int = 30) -> QPixmap:
     """Rasterize a rail SVG at exact ``size``×``size`` logical pixels.
 
     Avoid device-pixel-ratio upscaling here: QLabel clips DPR pixmaps and only
     shows the upper-left quadrant.
     """
+    if color is None:
+        color = _default_rail_ink()
     svg = _SVGS[name].replace("COLOR", color)
     renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
     pix = QPixmap(size, size)
@@ -31,7 +39,7 @@ def rail_pixmap(name: str, color: str = "#c9c3b8", size: int = 30) -> QPixmap:
     return pix
 
 
-def rail_icon(name: str, color: str = "#c9c3b8", size: int = 30) -> QIcon:
+def rail_icon(name: str, color: str | None = None, size: int = 30) -> QIcon:
     return QIcon(rail_pixmap(name, color=color, size=size))
 
 

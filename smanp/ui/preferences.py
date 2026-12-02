@@ -9,6 +9,18 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 
+from smanp.ui.styles import stylesheet_for
+from smanp.ui.theme import (
+    applying,
+    ensure_system_scheme_listener,
+    notify_theme_listeners,
+    palette_for,
+    resolve_scheme_from_hints,
+    set_applying,
+    set_current_tokens,
+    tokens_for_scheme,
+)
+
 SETTINGS_ORG = "SaintMartinMathematics"
 SETTINGS_APP = "SaintMartinANP"
 
@@ -159,21 +171,47 @@ class AppPreferences:
         }
 
 
-def apply_appearance(mode: AppearanceMode | None = None, app: QApplication | None = None) -> None:
-    """Apply Light/Dark/System via Fusion + Qt color scheme (Qt 6.8+).
+def _on_system_color_scheme_changed(_scheme: Qt.ColorScheme) -> None:
+    """Re-resolve tokens when the OS theme changes and preference is System."""
+    if applying():
+        return
+    if AppPreferences().appearance() != "system":
+        return
+    apply_appearance("system")
 
-    Custom APP_STYLESHEET remains light-oriented until a dual-theme pass.
+
+def apply_appearance(mode: AppearanceMode | None = None, app: QApplication | None = None) -> None:
+    """Apply Light/Dark/System: Fusion scheme, QPalette, and application QSS.
+
+    Tokens come from mocks/theme-explorer.html. System writes ColorScheme.Unknown
+    and reads the resolved platform scheme for token selection.
     """
     prefs = AppPreferences()
     chosen = mode if mode is not None else prefs.appearance()
     application = app or QApplication.instance()
     if application is None:
         return
-    application.setStyle("Fusion")
-    hints = QGuiApplication.styleHints()
-    if chosen == "light":
-        hints.setColorScheme(Qt.ColorScheme.Light)
-    elif chosen == "dark":
-        hints.setColorScheme(Qt.ColorScheme.Dark)
-    else:
-        hints.setColorScheme(Qt.ColorScheme.Unknown)
+
+    set_applying(True)
+    try:
+        application.setStyle("Fusion")
+        hints = QGuiApplication.styleHints()
+        if chosen == "light":
+            hints.setColorScheme(Qt.ColorScheme.Light)
+            scheme = "light"
+        elif chosen == "dark":
+            hints.setColorScheme(Qt.ColorScheme.Dark)
+            scheme = "dark"
+        else:
+            hints.setColorScheme(Qt.ColorScheme.Unknown)
+            scheme = resolve_scheme_from_hints()
+
+        tokens = tokens_for_scheme(scheme)
+        set_current_tokens(tokens)
+        application.setPalette(palette_for(tokens))
+        application.setStyleSheet(stylesheet_for(tokens))
+        ensure_system_scheme_listener(_on_system_color_scheme_changed)
+    finally:
+        set_applying(False)
+
+    notify_theme_listeners()
