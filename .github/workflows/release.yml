@@ -44,12 +44,13 @@ jobs:
   # Race two Apple Silicon images in parallel. Hosted macOS often cancels with
   # "not acquired by Runner…"; waiting serially wasted the fallback. Distinct
   # artifact names are required (upload-artifact@v4 forbids duplicates).
+  # macos-14 was retired 2026-11-02 (unsupported macos-14-arm64-us-default).
   macos-arm64:
     name: macOS arm64 (${{ matrix.runner }})
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-14]
+        runner: [macos-15, macos-26]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -74,8 +75,8 @@ jobs:
           path: dist/smanp-*-macos-arm64.dmg
           if-no-files-found: error
 
-  # macOS Intel (x86_64 / macos-13) disabled for now: GitHub runner queue never
-  # drained. Re-enable when Intel runners are reliable again.
+  # macOS Intel (x86_64) disabled for now: hosted Intel queues stay unreliable.
+  # Labels when re-enabling: macos-15-intel or macos-26-intel.
   # Local: ./packaging/build-macos-app.sh on an Intel Mac.
 
   windows-x64:
