@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Saint Martin ANP — Theme explorer</title>
+  <style>
+    /* Edit tokens here. Light is the current app chrome; dark is a first pass. */
+    :root, [data-theme="light"] {
+      --bg-page: #e6e2d8;
+      --paper: #f7f6f3;
+      --canvas: #fbfaf7;
+      --ink: #1d2430;
+      --muted: #6e675f;
+      --line: #e2ddd4;
+      --line-strong: #d2ccc1;
+      --surface: #ffffff;
+      --surface-2: #f3f1eb;
+      --accent: #0e6b56;
+      --accent-soft: #e4f2ed;
+      --accent-border: rgba(14, 107, 86, 0.28);
+      --rail: #1d2430;
+      --rail-ink: #c9c3b8;
+      --rail-ink-active: #ffffff;
+      --rail-active-bg: rgba(255, 255, 255, 0.1);
+      --benefits: #e5f2ea;
+      --costs: #f8efe3;
+      --alts: #e6eef8;
+      --shadow: 0 18px 50px rgba(29, 36, 48, 0.12);
+      --danger-soft: #f8e8e4;
+      --ok-soft: #e4f2ed;
+      --warn-soft: #f8efe3;
+      --chip-mute: #f0eeea;
+      --focus: rgba(14, 107, 86, 0.35);
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #0f1218;
+      --paper: #171b22;
+      --canvas: #12161d;
+      --ink: #ebe6dc;
+      --muted: #9a948a;
+      --line: #2a313c;
+      --line-strong: #3a4350;
+      --surface: #1e2430;
+      --surface-2: #262d3a;
+      --accent: #5ec9ad;
+      --accent-soft: rgba(94, 201, 173, 0.16);
+      --accent-border: rgba(94, 201, 173, 0.35);
+      --rail: #0c0f14;
+      --rail-ink: #9a948a;
+      --rail-ink-active: #ffffff;
+      --rail-active-bg: rgba(94, 201, 173, 0.16);
+      --benefits: #1d3329;
+      --costs: #33291d;
+      --alts: #1d2838;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+      --danger-soft: #3a2420;
+      --ok-soft: rgba(94, 201, 173, 0.16);
+      --warn-soft: #3a301d;
+      --chip-mute: #262d3a;
+      --focus: rgba(94, 201, 173, 0.4);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 13px;
+      color: var(--ink);
+      background: var(--bg-page);
+    }
+    button, a { font: inherit; color: inherit; }
+    button {
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .page {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 14px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 100%;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .toolbar .blurb {
+      margin: 0;
+      color: #4c473f;
+      font-size: 13px;
+      line-height: 1.4;
+      max-width: 62ch;
+    }
+    html[data-theme="dark"] .toolbar .blurb,
+    .pair .frame[data-theme="dark"] ~ * { }
+    html[data-theme="dark"] .toolbar .blurb { color: #b8b2a7; }
+    .toolbar a { color: var(--accent); }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg button {
+      padding: 6px 12px;
+      border-radius: 999px;
+      color: var(--muted);
+    }
+    .seg button.on {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+    body.compare .pair { grid-template-columns: 1fr 1fr; }
+    body.compare .solo-only { display: none; }
+    body:not(.compare) .compare-only { display: none; }
+
+    .frame {
+      min-height: 680px;
+      height: calc(100vh - 110px);
+      background: var(--paper);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--line);
+    }
+    .frame-label {
+      flex: none;
+      padding: 6px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .menubar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 12px 0 4px;
+      min-height: 32px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      flex: none;
+    }
+    .menubar .item {
+      padding: 4px 10px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+    .menubar .item:hover { background: var(--surface-2); }
+    .menubar .doc {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .menubar .doc strong { color: var(--ink); font-weight: 650; }
+
+    .body {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .rail {
+      background: var(--rail);
+      color: var(--rail-ink);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 6px;
+    }
+    .rail-btn {
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      padding: 10px 4px 8px;
+      border-radius: 10px;
+      color: var(--rail-ink);
+      width: 100%;
+    }
+    .rail-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .rail-btn span {
+      font-size: 10px;
+      line-height: 1.1;
+      text-align: center;
+    }
+    .rail-btn.on {
+      background: var(--rail-active-bg);
+      color: var(--rail-ink-active);
+    }
+    .rail .spacer { flex: 1; }
+    .rail-btn.config svg { stroke: none; fill: currentColor; }
+
+    .stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--canvas);
+    }
+    .subbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      flex: none;
+      min-height: 44px;
+    }
+    .subbar:empty { display: none; }
+    .subPill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      color: var(--muted);
+    }
+    .subPill.on {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+    .subbar .grow { flex: 1; }
+    .subbar .meta { color: var(--muted); font-size: 12px; }
+
+    .main {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+    .sheet { padding: 22px 24px 32px; }
+    .sheet h2 { margin: 0 0 4px; font-size: 20px; font-weight: 650; }
+    .sheet .lead { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.45; max-width: 62ch; }
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 4px;
+    }
+    .sheet-head .lead { margin-bottom: 16px; }
+
+    .mode-toggle {
+      display: flex;
+      background: var(--surface-2);
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      padding: 3px;
+      flex: none;
+    }
+    .mode-toggle span {
+      padding: 5px 12px;
+      border-radius: 999px;
+      color: var(--muted);
+    }
+    .mode-toggle span.on {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .card, .row, .file, .person, .cmp, .synth, .analysis {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .name { font-weight: 650; }
+    .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 2px 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 650;
+      margin-left: auto;
+    }
+    .chip.mute { background: var(--chip-mute); color: var(--muted); font-weight: 500; }
+    .chip.warn { background: var(--warn-soft); color: #c27a2c; }
+    .chip.ok { background: var(--ok-soft); color: var(--accent); }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      flex: none;
+      background: var(--alts);
+      border: 1px solid var(--line);
+    }
+
+    .pane {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 180px;
+    }
+    .pane.tall { min-height: 260px; }
+    .pane h3 {
+      margin: 0 0 8px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .pane p { margin: 0; line-height: 1.5; color: var(--ink); }
+
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .three { display: grid; grid-template-columns: 240px 1fr 280px; gap: 0; min-height: 420px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+    .col {
+      padding: 14px;
+      border-right: 1px solid var(--line);
+      min-height: 0;
+    }
+    .col:last-child { border-right: 0; }
+    .col.list { background: var(--paper); }
+    .kicker {
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 10px;
+      font-weight: 700;
+    }
+    .primary {
+      display: inline-flex;
+      align-items: center;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 650;
+      margin-bottom: 12px;
+    }
+    [data-theme="dark"] .primary { color: #0c0f14; }
+
+    .ghost {
+      display: inline-flex;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    .field {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .field label { color: var(--muted); font-size: 12px; }
+    .field .input {
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--ink);
+    }
+    .field .input.area { min-height: 72px; color: var(--muted); }
+
+    .cascade {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px 20px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
+    .pill-field {
+      display: grid;
+      gap: 4px;
+    }
+    .pill-field label { font-size: 11px; color: var(--muted); }
+    .pill-field .value {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      font-weight: 650;
+    }
+
+    .work-split {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 0;
+      min-height: 360px;
+    }
+    .work-split > div {
+      padding: 18px 20px;
+      border-right: 1px solid var(--line);
+    }
+    .work-split > div:last-child { border-right: 0; background: var(--paper); }
+
+    .crumbs {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .crumbs .here { color: var(--ink); font-weight: 650; }
+
+    .net {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .cluster {
+      width: 200px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .cluster header {
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .cluster.benefits header { background: var(--benefits); }
+    .cluster.costs header { background: var(--costs); }
+    .cluster.alts header { background: var(--alts); }
+    .node {
+      margin: 6px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+    }
+    .links {
+      width: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 72px;
+      color: var(--muted);
+    }
+    .linkline {
+      width: 100%;
+      height: 2px;
+      background: var(--line-strong);
+      position: relative;
+    }
+    .junction {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: var(--accent);
+      box-shadow: 0 0 0 5px var(--accent-soft);
+    }
+
+    .bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 18px;
+      height: 160px;
+      padding: 12px 4px 0;
+    }
+    .bar {
+      width: 44px;
+      background: var(--accent);
+      border-radius: 8px 8px 0 0;
+      position: relative;
+      opacity: 0.9;
+    }
+    .bar span {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .matrix {
+      display: grid;
+      grid-template-columns: 90px repeat(3, 1fr);
+      gap: 6px;
+      max-width: 420px;
+    }
+    .matrix div {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .matrix .h {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .radio {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .radio span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink);
+    }
+    .radio i {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--line-strong);
+      display: inline-block;
+    }
+    .radio span.on i {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 3px var(--accent);
+    }
+
+    .config {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      min-height: 480px;
+    }
+    .config-nav {
+      background: var(--paper);
+      border-right: 1px solid var(--line);
+      padding: 18px 12px;
+    }
+    .config-nav h2 { font-size: 16px; margin: 0 0 12px; }
+    .nav-item {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+    .nav-item.on {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+    .config-body { padding: 22px 28px; }
+
+    .placeholder-note {
+      margin-top: 18px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px dashed var(--line-strong);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="toolbar">
+      <p class="blurb">
+        <a href="index.html">Mocks</a> · Theme explorer for every stage and substep.
+        Content is static chrome only — edit <code>STAGES</code> below to add or rename panes.
+      </p>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Theme">
+          <button type="button" data-theme-mode="light" class="on">Light</button>
+          <button type="button" data-theme-mode="dark">Dark</button>
+          <button type="button" data-theme-mode="compare">Side by side</button>
+        </div>
+        <span class="hint solo-only">Tokens swap on <code>html[data-theme]</code>.</span>
+        <span class="hint compare-only">Same stage in both themes.</span>
+      </div>
+    </div>
+
+    <div class="pair" id="pair">
+      <!-- frames filled by script -->
+    </div>
+  </div>
+
+  <script>
+    /*
+     * Edit this tree to change what appears. Each stage may have:
+     *   id, label, icon, subs: [{ id, label, html }]
+     * Stages with one implicit pane use a single sub with id matching the stage.
+     * Configuration is a special stage (rail footer).
+     */
+    const STAGES = [
+      {
+        id: "setup",
+        label: "Setup",
+        icon: "setup",
+        subs: [
+          {
+            id: "context",
+            label: "Context",
+            html: `
+              <div class="sheet">
+                <div class="sheet-head">
+                  <div>
+                    <h2>Context</h2>
+                    <p class="lead">Decision background in markdown. Edit and View are the same document.</p>
+                  </div>
+                  <div class="mode-toggle" aria-hidden="true">
+                    <span class="on">Edit</span><span>View</span>
+                  </div>
+                </div>
+                <div class="pane tall">
+                  <p># Fleet decision</p>
+                  <p style="margin-top:12px;color:var(--muted)">Replace diesel vans in the regional fleet. Capture goals, constraints, and links a human or agent should read first.</p>
+                </div>
+              </div>`
+          },
+          {
+            id: "alts",
+            label: "Alternatives",
+            html: `
+              <div class="sheet">
+                <h2>Alternatives</h2>
+                <p class="lead">Nodes of the Alternatives cluster. Name, description, attachments.</p>
+                <div class="two">
+                  <div>
+                    <div class="row"><div class="swatch"></div><div><div class="name">Electric vans</div><div class="meta" style="margin:0">Battery fleet option</div></div><span class="chip mute">2 files</span></div>
+                    <div class="row" style="border-color:var(--accent);background:var(--accent-soft)"><div class="swatch"></div><div><div class="name">Hybrid vans</div><div class="meta" style="margin:0">Selected</div></div><span class="chip">1 file</span></div>
+                    <div class="row"><div class="swatch"></div><div><div class="name">Diesel vans</div><div class="meta" style="margin:0">Baseline</div></div></div>
+                  </div>
+                  <div class="pane">
+                    <div class="field"><label>Name</label><div class="input">Hybrid vans</div></div>
+                    <div class="field"><label>Description</label><div class="input area">Short markdown about this alternative…</div></div>
+                    <div class="file"><div class="name">hybrid-spec.pdf</div><span class="meta">PDF</span></div>
+                  </div>
+                </div>
+              </div>`
+          },
+          {
+            id: "viewpoints",
+            label: "View Points",
+            html: `
+              <div class="sheet">
+                <h2>View Points</h2>
+                <p class="lead">Judging perspectives. Unique names; same judgment method per comparison.</p>
+                <div class="person"><div class="name">Operations</div><span class="chip">Selected</span></div>
+                <div class="person"><div class="name">Finance</div><span class="meta">Not started on 2 comparisons</span></div>
+                <div class="person"><div class="name">Sustainability</div><span class="chip mute">Complete</span></div>
+              </div>`
+          },
+          {
+            id: "files",
+            label: "Attachments",
+            html: `
+              <div class="sheet">
+                <h2>Attachments</h2>
+                <p class="lead">Decision-wide files. Alternative files stay on each alternative.</p>
+                <div class="file"><div class="name">fleet-costs.xlsx</div><span class="meta">Spreadsheet</span></div>
+                <div class="file"><div class="name">maintenance-notes.docx</div><span class="meta">Document</span></div>
+                <button class="ghost" type="button">+ Add attachment</button>
+              </div>`
+          },
+        ],
+      },
+      {
+        id: "structure",
+        label: "Structure",
+        icon: "structure",
+        subs: [
+          {
+            id: "canvas",
+            label: null,
+            html: `
+              <div class="sheet">
+                <div class="crumbs"><span class="here">Fleet vehicles</span></div>
+                <p class="lead">Canvas only — clusters, nodes, connections, subnetwork badges. No substeps.</p>
+                <div class="net">
+                  <div class="cluster benefits"><header>Benefits</header><div class="node">Fuel</div><div class="node">Uptime</div><div class="node">Image</div></div>
+                  <div class="links"><div class="linkline"><span class="junction"></span></div></div>
+                  <div class="cluster costs"><header>Costs</header><div class="node">Purchase price</div><div class="node">Energy</div><div class="node">Training</div></div>
+                  <div class="links"><div class="linkline"></div></div>
+                  <div class="cluster alts"><header>Alternatives</header><div class="node">Electric</div><div class="node">Hybrid</div><div class="node">Diesel</div></div>
+                </div>
+                <p class="placeholder-note">Toolbar chrome (v1/v2 mode, zoom) omitted on purpose — add here if you want to theme it.</p>
+              </div>`
+          },
+        ],
+      },
+      {
+        id: "data",
+        label: "Data",
+        icon: "data",
+        subs: [
+          {
+            id: "comparisons",
+            label: null,
+            html: `
+              <div>
+                <div class="cascade">
+                  <div class="pill-field"><label>Network</label><div class="value">Fleet vehicles</div></div>
+                  <div class="pill-field"><label>Type</label><div class="value">Node → cluster</div></div>
+                  <div class="pill-field"><label>Source</label><div class="value">Purchase price</div></div>
+                  <div class="pill-field"><label>Destination</label><div class="value">Alternatives</div></div>
+                  <div class="pill-field"><label>View point</label><div class="value">Operations</div></div>
+                </div>
+                <div class="work-split">
+                  <div>
+                    <div class="sheet-head" style="margin:0 0 12px">
+                      <h2 style="margin:0;font-size:16px">Judgments</h2>
+                      <span class="chip">Simplified pairwise</span>
+                    </div>
+                    <div class="matrix">
+                      <div></div><div class="h">Electric</div><div class="h">Hybrid</div><div class="h">Diesel</div>
+                      <div class="h">Electric</div><div>1</div><div>3</div><div>7</div>
+                      <div class="h">Hybrid</div><div>1/3</div><div>1</div><div>3</div>
+                      <div class="h">Diesel</div><div>1/7</div><div>1/3</div><div>1</div>
+                    </div>
+                  </div>
+                  <div>
+                    <h3 class="kicker">Priorities</h3>
+                    <div class="bars">
+                      <div class="bar" style="height:78%"><span>Electric</span></div>
+                      <div class="bar" style="height:52%;opacity:.75"><span>Hybrid</span></div>
+                      <div class="bar" style="height:28%;opacity:.55"><span>Diesel</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>`
+          },
+        ],
+      },
+      {
+        id: "synthesis",
+        label: "Synthesis",
+        icon: "synthesis",
+        subs: [
+          {
+            id: "synthesizers",
+            label: "Synthesizers",
+            html: `
+              <div class="three">
+                <div class="col list">
+                  <div class="kicker">Synthesizers</div>
+                  <span class="primary">+ New</span>
+                  <div class="synth" style="background:var(--accent-soft);border-color:var(--accent-border)"><div class="name">Standard</div></div>
+                  <div class="synth"><div class="name">Finance only</div></div>
+                </div>
+                <div class="col">
+                  <div class="kicker">Definition</div>
+                  <div class="field"><label>Name</label><div class="input">Standard</div></div>
+                  <div class="field"><label>Perspectives</label><div class="input">All view points</div></div>
+                  <div class="field"><label>Combine order</label><div class="input">Average locals → one limit</div></div>
+                </div>
+                <div class="col">
+                  <div class="kicker">Results</div>
+                  <div class="cmp"><div class="name">Electric</div><span class="meta">0.46</span></div>
+                  <div class="cmp"><div class="name">Hybrid</div><span class="meta">0.33</span></div>
+                  <div class="cmp"><div class="name">Diesel</div><span class="meta">0.21</span></div>
+                </div>
+              </div>`
+          },
+          {
+            id: "compare",
+            label: "Compare",
+            html: `
+              <div class="sheet">
+                <h2>Compare</h2>
+                <p class="lead">Scores, ranks, or top-N across synthesizers.</p>
+                <div class="two">
+                  <div class="pane"><h3>Standard</h3><p>Electric 0.46<br>Hybrid 0.33<br>Diesel 0.21</p></div>
+                  <div class="pane"><h3>Finance only</h3><p>Hybrid 0.41<br>Electric 0.38<br>Diesel 0.21</p></div>
+                </div>
+              </div>`
+          },
+        ],
+      },
+      {
+        id: "analysis",
+        label: "Analysis",
+        icon: "analysis",
+        subs: [
+          {
+            id: "analyses",
+            label: "Analyses",
+            html: `
+              <div class="three">
+                <div class="col list">
+                  <div class="kicker">Analyses</div>
+                  <span class="primary">+ New</span>
+                  <div class="analysis" style="background:var(--accent-soft);border-color:var(--accent-border)"><div class="name">Fuel sensitivity</div></div>
+                  <div class="analysis"><div class="name">Price influence</div></div>
+                </div>
+                <div class="col">
+                  <div class="kicker">Options</div>
+                  <div class="field"><label>Type</label><div class="input">Node sensitivity</div></div>
+                  <div class="field"><label>Synthesizer</label><div class="input">Standard</div></div>
+                  <div class="field"><label>Node</label><div class="input">Fuel</div></div>
+                </div>
+                <div class="col">
+                  <div class="kicker">Results</div>
+                  <div class="bars">
+                    <div class="bar" style="height:70%"><span>Electric</span></div>
+                    <div class="bar" style="height:48%;opacity:.7"><span>Hybrid</span></div>
+                    <div class="bar" style="height:30%;opacity:.45"><span>Diesel</span></div>
+                  </div>
+                </div>
+              </div>`
+          },
+        ],
+      },
+      {
+        id: "reports",
+        label: "Reports",
+        icon: "reports",
+        subs: [
+          {
+            id: "reports",
+            label: "Reports",
+            html: `
+              <div class="three">
+                <div class="col list">
+                  <div class="kicker">Reports</div>
+                  <span class="primary">+ New</span>
+                  <div class="file"><div class="name">Fleet brief</div><span class="chip warn">Out of date</span></div>
+                  <div class="file"><div class="name">Board pack</div><span class="chip ok">Current</span></div>
+                </div>
+                <div class="col">
+                  <div class="sheet-head" style="margin:0 0 12px">
+                    <h2 style="margin:0;font-size:16px">Fleet brief</h2>
+                    <div class="mode-toggle"><span>View</span><span class="on">Edit</span></div>
+                  </div>
+                  <div class="pane tall">
+                    <p>Markdown instructions for an outside agent. Templates seed this text; generated HTML / PDF / MD attach below.</p>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="kicker">Generated files</div>
+                  <div class="file"><div class="name">fleet-brief.html</div><span class="chip">Preview</span></div>
+                  <div class="file"><div class="name">fleet-brief.pdf</div><span class="meta">PDF</span></div>
+                </div>
+              </div>`
+          },
+          {
+            id: "templates",
+            label: "Templates",
+            html: `
+              <div class="sheet">
+                <h2>Templates</h2>
+                <p class="lead">Seed text for new reports. Builtin templates stay read-only until saved as a copy.</p>
+                <div class="file"><div class="name">Standard · normal</div><span class="chip mute">Builtin</span></div>
+                <div class="file"><div class="name">Standard · detailed</div><span class="chip mute">Builtin</span></div>
+                <div class="file"><div class="name">Ops director custom</div><span class="chip">Editable</span></div>
+              </div>`
+          },
+        ],
+      },
+      {
+        id: "config",
+        label: "Configuration",
+        icon: "config",
+        railFooter: true,
+        subs: [
+          {
+            id: "general",
+            label: "General",
+            html: `
+              <div class="config">
+                <div class="config-nav">
+                  <h2>Configuration</h2>
+                  <button class="nav-item on" type="button">General</button>
+                  <button class="nav-item" type="button">New models</button>
+                </div>
+                <div class="config-body">
+                  <h2>Appearance</h2>
+                  <p class="lead">This is the preference the real app already stores. The dual stylesheet is what this mock explores.</p>
+                  <div class="radio">
+                    <span class="on"><i></i> Light</span>
+                    <span><i></i> Dark</span>
+                    <span><i></i> System</span>
+                  </div>
+                  <p class="placeholder-note">Product lockup / about block would sit above Appearance in the real General page.</p>
+                </div>
+              </div>`
+          },
+          {
+            id: "new_models",
+            label: "New models",
+            html: `
+              <div class="config">
+                <div class="config-nav">
+                  <h2>Configuration</h2>
+                  <button class="nav-item" type="button">General</button>
+                  <button class="nav-item on" type="button">New models</button>
+                </div>
+                <div class="config-body">
+                  <h2>New models</h2>
+                  <p class="lead">Defaults copied into File → New. They do not rewrite the open decision.</p>
+                  <div class="field"><label>Prefer</label><div class="input">3</div></div>
+                  <div class="field"><label>Strongly prefer</label><div class="input">7</div></div>
+                  <div class="field"><label>Subnetwork mode</label><div class="input">v2</div></div>
+                </div>
+              </div>`
+          },
+        ],
+      },
+    ];
+
+    const ICONS = {
+      setup: `<svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5V4.2A1.2 1.2 0 0 1 10.2 3h3.6A1.2 1.2 0 0 1 15 4.2V5"/><path d="M9 11h6M9 14.5h4"/></svg>`,
+      structure: `<svg viewBox="0 0 24 24"><circle cx="6.5" cy="8" r="2.1"/><circle cx="17.5" cy="8" r="2.1"/><circle cx="12" cy="17" r="2.1"/><path d="M8.4 8.7 10.3 15.2M15.6 8.7 13.7 15.2M8.6 8h6.8"/></svg>`,
+      data: `<svg viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="14" rx="2"/><path d="M4.5 10h15M12 10v9"/></svg>`,
+      synthesis: `<svg viewBox="0 0 24 24"><path d="M5.5 6.5h13L14.2 12.2V16.4l-4.4 1.8v-6z"/></svg>`,
+      analysis: `<svg viewBox="0 0 24 24"><path d="M5 19V5.5M5 19h14"/><path d="M8.2 15.2 11.4 10.8l3 2.3L19 7.2"/></svg>`,
+      reports: `<svg viewBox="0 0 24 24"><path d="M7 4h7.2L18 7.8V19a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M14 4v4h4M9 12.5h6M9 16h4"/></svg>`,
+      config: `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>`,
+    };
+
+    const state = {
+      mode: "light", // light | dark | compare
+      stage: "setup",
+      sub: "context",
+    };
+
+    function stageById(id) {
+      return STAGES.find((s) => s.id === id);
+    }
+
+    function currentSub() {
+      const stage = stageById(state.stage);
+      return stage.subs.find((s) => s.id === state.sub) || stage.subs[0];
+    }
+
+    function go(stageId, subId) {
+      const stage = stageById(stageId);
+      if (!stage) return;
+      state.stage = stageId;
+      state.sub = subId || stage.subs[0].id;
+      render();
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      document.body.classList.toggle("compare", mode === "compare");
+      if (mode === "compare") {
+        document.documentElement.removeAttribute("data-theme");
+      } else {
+        document.documentElement.setAttribute("data-theme", mode);
+      }
+      document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
+        btn.classList.toggle("on", btn.dataset.themeMode === mode);
+      });
+      render();
+    }
+
+    function railHtml(stageId) {
+      const main = STAGES.filter((s) => !s.railFooter).map((s) => `
+        <button type="button" class="rail-btn ${s.id === stageId ? "on" : ""}" data-stage="${s.id}">
+          ${ICONS[s.icon] || ""}
+          <span>${s.label}</span>
+        </button>`).join("");
+      const config = STAGES.find((s) => s.railFooter);
+      return `
+        ${main}
+        <div class="spacer"></div>
+        <button type="button" class="rail-btn config ${stageId === "config" ? "on" : ""}" data-stage="config">
+          ${ICONS.config}
+          <span>Config</span>
+        </button>`;
+    }
+
+    function subbarHtml(stage) {
+      const labeled = stage.subs.filter((s) => s.label);
+      if (!labeled.length) return "";
+      if (stage.id === "config") {
+        // Config uses left nav inside the pane; still show pills for quick jump in the mock.
+      }
+      return labeled.map((s) => `
+        <button type="button" class="subPill ${s.id === state.sub ? "on" : ""}" data-stage="${stage.id}" data-sub="${s.id}">${s.label}</button>
+      `).join("") + `<div class="grow"></div>`;
+    }
+
+    function windowHtml(theme, labeled) {
+      const stage = stageById(state.stage);
+      const sub = currentSub();
+      return `
+        <div class="frame" data-theme="${theme}">
+          ${labeled ? `<div class="frame-label">${theme} mode</div>` : ""}
+          <div class="menubar">
+            <span class="item">File</span>
+            <span class="item">Edit</span>
+            <span class="item">View</span>
+            <span class="item">Help</span>
+            <div class="doc"><strong>Fleet vehicles</strong> · Saint Martin ANP</div>
+          </div>
+          <div class="body">
+            <nav class="rail">${railHtml(stage.id)}</nav>
+            <section class="stage">
+              <div class="subbar">${subbarHtml(stage)}</div>
+              <div class="main">${sub.html}</div>
+            </section>
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      const pair = document.getElementById("pair");
+      if (state.mode === "compare") {
+        pair.innerHTML = windowHtml("light", true) + windowHtml("dark", true);
+      } else {
+        pair.innerHTML = windowHtml(state.mode, false);
+      }
+    }
+
+    document.addEventListener("click", (event) => {
+      const modeBtn = event.target.closest("[data-theme-mode]");
+      if (modeBtn) {
+        setMode(modeBtn.dataset.themeMode);
+        return;
+      }
+      const stageBtn = event.target.closest("[data-stage]");
+      if (!stageBtn) return;
+      go(stageBtn.dataset.stage, stageBtn.dataset.sub);
+    });
+
+    // Config left-nav buttons inside pane HTML are static; wire via event delegation on labels.
+    document.addEventListener("click", (event) => {
+      const nav = event.target.closest(".nav-item");
+      if (!nav || state.stage !== "config") return;
+      const label = nav.textContent.trim();
+      if (label === "General") go("config", "general");
+      if (label === "New models") go("config", "new_models");
+    });
+
+    setMode("light");
+  </script>
+</body>
+</html>

@@ -135,10 +135,17 @@ class MainWindow(QMainWindow):
             edit_menu.addAction(act)
         edit_menu.addSeparator()
         act_prefs = QAction("&Preferences…", self)
-        act_prefs.setShortcut(QKeySequence(QKeySequence.StandardKey.Preferences))
+        # StandardKey.Preferences is often empty on Linux; Ctrl+, maps to Cmd+, on macOS.
+        prefs_shortcuts = [QKeySequence("Ctrl+,")]
+        std_prefs = QKeySequence(QKeySequence.StandardKey.Preferences)
+        if not std_prefs.isEmpty() and std_prefs not in prefs_shortcuts:
+            prefs_shortcuts.append(std_prefs)
+        act_prefs.setShortcuts(prefs_shortcuts)
+        act_prefs.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
         act_prefs.setMenuRole(QAction.MenuRole.PreferencesRole)
         act_prefs.triggered.connect(self._show_config)
         edit_menu.addAction(act_prefs)
+        self._prefs_action = act_prefs
 
         view_menu = self._menu_bar.addMenu("&View")
         for key, label in STAGES:

@@ -114,6 +114,14 @@ def test_config_rail_and_new_model_prefs(window, qtbot, tmp_path) -> None:
     assert titles[:4] == ["File", "Edit", "View", "Help"]
     assert not hasattr(window, "_stage_menu")
 
+    panel = window.config_panel
+    assert panel.nav.count() == 2
+    panel.show_category("new_models")
+    assert panel.stack.currentIndex() == 1
+    assert panel.appear_light is not None
+    panel.show_category("general")
+    assert panel.stack.currentIndex() == 0
+
     window._new_decision()
     assert window.api.decision.prefer == 4.5
     assert window.api.decision.strongly_prefer == 8.5
@@ -121,7 +129,7 @@ def test_config_rail_and_new_model_prefs(window, qtbot, tmp_path) -> None:
 
 
 def test_edit_menu_has_preferences(window, qtbot) -> None:
-    from PySide6.QtGui import QAction
+    from PySide6.QtGui import QAction, QKeySequence
 
     found = False
     for action in window._menu_bar.actions():
@@ -132,8 +140,12 @@ def test_edit_menu_has_preferences(window, qtbot) -> None:
             if "Preferences" in sub.text().replace("&", ""):
                 found = True
                 assert sub.menuRole() == QAction.MenuRole.PreferencesRole
+                assert QKeySequence("Ctrl+,") in sub.shortcuts()
                 break
     assert found
+    window.show_stage("data")
+    window._prefs_action.trigger()
+    assert window.stack.currentWidget() is window.config_panel
 
 
 def test_synthesis_expand_hides_edit_keeps_list(window, qtbot) -> None:

@@ -195,6 +195,34 @@ QListWidget, QTableWidget {
   border: 1px solid #e2ddd4;
   border-radius: 10px;
 }
+QWidget#configNav {
+  background: #f3f1eb;
+  border-right: 1px solid #e2ddd4;
+}
+QListWidget#configNavList {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  padding: 2px 0;
+}
+QListWidget#configNavList::item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin: 1px 0;
+  color: #1d2430;
+}
+QListWidget#configNavList::item:selected {
+  background: #e4f2ed;
+  color: #0e6b56;
+  font-weight: 650;
+}
+QListWidget#configNavList::item:hover:!selected {
+  background: #ebe7e0;
+}
+QWidget#configStack {
+  background: #f7f6f3;
+}
 QStatusBar {
   background: #ffffff;
   color: #6e675f;

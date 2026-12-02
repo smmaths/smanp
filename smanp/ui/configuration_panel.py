@@ -10,8 +10,11 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QListWidget,
+    QListWidgetItem,
     QRadioButton,
     QScrollArea,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -26,6 +29,12 @@ from smanp.ui.preferences import (
     apply_appearance,
 )
 
+# Left-nav categories → stacked page index.
+CATEGORIES = (
+    ("general", "General"),
+    ("new_models", "New models"),
+)
+
 
 class ConfigurationPanel(QWidget):
     """Machine-local preferences (not identity / not the open decision)."""
@@ -37,33 +46,69 @@ class ConfigurationPanel(QWidget):
         self.prefs = prefs or AppPreferences()
         self._loading = False
 
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        nav_wrap = QWidget()
+        nav_wrap.setObjectName("configNav")
+        nav_wrap.setFixedWidth(200)
+        nav_lay = QVBoxLayout(nav_wrap)
+        nav_lay.setContentsMargins(12, 18, 12, 18)
+        nav_lay.setSpacing(8)
+        nav_title = QLabel("Configuration")
+        nav_title.setObjectName("sheetTitle")
+        nav_title.setStyleSheet("font-size: 16px;")
+        nav_lay.addWidget(nav_title)
+
+        self.nav = QListWidget()
+        self.nav.setObjectName("configNavList")
+        self.nav.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        for key, label in CATEGORIES:
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, key)
+            self.nav.addItem(item)
+        self.nav.currentRowChanged.connect(self._on_nav_changed)
+        nav_lay.addWidget(self.nav, stretch=1)
+        outer.addWidget(nav_wrap)
+
+        self.stack = QStackedWidget()
+        self.stack.setObjectName("configStack")
+        outer.addWidget(self.stack, stretch=1)
+
+        self.stack.addWidget(self._page_scroll(self._build_general_page()))
+        self.stack.addWidget(self._page_scroll(self._build_new_models_page()))
+
+        self.nav.setCurrentRow(0)
+        self.refresh()
+
+    @staticmethod
+    def _page_scroll(page: QWidget) -> QScrollArea:
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        root = QWidget()
-        scroll.setWidget(root)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(scroll)
+        scroll.setWidget(page)
+        return scroll
 
-        lay = QVBoxLayout(root)
-        lay.setContentsMargins(24, 22, 24, 24)
-        lay.setSpacing(18)
+    def _build_general_page(self) -> QWidget:
+        page = QWidget()
+        page.setObjectName("configGeneral")
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(28, 22, 28, 24)
+        lay.setSpacing(14)
 
-        # --- About strip ---
         about = QWidget()
-        about.setObjectName("configAbout")
         about_lay = QHBoxLayout(about)
         about_lay.setContentsMargins(0, 0, 0, 0)
         about_lay.setSpacing(14)
         mark = QLabel()
-        mark.setFixedSize(48, 48)
+        mark.setFixedSize(56, 56)
         pix = QPixmap(str(APP_ICON_PATH))
         if not pix.isNull():
             mark.setPixmap(
                 pix.scaled(
-                    48,
-                    48,
+                    56,
+                    56,
                     Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.SmoothTransformation,
                 )
@@ -73,6 +118,7 @@ class ConfigurationPanel(QWidget):
         about_text.setSpacing(2)
         title = QLabel(PRODUCT_NAME)
         title.setObjectName("sheetTitle")
+        title.setStyleSheet("font-size: 18px;")
         about_text.addWidget(title)
         tag = QLabel(PRODUCT_TAGLINE)
         tag.setObjectName("sheetLead")
@@ -83,23 +129,40 @@ class ConfigurationPanel(QWidget):
         about_lay.addLayout(about_text, stretch=1)
         lay.addWidget(about)
 
-        # --- New models ---
-        self._new_models_section = QWidget()
-        self._new_models_section.setObjectName("configNewModels")
-        nm = QVBoxLayout(self._new_models_section)
-        nm.setContentsMargins(0, 0, 0, 0)
-        nm.setSpacing(8)
-        nm_title = QLabel("New models")
-        nm_title.setObjectName("sheetTitle")
-        nm_title.setStyleSheet("font-size: 16px;")
-        nm.addWidget(nm_title)
-        nm_lead = QLabel(
+        appear_lab = QLabel("Appearance")
+        appear_lab.setStyleSheet("font-weight: 650;")
+        lay.addWidget(appear_lab)
+        self.appear_light = QRadioButton("Light")
+        self.appear_dark = QRadioButton("Dark")
+        self.appear_system = QRadioButton("System")
+        self._appear_group = QButtonGroup(self)
+        for btn in (self.appear_light, self.appear_dark, self.appear_system):
+            self._appear_group.addButton(btn)
+            lay.addWidget(btn)
+        self.appear_light.toggled.connect(self._on_appearance_toggled)
+        self.appear_dark.toggled.connect(self._on_appearance_toggled)
+        self.appear_system.toggled.connect(self._on_appearance_toggled)
+
+        lay.addStretch(1)
+        return page
+
+    def _build_new_models_page(self) -> QWidget:
+        page = QWidget()
+        page.setObjectName("configNewModels")
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(28, 22, 28, 24)
+        lay.setSpacing(12)
+
+        heading = QLabel("New models")
+        heading.setObjectName("sheetTitle")
+        lay.addWidget(heading)
+        lead = QLabel(
             "These defaults apply when you create a new decision (File → New). "
             "They do not change the model you have open."
         )
-        nm_lead.setObjectName("sheetLead")
-        nm_lead.setWordWrap(True)
-        nm.addWidget(nm_lead)
+        lead.setObjectName("sheetLead")
+        lead.setWordWrap(True)
+        lay.addWidget(lead)
 
         form = QFormLayout()
         form.setSpacing(10)
@@ -117,19 +180,23 @@ class ConfigurationPanel(QWidget):
         self.strongly_spin.setDecimals(1)
         self.strongly_spin.valueChanged.connect(self._on_strongly_changed)
         form.addRow("Default Strongly Prefer", self.strongly_spin)
-        nm.addLayout(form)
+        lay.addLayout(form)
 
         mode_lab = QLabel("Default subnetwork style")
         mode_lab.setStyleSheet("font-weight: 650;")
-        nm.addWidget(mode_lab)
-        self.mode_v2 = QRadioButton("v2 — subnetworks on node → cluster connections (recommended)")
-        self.mode_v1 = QRadioButton("v1 — subnetworks on host nodes (classic / SuperDecisions-compatible)")
+        lay.addWidget(mode_lab)
+        self.mode_v2 = QRadioButton(
+            "v2 — subnetworks on node → cluster connections (recommended)"
+        )
+        self.mode_v1 = QRadioButton(
+            "v1 — subnetworks on host nodes (classic / SuperDecisions-compatible)"
+        )
         self._mode_group = QButtonGroup(self)
         self._mode_group.addButton(self.mode_v2)
         self._mode_group.addButton(self.mode_v1)
         self.mode_v2.toggled.connect(self._on_mode_toggled)
-        nm.addWidget(self.mode_v2)
-        nm.addWidget(self.mode_v1)
+        lay.addWidget(self.mode_v2)
+        lay.addWidget(self.mode_v1)
         mode_help = QLabel(
             "v2 attaches a child network to a connection (split circle on the link). "
             "v1 attaches a child network under a host node; alternatives for synthesis "
@@ -138,41 +205,20 @@ class ConfigurationPanel(QWidget):
         )
         mode_help.setObjectName("sheetLead")
         mode_help.setWordWrap(True)
-        nm.addWidget(mode_help)
-        lay.addWidget(self._new_models_section)
-
-        # --- Appearance ---
-        self._appearance_section = QWidget()
-        self._appearance_section.setObjectName("configAppearance")
-        ap = QVBoxLayout(self._appearance_section)
-        ap.setContentsMargins(0, 0, 0, 0)
-        ap.setSpacing(8)
-        ap_title = QLabel("Appearance")
-        ap_title.setObjectName("sheetTitle")
-        ap_title.setStyleSheet("font-size: 16px;")
-        ap.addWidget(ap_title)
-        ap_lead = QLabel(
-            "Light, Dark, or follow the system. Custom chrome still uses the light "
-            "stylesheet until a full dark theme pass; Qt Fusion handles native widgets."
-        )
-        ap_lead.setObjectName("sheetLead")
-        ap_lead.setWordWrap(True)
-        ap.addWidget(ap_lead)
-
-        self.appear_light = QRadioButton("Light")
-        self.appear_dark = QRadioButton("Dark")
-        self.appear_system = QRadioButton("System")
-        self._appear_group = QButtonGroup(self)
-        for btn in (self.appear_light, self.appear_dark, self.appear_system):
-            self._appear_group.addButton(btn)
-            ap.addWidget(btn)
-        self.appear_light.toggled.connect(self._on_appearance_toggled)
-        self.appear_dark.toggled.connect(self._on_appearance_toggled)
-        self.appear_system.toggled.connect(self._on_appearance_toggled)
-        lay.addWidget(self._appearance_section)
-
+        lay.addWidget(mode_help)
         lay.addStretch(1)
-        self.refresh()
+        return page
+
+    def show_category(self, key: str) -> None:
+        for i, (cat_key, _label) in enumerate(CATEGORIES):
+            if cat_key == key:
+                self.nav.setCurrentRow(i)
+                return
+
+    def _on_nav_changed(self, row: int) -> None:
+        if row < 0:
+            return
+        self.stack.setCurrentIndex(row)
 
     def refresh(self) -> None:
         self._loading = True
