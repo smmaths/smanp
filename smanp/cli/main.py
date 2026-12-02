@@ -542,6 +542,111 @@ def cmd_synthesize(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_validate_plan(args: argparse.Namespace) -> int:
+    from smanp.plans import load_plan, validate_plan
+
+    plan = load_plan(args.plan)
+    errors = validate_plan(plan)
+    if errors:
+        for err in errors:
+            print(f"error: {err}", file=sys.stderr)
+        return 1
+    print("ok")
+    return 0
+
+
+def cmd_render_plan(args: argparse.Namespace) -> int:
+    from smanp.plans import load_plan, render_brief_html, validate_plan
+
+    plan = load_plan(args.plan)
+    errors = validate_plan(plan)
+    if errors:
+        for err in errors:
+            print(f"error: {err}", file=sys.stderr)
+        return 1
+    out = Path(args.output)
+    out.write_text(render_brief_html(plan), encoding="utf-8")
+    print(str(out))
+    return 0
+
+
+def cmd_apply_plan(args: argparse.Namespace) -> int:
+    from smanp.plans import apply_plan, load_plan, validate_plan
+
+    plan = load_plan(args.plan)
+    errors = validate_plan(plan)
+    if errors:
+        for err in errors:
+            print(f"error: {err}", file=sys.stderr)
+        return 1
+    api = apply_plan(plan, args.out, force=bool(args.force))
+    print(str(api.path))
+    return 0
+
+
+def cmd_list_agent_skills(args: argparse.Namespace) -> int:
+    from smanp.agent_skills import list_skills
+    from smanp.agent_skills.catalog import skills_as_json
+
+    skills = list_skills(target=args.target)
+    if args.json:
+        print(skills_as_json(skills))
+        return 0
+    if not skills:
+        print("(none)")
+        return 0
+    for skill in skills:
+        targets = ",".join(skill.get("targets") or [])
+        print(
+            f"{skill.get('id')}\t{skill.get('version')}\t[{targets}]\t{skill.get('title')}"
+        )
+        desc = (skill.get("description") or "").strip().replace("\n", " ")
+        if desc:
+            print(f"  {desc}")
+    return 0
+
+
+def cmd_show_agent_skill(args: argparse.Namespace) -> int:
+    from smanp.agent_skills import show_skill
+
+    _print(show_skill(args.skill_id))
+    return 0
+
+
+def cmd_install_agent_skill(args: argparse.Namespace) -> int:
+    from smanp.agent_skills import install_skill
+
+    written = install_skill(
+        args.skill_id,
+        target=args.target,
+        user=bool(args.user) or (args.project is None and args.dir is None),
+        project=Path(args.project) if args.project else None,
+        directory=Path(args.dir) if args.dir else None,
+        force=bool(args.force),
+    )
+    for path in written:
+        print(str(path))
+    print(
+        f"Installed {args.skill_id} for {args.target}. "
+        "Ask your agent to follow the skill protocol (plan.yaml → render-plan → confirm → apply-plan)."
+    )
+    return 0
+
+
+def cmd_uninstall_agent_skill(args: argparse.Namespace) -> int:
+    from smanp.agent_skills import uninstall_skill
+
+    dest = uninstall_skill(
+        args.skill_id,
+        target=args.target,
+        user=bool(args.user) or (args.project is None and args.dir is None),
+        project=Path(args.project) if args.project else None,
+        directory=Path(args.dir) if args.dir else None,
+    )
+    print(f"removed {dest}")
+    return 0
+
+
 def cmd_compare_synthesizers(args: argparse.Namespace) -> int:
     api = _api(args.path)
     ids = args.synthesizer or None
@@ -876,6 +981,58 @@ def build_parser() -> argparse.ArgumentParser:
     ara.add_argument("--name", required=True, help="Stable attachment name")
     ara.add_argument("--file", required=True, help="Path to the finished file")
     ara.set_defaults(func=cmd_add_report_attachment)
+
+    vp = sub.add_parser("validate-plan", help="Validate a design plan.yaml against the schema")
+    vp.add_argument("plan")
+    vp.set_defaults(func=cmd_validate_plan)
+
+    rp = sub.add_parser("render-plan", help="Render a design plan to an HTML review brief")
+    rp.add_argument("plan")
+    rp.add_argument("-o", "--output", required=True, help="Output .html path")
+    rp.set_defaults(func=cmd_render_plan)
+
+    ap = sub.add_parser(
+        "apply-plan",
+        help="Create a .smanp package from a confirmed design plan (no judgment values)",
+    )
+    ap.add_argument("plan")
+    ap.add_argument("out")
+    ap.add_argument("--force", action="store_true")
+    ap.set_defaults(func=cmd_apply_plan)
+
+    las = sub.add_parser("list-agent-skills", help="List installable agent skills")
+    las.add_argument("--target", help="Filter by target (cursor, claude, chatgpt, generic)")
+    las.add_argument("--json", action="store_true")
+    las.set_defaults(func=cmd_list_agent_skills)
+
+    sas = sub.add_parser("show-agent-skill", help="Show one installable agent skill")
+    sas.add_argument("skill_id")
+    sas.set_defaults(func=cmd_show_agent_skill)
+
+    ias = sub.add_parser("install-agent-skill", help="Install an agent skill for a host target")
+    ias.add_argument("skill_id")
+    ias.add_argument(
+        "--target",
+        required=True,
+        choices=["cursor", "claude", "chatgpt", "generic"],
+    )
+    ias.add_argument("--user", action="store_true", help="Cursor: install under ~/.cursor/skills")
+    ias.add_argument("--project", help="Cursor/Claude: project directory")
+    ias.add_argument("--dir", help="Override install directory parent/bundle path")
+    ias.add_argument("--force", action="store_true")
+    ias.set_defaults(func=cmd_install_agent_skill)
+
+    uas = sub.add_parser("uninstall-agent-skill", help="Remove an installed agent skill")
+    uas.add_argument("skill_id")
+    uas.add_argument(
+        "--target",
+        required=True,
+        choices=["cursor", "claude", "chatgpt", "generic"],
+    )
+    uas.add_argument("--user", action="store_true")
+    uas.add_argument("--project")
+    uas.add_argument("--dir")
+    uas.set_defaults(func=cmd_uninstall_agent_skill)
 
     return p
 

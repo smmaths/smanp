@@ -1,0 +1,152 @@
+meta:
+  title: Hamburger chain market-share design plan (agent suggestion)
+  decision_name: Big Burger Guidance Test
+  pattern_id: influence-network
+  created: "2026-04-02"
+framework:
+  model_form: dense_network
+  feedback: alternative
+  control_merits: none
+  subnetwork_mode: v1
+  default_judgment_method: pairwise
+  judgment_overrides:
+    - scope: indirect competitors versus a single trait
+      method: ratings
+      rationale: Seven cuisine options make pairwise heavy; ratings stay usable.
+  influence_sketch: |
+    Sources used: examples/big-burger-guidance-test/decision-context.md (only context document provided).
+    Customer Group, Marketing Mix, Contemporary Issues, Public Health, Traits,
+    Indirect Competitors, and Time Horizon influence the three chains.
+    The chains influence Customer Group and Marketing Mix (alternative feedback).
+    Outer dependence among marketing, traits, issues, health, competitors, and time.
+    Customer Group has no inner dependence. Other clusters may.
+    Link list in this plan: SAMPLE of that sketch, not the full wiring.
+    Full edge list is not attached; do not invent one.
+  rationale: >
+    The context document asks for one rich influence network with chains feeding
+    back into customers and marketing, and forbids BOCR. Stepped up from hierarchy
+    to dense_network because peer theme influence is requested and the brief asks
+    for a richly connected network. Feedback is alternative, not none. Merits stay
+    none. Mode stays v1: this plan has no subnets, and v1 is the stored rule if
+    one is added later. Pairwise stays the default, with a ratings override where
+    the competitor set is large.
+  rejected_alternatives:
+    - "model_form=hierarchy (peer influence and alternative feedback are requested)"
+    - "model_form=sparse_network (context asks for a richly connected network)"
+    - "control_merits=bcr or bocr (forbidden by the context document)"
+    - "feedback=none (chains influence customer and marketing perceptions)"
+  discussion: >
+    Subfactors follow the context themes. Two extras are proposals for review:
+    Loyalty Programs under Marketing Mix, and Mobile Ordering under Traits.
+    The connection list is a sample. Apply will build only those edges until a
+    full list is supplied.
+structure:
+  context_markdown: |
+    Estimate relative market share among McDonald's, Burger King, and Wendy's.
+    Source: examples/big-burger-guidance-test/decision-context.md.
+  alternatives:
+    - name: McDonald's
+    - name: Burger King
+    - name: Wendy's
+  networks:
+    - id: root
+      name: root
+      clusters:
+        - name: Customer Group
+          nodes: [White Collar, Blue Collar, Student, Family]
+        - name: Marketing Mix
+          nodes: [Price, Product, Location, Deals, Loyalty Programs]
+        - name: Contemporary Issues
+          nodes: [Nutrition, Recycling, Waste Disposal, Over Packaging]
+        - name: Public Health
+          nodes: [Personnel, Food, Site]
+        - name: Traits
+          nodes: [Speed of Service, Seating, Parking, Delivery, Drive Through, Mobile Ordering]
+        - name: Indirect Competitors
+          nodes: [Subs, Chicken, Pizza, Mexican, Chinese, Steak, Diners]
+        - name: Time Horizon
+          nodes: [Short Term, Medium Term]
+      connections:
+        - { source: "McDonald's", dest: White Collar }
+        - { source: "Burger King", dest: White Collar }
+        - { source: "Wendy's", dest: White Collar }
+        - { source: "McDonald's", dest: Price }
+        - { source: "Burger King", dest: Price }
+        - { source: "Wendy's", dest: Price }
+        - { source: White Collar, dest: "McDonald's" }
+        - { source: Family, dest: "McDonald's" }
+        - { source: Price, dest: "McDonald's" }
+        - { source: Product, dest: "McDonald's" }
+        - { source: Deals, dest: "McDonald's" }
+        - { source: Price, dest: "Burger King" }
+        - { source: Product, dest: "Burger King" }
+        - { source: Deals, dest: "Burger King" }
+        - { source: Price, dest: "Wendy's" }
+        - { source: Product, dest: "Wendy's" }
+        - { source: Deals, dest: "Wendy's" }
+        - { source: Nutrition, dest: "McDonald's" }
+        - { source: Nutrition, dest: "Burger King" }
+        - { source: Nutrition, dest: "Wendy's" }
+        - { source: "Speed of Service", dest: "McDonald's" }
+        - { source: "Drive Through", dest: "McDonald's" }
+        - { source: "Speed of Service", dest: "Burger King" }
+        - { source: "Drive Through", dest: "Burger King" }
+        - { source: "Speed of Service", dest: "Wendy's" }
+        - { source: "Drive Through", dest: "Wendy's" }
+        - { source: "Short Term", dest: "McDonald's" }
+        - { source: "Medium Term", dest: "McDonald's" }
+        - { source: "Short Term", dest: "Burger King" }
+        - { source: "Medium Term", dest: "Burger King" }
+        - { source: "Short Term", dest: "Wendy's" }
+        - { source: "Medium Term", dest: "Wendy's" }
+      discussion: Sample links only. Not the full influence sketch.
+  suggested_analyses:
+    - structure_summary
+    - node_sensitivity
+    - rank_stability
+view_points:
+  - name: Default
+    role: primary
+    description: Balanced market-share baseline
+    include_by_default: true
+  - name: Marketing Director
+    role: brand
+    description: Price, product, deals, location, campaigns
+    include_by_default: true
+  - name: Operations Manager
+    role: operations
+    description: Speed, drive-through, staffing, site
+    include_by_default: true
+  - name: Franchisee
+    role: unit
+    description: Unit economics, local competition, short-term horizon
+    include_by_default: true
+  - name: Consumer Advocate
+    role: shopper
+    description: Nutrition, packaging, family and student segments
+    include_by_default: true
+  - name: Public Health Expert
+    role: health
+    description: Food, personnel, site hygiene
+    include_by_default: true
+  - name: Sustainability Officer
+    role: environment
+    description: Recycling, waste, over-packaging
+    include_by_default: true
+  - name: Foodie
+    role: experience
+    description: Product experience and occasion-stealing cuisines
+    include_by_default: true
+  - name: Customizer
+    role: digital
+    description: Delivery, deals, and personalization
+    include_by_default: true
+attachments:
+  - title: Decision context
+    role: setup
+    source:
+      kind: path
+      value: examples/big-burger-guidance-test/decision-context.md
+    owner: model
+    required: true
+    include_by_default: true

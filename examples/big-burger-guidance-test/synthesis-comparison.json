@@ -1,0 +1,60 @@
+{
+  "guided": {
+    "standard": {
+      "McDonald's": 0.6170655028400195,
+      "Burger King": 0.24085566731755462,
+      "Wendy's": 0.14207882984242573
+    },
+    "default_only": {
+      "McDonald's": 0.6340305278156747,
+      "Burger King": 0.2328309306955105,
+      "Wendy's": 0.1331385414888148
+    },
+    "ranks_standard": [
+      {
+        "rank": 1,
+        "name": "McDonald's",
+        "score": 0.6170655028400195
+      },
+      {
+        "rank": 2,
+        "name": "Burger King",
+        "score": 0.24085566731755462
+      },
+      {
+        "rank": 3,
+        "name": "Wendy's",
+        "score": 0.14207882984242573
+      }
+    ]
+  },
+  "original_v2": {
+    "standard": {
+      "McDonald's": 0.6170655028400195,
+      "Burger King": 0.2408556673175547,
+      "Wendy's": 0.14207882984242576
+    },
+    "default_only": {
+      "McDonald's": 0.6340305278156747,
+      "Burger King": 0.23283093069551053,
+      "Wendy's": 0.1331385414888148
+    },
+    "ranks_standard": [
+      {
+        "rank": 1,
+        "name": "McDonald's",
+        "score": 0.6170655028400195
+      },
+      {
+        "rank": 2,
+        "name": "Burger King",
+        "score": 0.2408556673175547
+      },
+      {
+        "rank": 3,
+        "name": "Wendy's",
+        "score": 0.14207882984242576
+      }
+    ]
+  }
+}

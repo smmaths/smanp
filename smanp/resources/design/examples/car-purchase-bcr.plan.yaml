@@ -1,0 +1,142 @@
+meta:
+  title: Car Purchase BCR design plan
+  decision_name: Car Purchase BCR
+  pattern_id: bcr-v1
+  created: "2026-04-02"
+framework:
+  model_form: hierarchy
+  feedback: none
+  control_merits: bcr
+  subnetwork_mode: v1
+  default_judgment_method: pairwise
+  judgment_overrides:
+    - scope: strategic merit weights
+      method: ratings
+      rationale: Absolute intensities if rating BOCR-style strategic criteria.
+  synthesis_formula:
+    name: SMAnp invert-and-sum
+    expr: Benefits + Costs + Risks
+    note: >
+      SMAnp v1 implementation with Costs and Risks hosts inverted and multiply
+      binding. This is an implementation choice, not a claim that BO/CR or
+      additive-subtractive BOCR is universally correct; scales are treated as
+      commensurate under invert.
+  influence_sketch: |
+    Purchase influences Benefits, Costs, Risks (control).
+    In each leaf: Focus influences criteria; each criterion influences the three cars.
+    No peer feedback among criteria; alternatives do not feed back into criteria.
+  rationale: >
+    Classic BCR control with leaf criteria networks matches Car Purchase tutorial
+    literature. Hierarchy (control + one-way leaf criteria) is enough; no peer
+    dependence or alternative feedback. v1 hosts enable invert + formula synthesis.
+    Pairwise suits small homogeneous leaf sets. Defaults stepped up only for
+    merits=bcr and ratings on strategic merit weights.
+  rejected_alternatives:
+    - "control_merits=none (influence-only network)"
+    - "subnetwork_mode=v2 (tutorial path is v1 leaf hosts)"
+    - "model_form=sparse_network (no peer dependence claimed)"
+    - "feedback=alternative (cars do not influence criteria)"
+  discussion: >
+    Control network holds Goal/Merits only; alternatives live in leaves.
+    Costs and Risks hosts inverted for formula binder.
+structure:
+  context_markdown: |
+    Choose among American, European, and Japanese cars using Benefits, Costs, and Risks.
+  alternatives:
+    - name: American
+    - name: European
+    - name: Japanese
+  networks:
+    - id: root
+      name: root
+      clusters:
+        - name: Goal
+          nodes: [Purchase]
+        - name: Merits
+          nodes: [Benefits, Costs, Risks]
+      connections:
+        - { source: Purchase, dest: Benefits }
+        - { source: Purchase, dest: Costs }
+        - { source: Purchase, dest: Risks }
+      discussion: Control network; no Alternatives cluster used for decision alts.
+    - id: benefits
+      name: Benefits factors
+      parent_host: Benefits
+      inverted: false
+      clusters:
+        - name: Goal
+          nodes: [Focus]
+        - name: Criteria
+          nodes: [Quality, Style]
+        - name: Alternatives
+          nodes: [American, European, Japanese]
+      connections:
+        - { source: Focus, dest: Quality }
+        - { source: Focus, dest: Style }
+        - { source: Quality, dest: American }
+        - { source: Quality, dest: European }
+        - { source: Quality, dest: Japanese }
+        - { source: Style, dest: American }
+        - { source: Style, dest: European }
+        - { source: Style, dest: Japanese }
+    - id: costs
+      name: Costs factors
+      parent_host: Costs
+      inverted: true
+      clusters:
+        - name: Goal
+          nodes: [Focus]
+        - name: Criteria
+          nodes: [Price, Maintenance]
+        - name: Alternatives
+          nodes: [American, European, Japanese]
+      connections:
+        - { source: Focus, dest: Price }
+        - { source: Focus, dest: Maintenance }
+        - { source: Price, dest: American }
+        - { source: Price, dest: European }
+        - { source: Price, dest: Japanese }
+        - { source: Maintenance, dest: American }
+        - { source: Maintenance, dest: European }
+        - { source: Maintenance, dest: Japanese }
+    - id: risks
+      name: Risks factors
+      parent_host: Risks
+      inverted: true
+      clusters:
+        - name: Goal
+          nodes: [Focus]
+        - name: Criteria
+          nodes: [Reliability, Safety]
+        - name: Alternatives
+          nodes: [American, European, Japanese]
+      connections:
+        - { source: Focus, dest: Reliability }
+        - { source: Focus, dest: Safety }
+        - { source: Reliability, dest: American }
+        - { source: Reliability, dest: European }
+        - { source: Reliability, dest: Japanese }
+        - { source: Safety, dest: American }
+        - { source: Safety, dest: European }
+        - { source: Safety, dest: Japanese }
+  synthesizer:
+    name: BCR Ideal
+    formula_kind: custom
+    formula_expr: Benefits + Costs + Risks
+    formula_binding: multiply
+    formula_invert_mode: normal
+  suggested_analyses:
+    - structure_summary
+    - node_sensitivity
+view_points:
+  - name: Decision maker
+    description: Primary perspective for tutorial judgments
+    role: primary
+    include_by_default: true
+attachments:
+  - title: Tutorial reference notes
+    role: background
+    source: { kind: todo, value: "Add SuperDecisions Car Purchase BCR notes if available" }
+    owner: model
+    required: false
+    include_by_default: true

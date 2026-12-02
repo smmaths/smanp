@@ -1,0 +1,69 @@
+{
+  "guided_by_viewpoint": {
+    "Standard": {
+      "McDonald's": 0.49911530799280385,
+      "Burger King": 0.2853930015835295,
+      "Wendy's": 0.21549169042366667
+    },
+    "Default only": {
+      "McDonald's": 0.5207215134183897,
+      "Burger King": 0.28519137703475583,
+      "Wendy's": 0.19408710954685443
+    },
+    "Marketing Director only": {
+      "McDonald's": 0.592548400304147,
+      "Burger King": 0.25604492016143177,
+      "Wendy's": 0.15140667953442125
+    },
+    "Operations Manager only": {
+      "McDonald's": 0.5049714049539115,
+      "Burger King": 0.26744884129989704,
+      "Wendy's": 0.22757975374619144
+    },
+    "Franchisee only": {
+      "McDonald's": 0.5606624393230419,
+      "Burger King": 0.2707130799842568,
+      "Wendy's": 0.16862448069270117
+    },
+    "Consumer Advocate only": {
+      "McDonald's": 0.4678301694223309,
+      "Burger King": 0.2857011635027558,
+      "Wendy's": 0.24646866707491322
+    },
+    "Public Health Expert only": {
+      "McDonald's": 0.4844637738236662,
+      "Burger King": 0.2775075054232736,
+      "Wendy's": 0.23802872075306028
+    },
+    "Sustainability Officer only": {
+      "McDonald's": 0.49818685204194946,
+      "Burger King": 0.28072402614944086,
+      "Wendy's": 0.2210891218086096
+    },
+    "Foodie only": {
+      "McDonald's": 0.4133854845719252,
+      "Burger King": 0.3029117774880487,
+      "Wendy's": 0.2837027379400262
+    },
+    "Customizer only": {
+      "McDonald's": 0.44876115717386833,
+      "Burger King": 0.3434302206243665,
+      "Wendy's": 0.20780862220176521
+    }
+  },
+  "original_v2": {
+    "Standard": {
+      "McDonald's": 0.6170655028400196,
+      "Burger King": 0.24085566731755462,
+      "Wendy's": 0.14207882984242573
+    },
+    "Default only": {
+      "McDonald's": 0.6340305278156748,
+      "Burger King": 0.2328309306955105,
+      "Wendy's": 0.13313854148881477
+    }
+  },
+  "judgment_slots": 1872,
+  "method": "direct",
+  "data_year": 1999
+}

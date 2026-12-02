@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "smanp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Saint Martin ANP — Agentic Analytic Network Process"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,6 +18,8 @@ dependencies = [
   "pyanp==0.3.1",
   "PySide6-Essentials>=6.8,<6.9",
   "markdown>=3.5,<4",
+  "PyYAML>=6.0,<7",
+  "jsonschema>=4.20,<5",
 ]
 
 [project.optional-dependencies]
@@ -32,7 +34,13 @@ where = ["."]
 include = ["smanp*"]
 
 [tool.setuptools.package-data]
-smanp = ["resources/*.png", "resources/report_templates/*"]
+smanp = [
+  "resources/*.png",
+  "resources/report_templates/*",
+  "resources/plans/*",
+  "resources/design/**/*",
+  "resources/agent_skills/**/*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

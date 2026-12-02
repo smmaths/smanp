@@ -70,7 +70,7 @@ CI workflow: [`.github/workflows/release.yml`](.github/workflows/release.yml) (`
 2. Be written in Python so it can be extensible
 3. Use the Qt Widgets library for the GUI. The structure canvas is a graphics scene inside that same widget interface.
 4. Have local prioritizers be extensible, so researchers can define their own.
-5. Be AI first, so that AI agents can create, edit, analyze, and report on our ANPv2 models easily (i.e. a user could use claude/chatgpt/cursor locally  to do those things). Agents do that through a command-line tool. The tool, the desktop app, and a Jupyter notebook all call the same Python library.
+5. Be AI first, so that AI agents can create, edit, analyze, and report on our ANPv2 models easily (i.e. a user could use claude/chatgpt/cursor locally  to do those things). Agents do that through a command-line tool. The tool, the desktop app, and a Jupyter notebook all call the same Python library. **Design guidance** (suggest → confirm → build) lives under [`agent-instructions/design/`](agent-instructions/design/); decisions in [`docs/agent-modeling-guidance-decisions.md`](docs/agent-modeling-guidance-decisions.md); full write-up in [`docs/agentic-anp-design-guidance.md`](docs/agentic-anp-design-guidance.md). Install agent skills with `smanp list-agent-skills` / `smanp install-agent-skill … --target cursor|claude|chatgpt|generic`.
 6. Look like a modern cross-platform desktop app.  Examples of this are slack, chatgpt, etc.
 7. Attachments of word, excel, and other documents should be possible across the app in various natural places.
 

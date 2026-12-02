@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smanp.local/schemas/plan.schema.json",
+  "title": "SMAnpDesignPlan",
+  "type": "object",
+  "required": ["meta", "framework", "structure"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["title", "decision_name", "pattern_id"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "decision_name": { "type": "string" },
+        "pattern_id": { "type": "string" },
+        "created": { "type": "string" }
+      }
+    },
+    "framework": {
+      "type": "object",
+      "required": [
+        "model_form",
+        "feedback",
+        "control_merits",
+        "subnetwork_mode",
+        "default_judgment_method",
+        "rationale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "model_form": {
+          "type": "string",
+          "enum": ["hierarchy", "sparse_network", "dense_network"],
+          "description": "Short ordered ladder for agent–user talk. Prefer the lowest form that fits."
+        },
+        "feedback": {
+          "type": "string",
+          "enum": ["none", "alternative", "general"],
+          "description": "Modifier on model_form, not a higher rung. hierarchy requires none."
+        },
+        "control_merits": {
+          "type": "string",
+          "enum": ["none", "bcr", "bocr"]
+        },
+        "subnetwork_mode": { "type": "string", "enum": ["v1", "v2"] },
+        "default_judgment_method": {
+          "type": "string",
+          "enum": [
+            "pairwise",
+            "simplified",
+            "direct",
+            "ratings",
+            "ranking",
+            "ranking-ties"
+          ]
+        },
+        "judgment_overrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["scope", "method"],
+            "additionalProperties": false,
+            "properties": {
+              "scope": { "type": "string" },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "pairwise",
+                  "simplified",
+                  "direct",
+                  "ratings",
+                  "ranking",
+                  "ranking-ties"
+                ]
+              },
+              "rationale": { "type": "string" }
+            }
+          }
+        },
+        "influence_sketch": {
+          "type": "string",
+          "description": "Short influence table / sketch before wiring links (A influences B lines)."
+        },
+        "synthesis_formula": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "expr": { "type": "string" },
+            "note": {
+              "type": "string",
+              "description": "Commensurability / why this formula for this decision."
+            }
+          }
+        },
+        "rationale": { "type": "string" },
+        "rejected_alternatives": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "discussion": { "type": "string" }
+      }
+    },
+    "structure": {
+      "type": "object",
+      "required": ["alternatives"],
+      "additionalProperties": false,
+      "properties": {
+        "alternatives": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "description": { "type": "string" },
+              "discussion": { "type": "string" }
+            }
+          }
+        },
+        "context_markdown": { "type": "string" },
+        "networks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "clusters"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "parent_host": { "type": "string" },
+              "inverted": { "type": "boolean" },
+              "clusters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "nodes"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "nodes": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "discussion": { "type": "string" }
+                  }
+                }
+              },
+              "connections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["source", "dest"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": { "type": "string" },
+                    "dest": { "type": "string" }
+                  }
+                }
+              },
+              "discussion": { "type": "string" }
+            }
+          }
+        },
+        "synthesizer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "formula_kind": { "type": "string" },
+            "formula_expr": { "type": "string" },
+            "formula_binding": { "type": "string" },
+            "formula_invert_mode": { "type": "string" },
+            "discussion": { "type": "string" }
+          }
+        },
+        "suggested_analyses": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "discussion": { "type": "string" }
+      }
+    },
+    "view_points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "role": { "type": "string" },
+          "include_by_default": { "type": "boolean" }
+        }
+      }
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string" },
+          "role": { "type": "string" },
+          "source": {
+            "type": "object",
+            "required": ["kind"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string", "enum": ["path", "url", "todo"] },
+              "value": { "type": "string" }
+            }
+          },
+          "owner": { "type": "string" },
+          "required": { "type": "boolean" },
+          "include_by_default": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

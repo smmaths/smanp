@@ -1,0 +1,66 @@
+patterns:
+  - id: hierarchy
+    status: draft
+    path: patterns/hierarchy.md
+    model_form: hierarchy
+    evidence: []
+  - id: sparse-network
+    status: draft
+    path: patterns/sparse-network.md
+    model_form: sparse_network
+    evidence: []
+  - id: dense-network
+    status: draft
+    path: patterns/dense-network.md
+    model_form: dense_network
+    evidence: []
+  - id: feedback-modifier
+    status: draft
+    path: patterns/feedback-modifier.md
+    feedback: [alternative, general]
+    evidence: []
+  - id: bocr-control
+    status: draft
+    path: patterns/bocr-control.md
+    control_merits: [bcr, bocr]
+    evidence: []
+  - id: bcr-v1
+    status: practiced
+    path: patterns/bcr-v1.md
+    model_form: hierarchy
+    feedback: none
+    control_merits: bcr
+    subnetwork_mode: v1
+    evidence:
+      - agent-instructions/create-car-purchase-bcr.md
+  - id: influence-network
+    status: practiced
+    path: patterns/influence-network.md
+    model_form: dense_network
+    feedback: alternative
+    control_merits: none
+    evidence:
+      - agent-instructions/create-big-burger.md
+  - id: v2-connection-subnet
+    status: draft
+    path: patterns/v2-connection-subnet.md
+    subnetwork_mode: v2
+    evidence: []
+  # Deprecated ids — validate should fail if used as pattern_id without a card;
+  # keep listed so agents see the pointer in index.
+  - id: tree
+    status: deprecated
+    path: patterns/hierarchy.md
+    note: Use pattern hierarchy / model_form hierarchy
+  - id: simple-hierarchy
+    status: deprecated
+    path: patterns/hierarchy.md
+    note: Use pattern hierarchy / model_form hierarchy
+  - id: complex-hierarchy
+    status: deprecated
+    path: patterns/hierarchy.md
+    note: Use pattern hierarchy / model_form hierarchy
+  - id: alt-feedback
+    status: deprecated
+    path: patterns/feedback-modifier.md
+    note: Feedback is a modifier (framework.feedback), not a model_form rung

@@ -1,0 +1,9 @@
+skills:
+  - id: design-decision-model
+    title: Design decision model
+    version: "0.1.0"
+    description: >
+      Suggest ANP structure along complexity, BOCR, v1/v2, and judgment-method axes;
+      write plan.yaml; render HTML brief for review; apply only after confirmation.
+    targets: [cursor, claude, chatgpt, generic]
+    path: design-decision-model

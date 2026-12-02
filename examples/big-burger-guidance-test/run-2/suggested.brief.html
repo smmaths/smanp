@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Hamburger chain market-share design plan (agent suggestion)</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#5c5c5c; --line:#d8d8d8; --accent:#0b6e4f; --paper:#fafafa; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper);
+         margin: 0; padding: 2rem; line-height: 1.45; max-width: 920px; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.75rem; border-bottom: 1px solid var(--line); padding-bottom: .25rem; }
+  .muted { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0; }
+  .chip { background: #e8f5f0; color: var(--accent); border-radius: 999px; padding: .25rem .7rem;
+           font-size: .8rem; font-weight: 650; }
+  .callout { background: #fff8e6; border: 1px solid #f0d78c; padding: .75rem 1rem; border-radius: 8px; }
+  .check { display: block; margin: .35rem 0; }
+  details { margin: .5rem 0; }
+  button { background: var(--accent); color: #fff; border: none; border-radius: 8px;
+            padding: .55rem 1rem; font-weight: 650; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid var(--line); padding: .35rem .5rem; text-align: left; font-size: .9rem; }
+  pre { background: #fff; border: 1px solid var(--line); padding: .75rem; overflow: auto; font-size: .8rem; }
+</style>
+</head>
+<body>
+  <h1>Hamburger chain market-share design plan (agent suggestion)</h1>
+  <p class="muted">Pattern <code>influence-network</code> · Decision
+     <strong>Big Burger Guidance Test</strong></p>
+  <div class="chips">
+    <span class="chip">form: dense_network</span>
+    <span class="chip">feedback: alternatives feed back</span>
+    <span class="chip">merits: none</span>
+    <span class="chip">mode: v1</span>
+    <span class="chip">judgments: pairwise</span>
+  </div>
+  
+
+  <h2>1. Framework and rationale</h2>
+  <p>The context document asks for one rich influence network with chains feeding back into customers and marketing, and forbids BOCR. Stepped up from hierarchy to dense_network because peer theme influence is requested and the brief asks for a richly connected network. Feedback is alternative, not none. Merits stay none. Mode stays v1: this plan has no subnets, and v1 is the stored rule if one is added later. Pairwise stays the default, with a ratings override where the competitor set is large.
+</p>
+  <p>Subfactors follow the context themes. Two extras are proposals for review: Loyalty Programs under Marketing Mix, and Mobile Ordering under Traits. The connection list is a sample. Apply will build only those edges until a full list is supplied.
+</p>
+  <h3>Influence sketch</h3><pre>Sources used: examples/big-burger-guidance-test/decision-context.md (only context document provided).
+Customer Group, Marketing Mix, Contemporary Issues, Public Health, Traits,
+Indirect Competitors, and Time Horizon influence the three chains.
+The chains influence Customer Group and Marketing Mix (alternative feedback).
+Outer dependence among marketing, traits, issues, health, competitors, and time.
+Customer Group has no inner dependence. Other clusters may.
+Link list in this plan: SAMPLE of that sketch, not the full wiring.
+Full edge list is not attached; do not invent one.
+</pre>
+  
+  <h3>Rejected alternatives</h3>
+  <ul><li>model_form=hierarchy (peer influence and alternative feedback are requested)</li><li>model_form=sparse_network (context asks for a richly connected network)</li><li>control_merits=bcr or bocr (forbidden by the context document)</li><li>feedback=none (chains influence customer and marketing perceptions)</li></ul>
+
+  <h2>2. Framework details</h2>
+  <p></p>
+  <h3>Alternatives</h3>
+  <ul><li><strong>McDonald&#x27;s</strong> </li><li><strong>Burger King</strong> </li><li><strong>Wendy&#x27;s</strong> </li></ul>
+  <h3>Judgment overrides</h3>
+  <table><thead><tr><th>Scope</th><th>Method</th><th>Rationale</th></tr></thead>
+  <tbody><tr><td>indirect competitors versus a single trait</td><td>ratings</td><td>Seven cuisine options make pairwise heavy; ratings stay usable.</td></tr></tbody></table>
+  <h3>Suggested analyses</h3>
+  <ul><li>structure_summary</li><li>node_sensitivity</li><li>rank_stability</li></ul>
+  <details><summary>Networks (raw)</summary>
+  <pre>[
+  {
+    &quot;id&quot;: &quot;root&quot;,
+    &quot;name&quot;: &quot;root&quot;,
+    &quot;clusters&quot;: [
+      {
+        &quot;name&quot;: &quot;Customer Group&quot;,
+        &quot;nodes&quot;: [
+          &quot;White Collar&quot;,
+          &quot;Blue Collar&quot;,
+          &quot;Student&quot;,
+          &quot;Family&quot;
+        ]
+      },
+      {
+        &quot;name&quot;: &quot;Marketing Mix&quot;,
+        &quot;nodes&quot;: [
+          &quot;Price&quot;,
+          &quot;Product&quot;,
+          &quot;Location&quot;,
+          &quot;Deals&quot;,
+          &quot;Loyalty Programs&quot;
+        ]
+      },
+      {
+        &quot;name&quot;: &quot;Contemporary Issues&quot;,
+        &quot;nodes&quot;: [
+          &quot;Nutrition&quot;,
+          &quot;Recycling&quot;,
+          &quot;Waste Disposal&quot;,
+          &quot;Over Packaging&quot;
+        ]
+      },
+      {
+        &quot;name&quot;: &quot;Public Health&quot;,
+        &quot;nodes&quot;: [
+          &quot;Personnel&quot;,
+          &quot;Food&quot;,
+          &quot;Site&quot;
+        ]
+      },
+      {
+        &quot;name&quot;: &quot;Traits&quot;,
+        &quot;nodes&quot;: [
+          &quot;Speed of Service&quot;,
+          &quot;Seating&quot;,
+          &quot;Parking&quot;,
+          &quot;Delivery&quot;,
+          &quot;Drive Through&quot;,
+          &quot;Mobile Ordering&quot;
+        ]
+      },
+      {
+        &quot;name&quot;: &quot;Indirect Competitors&quot;,
+        &quot;nodes&quot;: [
+          &quot;Subs&quot;,
+          &quot;Chicken&quot;,
+          &quot;Pizza&quot;,
+          &quot;Mexican&quot;,
+          &quot;Chinese&quot;,
+          &quot;Steak&quot;,
+          &quot;Diners&quot;
+        ]
+      },
+      {
+        &quot;name&quot;: &quot;Time Horizon&quot;,
+        &quot;nodes&quot;: [
+          &quot;Short Term&quot;,
+          &quot;Medium Term&quot;
+        ]
+      }
+    ],
+    &quot;connections&quot;: [
+      {
+        &quot;source&quot;: &quot;McDonald&#x27;s&quot;,
+        &quot;dest&quot;: &quot;White Collar&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Burger King&quot;,
+        &quot;dest&quot;: &quot;White Collar&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Wendy&#x27;s&quot;,
+        &quot;dest&quot;: &quot;White Collar&quot;
+      },
+      {
+        &quot;source&quot;: &quot;McDonald&#x27;s&quot;,
+        &quot;dest&quot;: &quot;Price&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Burger King&quot;,
+        &quot;dest&quot;: &quot;Price&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Wendy&#x27;s&quot;,
+        &quot;dest&quot;: &quot;Price&quot;
+      },
+      {
+        &quot;source&quot;: &quot;White Collar&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Family&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Price&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Product&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Deals&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Price&quot;,
+        &quot;dest&quot;: &quot;Burger King&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Product&quot;,
+        &quot;dest&quot;: &quot;Burger King&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Deals&quot;,
+        &quot;dest&quot;: &quot;Burger King&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Price&quot;,
+        &quot;dest&quot;: &quot;Wendy&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Product&quot;,
+        &quot;dest&quot;: &quot;Wendy&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Deals&quot;,
+        &quot;dest&quot;: &quot;Wendy&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Nutrition&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Nutrition&quot;,
+        &quot;dest&quot;: &quot;Burger King&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Nutrition&quot;,
+        &quot;dest&quot;: &quot;Wendy&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Speed of Service&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Drive Through&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Speed of Service&quot;,
+        &quot;dest&quot;: &quot;Burger King&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Drive Through&quot;,
+        &quot;dest&quot;: &quot;Burger King&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Speed of Service&quot;,
+        &quot;dest&quot;: &quot;Wendy&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Drive Through&quot;,
+        &quot;dest&quot;: &quot;Wendy&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Short Term&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Medium Term&quot;,
+        &quot;dest&quot;: &quot;McDonald&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Short Term&quot;,
+        &quot;dest&quot;: &quot;Burger King&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Medium Term&quot;,
+        &quot;dest&quot;: &quot;Burger King&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Short Term&quot;,
+        &quot;dest&quot;: &quot;Wendy&#x27;s&quot;
+      },
+      {
+        &quot;source&quot;: &quot;Medium Term&quot;,
+        &quot;dest&quot;: &quot;Wendy&#x27;s&quot;
+      }
+    ],
+    &quot;discussion&quot;: &quot;Sample links only. Not the full influence sketch.&quot;
+  }
+]</pre></details>
+  <details><summary>Synthesizer</summary>
+  <pre>{}</pre></details>
+
+  <h2>3. Default view points</h2>
+  <p class="muted">Uncheck to exclude before export / apply.</p>
+  <label class='check'><input type='checkbox' data-kind='vp' data-name='Default' checked/> <strong>Default</strong> — primary: Balanced market-share baseline</label><label class='check'><input type='checkbox' data-kind='vp' data-name='Marketing Director' checked/> <strong>Marketing Director</strong> — brand: Price, product, deals, location, campaigns</label><label class='check'><input type='checkbox' data-kind='vp' data-name='Operations Manager' checked/> <strong>Operations Manager</strong> — operations: Speed, drive-through, staffing, site</label><label class='check'><input type='checkbox' data-kind='vp' data-name='Franchisee' checked/> <strong>Franchisee</strong> — unit: Unit economics, local competition, short-term horizon</label><label class='check'><input type='checkbox' data-kind='vp' data-name='Consumer Advocate' checked/> <strong>Consumer Advocate</strong> — shopper: Nutrition, packaging, family and student segments</label><label class='check'><input type='checkbox' data-kind='vp' data-name='Public Health Expert' checked/> <strong>Public Health Expert</strong> — health: Food, personnel, site hygiene</label><label class='check'><input type='checkbox' data-kind='vp' data-name='Sustainability Officer' checked/> <strong>Sustainability Officer</strong> — environment: Recycling, waste, over-packaging</label><label class='check'><input type='checkbox' data-kind='vp' data-name='Foodie' checked/> <strong>Foodie</strong> — experience: Product experience and occasion-stealing cuisines</label><label class='check'><input type='checkbox' data-kind='vp' data-name='Customizer' checked/> <strong>Customizer</strong> — digital: Delivery, deals, and personalization</label>
+
+  <h2>4. Attachments</h2>
+  <label class='check'><input type='checkbox' data-kind='att' data-title='Decision context' checked/> <strong>Decision context</strong> (path: examples/big-burger-guidance-test/decision-context.md)</label>
+
+  <p style="margin-top:1.5rem">
+    <button type="button" id="dl">Download edited plan.json</button>
+  </p>
+  <p class="muted">Canonical build input is the plan file. After review, run
+    <code>smanp apply-plan</code> on the confirmed plan.</p>
+
+<script type="application/json" id="plan">{
+  "meta": {
+    "title": "Hamburger chain market-share design plan (agent suggestion)",
+    "decision_name": "Big Burger Guidance Test",
+    "pattern_id": "influence-network",
+    "created": "2026-04-02"
+  },
+  "framework": {
+    "model_form": "dense_network",
+    "feedback": "alternative",
+    "control_merits": "none",
+    "subnetwork_mode": "v1",
+    "default_judgment_method": "pairwise",
+    "judgment_overrides": [
+      {
+        "scope": "indirect competitors versus a single trait",
+        "method": "ratings",
+        "rationale": "Seven cuisine options make pairwise heavy; ratings stay usable."
+      }
+    ],
+    "influence_sketch": "Sources used: examples/big-burger-guidance-test/decision-context.md (only context document provided).\nCustomer Group, Marketing Mix, Contemporary Issues, Public Health, Traits,\nIndirect Competitors, and Time Horizon influence the three chains.\nThe chains influence Customer Group and Marketing Mix (alternative feedback).\nOuter dependence among marketing, traits, issues, health, competitors, and time.\nCustomer Group has no inner dependence. Other clusters may.\nLink list in this plan: SAMPLE of that sketch, not the full wiring.\nFull edge list is not attached; do not invent one.\n",
+    "rationale": "The context document asks for one rich influence network with chains feeding back into customers and marketing, and forbids BOCR. Stepped up from hierarchy to dense_network because peer theme influence is requested and the brief asks for a richly connected network. Feedback is alternative, not none. Merits stay none. Mode stays v1: this plan has no subnets, and v1 is the stored rule if one is added later. Pairwise stays the default, with a ratings override where the competitor set is large.\n",
+    "rejected_alternatives": [
+      "model_form=hierarchy (peer influence and alternative feedback are requested)",
+      "model_form=sparse_network (context asks for a richly connected network)",
+      "control_merits=bcr or bocr (forbidden by the context document)",
+      "feedback=none (chains influence customer and marketing perceptions)"
+    ],
+    "discussion": "Subfactors follow the context themes. Two extras are proposals for review: Loyalty Programs under Marketing Mix, and Mobile Ordering under Traits. The connection list is a sample. Apply will build only those edges until a full list is supplied.\n"
+  },
+  "structure": {
+    "context_markdown": "Estimate relative market share among McDonald's, Burger King, and Wendy's.\nSource: examples/big-burger-guidance-test/decision-context.md.\n",
+    "alternatives": [
+      {
+        "name": "McDonald's"
+      },
+      {
+        "name": "Burger King"
+      },
+      {
+        "name": "Wendy's"
+      }
+    ],
+    "networks": [
+      {
+        "id": "root",
+        "name": "root",
+        "clusters": [
+          {
+            "name": "Customer Group",
+            "nodes": [
+              "White Collar",
+              "Blue Collar",
+              "Student",
+              "Family"
+            ]
+          },
+          {
+            "name": "Marketing Mix",
+            "nodes": [
+              "Price",
+              "Product",
+              "Location",
+              "Deals",
+              "Loyalty Programs"
+            ]
+          },
+          {
+            "name": "Contemporary Issues",
+            "nodes": [
+              "Nutrition",
+              "Recycling",
+              "Waste Disposal",
+              "Over Packaging"
+            ]
+          },
+          {
+            "name": "Public Health",
+            "nodes": [
+              "Personnel",
+              "Food",
+              "Site"
+            ]
+          },
+          {
+            "name": "Traits",
+            "nodes": [
+              "Speed of Service",
+              "Seating",
+              "Parking",
+              "Delivery",
+              "Drive Through",
+              "Mobile Ordering"
+            ]
+          },
+          {
+            "name": "Indirect Competitors",
+            "nodes": [
+              "Subs",
+              "Chicken",
+              "Pizza",
+              "Mexican",
+              "Chinese",
+              "Steak",
+              "Diners"
+            ]
+          },
+          {
+            "name": "Time Horizon",
+            "nodes": [
+              "Short Term",
+              "Medium Term"
+            ]
+          }
+        ],
+        "connections": [
+          {
+            "source": "McDonald's",
+            "dest": "White Collar"
+          },
+          {
+            "source": "Burger King",
+            "dest": "White Collar"
+          },
+          {
+            "source": "Wendy's",
+            "dest": "White Collar"
+          },
+          {
+            "source": "McDonald's",
+            "dest": "Price"
+          },
+          {
+            "source": "Burger King",
+            "dest": "Price"
+          },
+          {
+            "source": "Wendy's",
+            "dest": "Price"
+          },
+          {
+            "source": "White Collar",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Family",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Price",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Product",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Deals",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Price",
+            "dest": "Burger King"
+          },
+          {
+            "source": "Product",
+            "dest": "Burger King"
+          },
+          {
+            "source": "Deals",
+            "dest": "Burger King"
+          },
+          {
+            "source": "Price",
+            "dest": "Wendy's"
+          },
+          {
+            "source": "Product",
+            "dest": "Wendy's"
+          },
+          {
+            "source": "Deals",
+            "dest": "Wendy's"
+          },
+          {
+            "source": "Nutrition",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Nutrition",
+            "dest": "Burger King"
+          },
+          {
+            "source": "Nutrition",
+            "dest": "Wendy's"
+          },
+          {
+            "source": "Speed of Service",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Drive Through",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Speed of Service",
+            "dest": "Burger King"
+          },
+          {
+            "source": "Drive Through",
+            "dest": "Burger King"
+          },
+          {
+            "source": "Speed of Service",
+            "dest": "Wendy's"
+          },
+          {
+            "source": "Drive Through",
+            "dest": "Wendy's"
+          },
+          {
+            "source": "Short Term",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Medium Term",
+            "dest": "McDonald's"
+          },
+          {
+            "source": "Short Term",
+            "dest": "Burger King"
+          },
+          {
+            "source": "Medium Term",
+            "dest": "Burger King"
+          },
+          {
+            "source": "Short Term",
+            "dest": "Wendy's"
+          },
+          {
+            "source": "Medium Term",
+            "dest": "Wendy's"
+          }
+        ],
+        "discussion": "Sample links only. Not the full influence sketch."
+      }
+    ],
+    "suggested_analyses": [
+      "structure_summary",
+      "node_sensitivity",
+      "rank_stability"
+    ]
+  },
+  "view_points": [
+    {
+      "name": "Default",
+      "role": "primary",
+      "description": "Balanced market-share baseline",
+      "include_by_default": true
+    },
+    {
+      "name": "Marketing Director",
+      "role": "brand",
+      "description": "Price, product, deals, location, campaigns",
+      "include_by_default": true
+    },
+    {
+      "name": "Operations Manager",
+      "role": "operations",
+      "description": "Speed, drive-through, staffing, site",
+      "include_by_default": true
+    },
+    {
+      "name": "Franchisee",
+      "role": "unit",
+      "description": "Unit economics, local competition, short-term horizon",
+      "include_by_default": true
+    },
+    {
+      "name": "Consumer Advocate",
+      "role": "shopper",
+      "description": "Nutrition, packaging, family and student segments",
+      "include_by_default": true
+    },
+    {
+      "name": "Public Health Expert",
+      "role": "health",
+      "description": "Food, personnel, site hygiene",
+      "include_by_default": true
+    },
+    {
+      "name": "Sustainability Officer",
+      "role": "environment",
+      "description": "Recycling, waste, over-packaging",
+      "include_by_default": true
+    },
+    {
+      "name": "Foodie",
+      "role": "experience",
+      "description": "Product experience and occasion-stealing cuisines",
+      "include_by_default": true
+    },
+    {
+      "name": "Customizer",
+      "role": "digital",
+      "description": "Delivery, deals, and personalization",
+      "include_by_default": true
+    }
+  ],
+  "attachments": [
+    {
+      "title": "Decision context",
+      "role": "setup",
+      "source": {
+        "kind": "path",
+        "value": "examples/big-burger-guidance-test/decision-context.md"
+      },
+      "owner": "model",
+      "required": true,
+      "include_by_default": true
+    }
+  ]
+}</script>
+<script>
+const original = JSON.parse("{\n  \"meta\": {\n    \"title\": \"Hamburger chain market-share design plan (agent suggestion)\",\n    \"decision_name\": \"Big Burger Guidance Test\",\n    \"pattern_id\": \"influence-network\",\n    \"created\": \"2026-04-02\"\n  },\n  \"framework\": {\n    \"model_form\": \"dense_network\",\n    \"feedback\": \"alternative\",\n    \"control_merits\": \"none\",\n    \"subnetwork_mode\": \"v1\",\n    \"default_judgment_method\": \"pairwise\",\n    \"judgment_overrides\": [\n      {\n        \"scope\": \"indirect competitors versus a single trait\",\n        \"method\": \"ratings\",\n        \"rationale\": \"Seven cuisine options make pairwise heavy; ratings stay usable.\"\n      }\n    ],\n    \"influence_sketch\": \"Sources used: examples/big-burger-guidance-test/decision-context.md (only context document provided).\\nCustomer Group, Marketing Mix, Contemporary Issues, Public Health, Traits,\\nIndirect Competitors, and Time Horizon influence the three chains.\\nThe chains influence Customer Group and Marketing Mix (alternative feedback).\\nOuter dependence among marketing, traits, issues, health, competitors, and time.\\nCustomer Group has no inner dependence. Other clusters may.\\nLink list in this plan: SAMPLE of that sketch, not the full wiring.\\nFull edge list is not attached; do not invent one.\\n\",\n    \"rationale\": \"The context document asks for one rich influence network with chains feeding back into customers and marketing, and forbids BOCR. Stepped up from hierarchy to dense_network because peer theme influence is requested and the brief asks for a richly connected network. Feedback is alternative, not none. Merits stay none. Mode stays v1: this plan has no subnets, and v1 is the stored rule if one is added later. Pairwise stays the default, with a ratings override where the competitor set is large.\\n\",\n    \"rejected_alternatives\": [\n      \"model_form=hierarchy (peer influence and alternative feedback are requested)\",\n      \"model_form=sparse_network (context asks for a richly connected network)\",\n      \"control_merits=bcr or bocr (forbidden by the context document)\",\n      \"feedback=none (chains influence customer and marketing perceptions)\"\n    ],\n    \"discussion\": \"Subfactors follow the context themes. Two extras are proposals for review: Loyalty Programs under Marketing Mix, and Mobile Ordering under Traits. The connection list is a sample. Apply will build only those edges until a full list is supplied.\\n\"\n  },\n  \"structure\": {\n    \"context_markdown\": \"Estimate relative market share among McDonald's, Burger King, and Wendy's.\\nSource: examples/big-burger-guidance-test/decision-context.md.\\n\",\n    \"alternatives\": [\n      {\n        \"name\": \"McDonald's\"\n      },\n      {\n        \"name\": \"Burger King\"\n      },\n      {\n        \"name\": \"Wendy's\"\n      }\n    ],\n    \"networks\": [\n      {\n        \"id\": \"root\",\n        \"name\": \"root\",\n        \"clusters\": [\n          {\n            \"name\": \"Customer Group\",\n            \"nodes\": [\n              \"White Collar\",\n              \"Blue Collar\",\n              \"Student\",\n              \"Family\"\n            ]\n          },\n          {\n            \"name\": \"Marketing Mix\",\n            \"nodes\": [\n              \"Price\",\n              \"Product\",\n              \"Location\",\n              \"Deals\",\n              \"Loyalty Programs\"\n            ]\n          },\n          {\n            \"name\": \"Contemporary Issues\",\n            \"nodes\": [\n              \"Nutrition\",\n              \"Recycling\",\n              \"Waste Disposal\",\n              \"Over Packaging\"\n            ]\n          },\n          {\n            \"name\": \"Public Health\",\n            \"nodes\": [\n              \"Personnel\",\n              \"Food\",\n              \"Site\"\n            ]\n          },\n          {\n            \"name\": \"Traits\",\n            \"nodes\": [\n              \"Speed of Service\",\n              \"Seating\",\n              \"Parking\",\n              \"Delivery\",\n              \"Drive Through\",\n              \"Mobile Ordering\"\n            ]\n          },\n          {\n            \"name\": \"Indirect Competitors\",\n            \"nodes\": [\n              \"Subs\",\n              \"Chicken\",\n              \"Pizza\",\n              \"Mexican\",\n              \"Chinese\",\n              \"Steak\",\n              \"Diners\"\n            ]\n          },\n          {\n            \"name\": \"Time Horizon\",\n            \"nodes\": [\n              \"Short Term\",\n              \"Medium Term\"\n            ]\n          }\n        ],\n        \"connections\": [\n          {\n            \"source\": \"McDonald's\",\n            \"dest\": \"White Collar\"\n          },\n          {\n            \"source\": \"Burger King\",\n            \"dest\": \"White Collar\"\n          },\n          {\n            \"source\": \"Wendy's\",\n            \"dest\": \"White Collar\"\n          },\n          {\n            \"source\": \"McDonald's\",\n            \"dest\": \"Price\"\n          },\n          {\n            \"source\": \"Burger King\",\n            \"dest\": \"Price\"\n          },\n          {\n            \"source\": \"Wendy's\",\n            \"dest\": \"Price\"\n          },\n          {\n            \"source\": \"White Collar\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Family\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Price\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Product\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Deals\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Price\",\n            \"dest\": \"Burger King\"\n          },\n          {\n            \"source\": \"Product\",\n            \"dest\": \"Burger King\"\n          },\n          {\n            \"source\": \"Deals\",\n            \"dest\": \"Burger King\"\n          },\n          {\n            \"source\": \"Price\",\n            \"dest\": \"Wendy's\"\n          },\n          {\n            \"source\": \"Product\",\n            \"dest\": \"Wendy's\"\n          },\n          {\n            \"source\": \"Deals\",\n            \"dest\": \"Wendy's\"\n          },\n          {\n            \"source\": \"Nutrition\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Nutrition\",\n            \"dest\": \"Burger King\"\n          },\n          {\n            \"source\": \"Nutrition\",\n            \"dest\": \"Wendy's\"\n          },\n          {\n            \"source\": \"Speed of Service\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Drive Through\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Speed of Service\",\n            \"dest\": \"Burger King\"\n          },\n          {\n            \"source\": \"Drive Through\",\n            \"dest\": \"Burger King\"\n          },\n          {\n            \"source\": \"Speed of Service\",\n            \"dest\": \"Wendy's\"\n          },\n          {\n            \"source\": \"Drive Through\",\n            \"dest\": \"Wendy's\"\n          },\n          {\n            \"source\": \"Short Term\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Medium Term\",\n            \"dest\": \"McDonald's\"\n          },\n          {\n            \"source\": \"Short Term\",\n            \"dest\": \"Burger King\"\n          },\n          {\n            \"source\": \"Medium Term\",\n            \"dest\": \"Burger King\"\n          },\n          {\n            \"source\": \"Short Term\",\n            \"dest\": \"Wendy's\"\n          },\n          {\n            \"source\": \"Medium Term\",\n            \"dest\": \"Wendy's\"\n          }\n        ],\n        \"discussion\": \"Sample links only. Not the full influence sketch.\"\n      }\n    ],\n    \"suggested_analyses\": [\n      \"structure_summary\",\n      \"node_sensitivity\",\n      \"rank_stability\"\n    ]\n  },\n  \"view_points\": [\n    {\n      \"name\": \"Default\",\n      \"role\": \"primary\",\n      \"description\": \"Balanced market-share baseline\",\n      \"include_by_default\": true\n    },\n    {\n      \"name\": \"Marketing Director\",\n      \"role\": \"brand\",\n      \"description\": \"Price, product, deals, location, campaigns\",\n      \"include_by_default\": true\n    },\n    {\n      \"name\": \"Operations Manager\",\n      \"role\": \"operations\",\n      \"description\": \"Speed, drive-through, staffing, site\",\n      \"include_by_default\": true\n    },\n    {\n      \"name\": \"Franchisee\",\n      \"role\": \"unit\",\n      \"description\": \"Unit economics, local competition, short-term horizon\",\n      \"include_by_default\": true\n    },\n    {\n      \"name\": \"Consumer Advocate\",\n      \"role\": \"shopper\",\n      \"description\": \"Nutrition, packaging, family and student segments\",\n      \"include_by_default\": true\n    },\n    {\n      \"name\": \"Public Health Expert\",\n      \"role\": \"health\",\n      \"description\": \"Food, personnel, site hygiene\",\n      \"include_by_default\": true\n    },\n    {\n      \"name\": \"Sustainability Officer\",\n      \"role\": \"environment\",\n      \"description\": \"Recycling, waste, over-packaging\",\n      \"include_by_default\": true\n    },\n    {\n      \"name\": \"Foodie\",\n      \"role\": \"experience\",\n      \"description\": \"Product experience and occasion-stealing cuisines\",\n      \"include_by_default\": true\n    },\n    {\n      \"name\": \"Customizer\",\n      \"role\": \"digital\",\n      \"description\": \"Delivery, deals, and personalization\",\n      \"include_by_default\": true\n    }\n  ],\n  \"attachments\": [\n    {\n      \"title\": \"Decision context\",\n      \"role\": \"setup\",\n      \"source\": {\n        \"kind\": \"path\",\n        \"value\": \"examples/big-burger-guidance-test/decision-context.md\"\n      },\n      \"owner\": \"model\",\n      \"required\": true,\n      \"include_by_default\": true\n    }\n  ]\n}");
+document.getElementById('dl').onclick = () => {
+  const plan = JSON.parse(JSON.stringify(original));
+  const vpChecked = new Set([...document.querySelectorAll("input[data-kind=vp]:checked")]
+    .map(el => el.getAttribute('data-name')));
+  const attChecked = new Set([...document.querySelectorAll("input[data-kind=att]:checked")]
+    .map(el => el.getAttribute('data-title')));
+  (plan.view_points || []).forEach(v => {
+    v.include_by_default = vpChecked.has(v.name);
+  });
+  (plan.attachments || []).forEach(a => {
+    a.include_by_default = attChecked.has(a.title);
+  });
+  const blob = new Blob([JSON.stringify(plan, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (plan.meta && plan.meta.decision_name ? plan.meta.decision_name : 'plan')
+    .replace(/\s+/g, '-') + '-confirmed.json';
+  a.click();
+};
+</script>
+</body>
+</html>

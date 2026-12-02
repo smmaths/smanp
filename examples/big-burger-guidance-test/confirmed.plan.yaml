@@ -1,0 +1,278 @@
+meta:
+  title: Hamburger chain market-share plan (human-confirmed)
+  decision_name: Big Burger Guidance Test
+  pattern_id: influence-network
+  created: '2026-04-02'
+framework:
+  model_form: dense_network
+  feedback: alternative
+  control_merits: none
+  subnetwork_mode: v1
+  default_judgment_method: pairwise
+  judgment_overrides:
+  - scope: large indirect-competitor sets vs a trait
+    method: ratings
+    rationale: Pairwise among 7+ cuisine options explodes; ratings keep load manageable.
+  influence_sketch: 'Themes influencing Alternatives (share): Customer Group, Marketing
+    Mix, Contemporary Issues,
+
+    Public Health, Traits, Indirect Competitors, Time Horizon.
+
+    Alternatives influencing Customer Group and Marketing Mix (brand presence / feedback).
+
+    Outer dependence among Marketing, Traits, Issues, Health, Competitors, Time.
+
+    Customer Group: no inner dependence among segments.
+
+    Other clusters: selective inner dependence allowed (e.g. Traits, Marketing Mix).
+
+    '
+  rationale: 'Decision context asks for a single rich influence network with alternative
+    feedback, not BOCR. Stepped up from hierarchy because peer theme influence and
+    chain→segment feedback are explicit. Dense rather than sparse because themes are
+    meant to interact broadly for market-share prediction. Defaults kept for merits=none,
+    mode=v1 (no subnets), pairwise with a ratings override for large competitor sets.
+
+    '
+  rejected_alternatives:
+  - model_form=hierarchy (peer influence and alt feedback required)
+  - model_form=sparse_network (context asks for richly connected themes)
+  - control_merits=bcr/bocr (explicitly out of scope)
+  - subnetwork_mode=v2 (no connection-local subnet need stated)
+  - feedback=none (chains feed customer/marketing perceptions)
+  - Marketing Mix includes Loyalty Programs (agent elaboration rejected)
+  - Traits includes Mobile Ordering (agent elaboration rejected)
+  discussion: Human review removed Loyalty Programs and Mobile Ordering to match classic
+    Big Burger factors. Starter links retained for apply; densify from classic edge
+    list after apply. All view points kept.
+structure:
+  context_markdown: 'Estimate relative market share among McDonald''s, Burger King,
+    and Wendy''s from
+
+    influence among customer segments, marketing mix, contemporary issues, public
+    health,
+
+    service traits, indirect competitors, and time horizon. See decision-context.md.
+
+    '
+  alternatives:
+  - name: McDonald's
+  - name: Burger King
+  - name: Wendy's
+  networks:
+  - id: root
+    name: root
+    clusters:
+    - name: Customer Group
+      nodes:
+      - White Collar
+      - Blue Collar
+      - Student
+      - Family
+      discussion: No inner dependence among segments.
+    - name: Marketing Mix
+      nodes:
+      - Price
+      - Product
+      - Location
+      - Deals
+    - name: Contemporary Issues
+      nodes:
+      - Nutrition
+      - Recycling
+      - Waste Disposal
+      - Over Packaging
+    - name: Public Health
+      nodes:
+      - Personnel
+      - Food
+      - Site
+    - name: Traits
+      nodes:
+      - Speed of Service
+      - Seating
+      - Parking
+      - Delivery
+      - Drive Through
+    - name: Indirect Competitors
+      nodes:
+      - Subs
+      - Chicken
+      - Pizza
+      - Mexican
+      - Chinese
+      - Steak
+      - Diners
+    - name: Time Horizon
+      nodes:
+      - Short Term
+      - Medium Term
+    connections:
+    - source: McDonald's
+      dest: White Collar
+    - source: Burger King
+      dest: White Collar
+    - source: Wendy's
+      dest: White Collar
+    - source: McDonald's
+      dest: Price
+    - source: Burger King
+      dest: Price
+    - source: Wendy's
+      dest: Price
+    - source: White Collar
+      dest: McDonald's
+    - source: Blue Collar
+      dest: McDonald's
+    - source: Student
+      dest: McDonald's
+    - source: Family
+      dest: McDonald's
+    - source: White Collar
+      dest: Burger King
+    - source: Blue Collar
+      dest: Burger King
+    - source: Student
+      dest: Burger King
+    - source: Family
+      dest: Burger King
+    - source: White Collar
+      dest: Wendy's
+    - source: Blue Collar
+      dest: Wendy's
+    - source: Student
+      dest: Wendy's
+    - source: Family
+      dest: Wendy's
+    - source: Price
+      dest: McDonald's
+    - source: Product
+      dest: McDonald's
+    - source: Location
+      dest: McDonald's
+    - source: Deals
+      dest: McDonald's
+    - source: Price
+      dest: Burger King
+    - source: Product
+      dest: Burger King
+    - source: Location
+      dest: Burger King
+    - source: Deals
+      dest: Burger King
+    - source: Price
+      dest: Wendy's
+    - source: Product
+      dest: Wendy's
+    - source: Location
+      dest: Wendy's
+    - source: Deals
+      dest: Wendy's
+    - source: Nutrition
+      dest: McDonald's
+    - source: Nutrition
+      dest: Burger King
+    - source: Nutrition
+      dest: Wendy's
+    - source: Speed of Service
+      dest: McDonald's
+    - source: Drive Through
+      dest: McDonald's
+    - source: Speed of Service
+      dest: Burger King
+    - source: Drive Through
+      dest: Burger King
+    - source: Speed of Service
+      dest: Wendy's
+    - source: Drive Through
+      dest: Wendy's
+    - source: Short Term
+      dest: McDonald's
+    - source: Medium Term
+      dest: McDonald's
+    - source: Short Term
+      dest: Burger King
+    - source: Medium Term
+      dest: Burger King
+    - source: Short Term
+      dest: Wendy's
+    - source: Medium Term
+      dest: Wendy's
+    - source: Subs
+      dest: McDonald's
+    - source: Chicken
+      dest: McDonald's
+    - source: Pizza
+      dest: McDonald's
+    - source: Subs
+      dest: Burger King
+    - source: Chicken
+      dest: Burger King
+    - source: Pizza
+      dest: Burger King
+    - source: Subs
+      dest: Wendy's
+    - source: Chicken
+      dest: Wendy's
+    - source: Pizza
+      dest: Wendy's
+    discussion: Classic node set after human trim. After apply, densify via big-burger-connections.json
+      before judgment copy / synthesize.
+  suggested_analyses:
+  - structure_summary
+  - node_sensitivity
+  - rank_stability
+view_points:
+- name: Default
+  role: primary
+  description: Balanced market-share baseline
+  include_by_default: true
+- name: Marketing Director
+  role: brand
+  description: Emphasizes price, product, deals, location, campaigns
+  include_by_default: true
+- name: Operations Manager
+  role: operations
+  description: Emphasizes speed, drive-through, staffing, site
+  include_by_default: true
+- name: Franchisee
+  role: unit
+  description: Unit economics, local competition, short-term horizon
+  include_by_default: true
+- name: Consumer Advocate
+  role: shopper
+  description: Nutrition, packaging, family/student segments
+  include_by_default: true
+- name: Public Health Expert
+  role: health
+  description: Food, personnel, site hygiene
+  include_by_default: true
+- name: Sustainability Officer
+  role: environment
+  description: Recycling, waste, over-packaging
+  include_by_default: true
+- name: Foodie
+  role: experience
+  description: Product experience and occasion-stealing cuisines
+  include_by_default: true
+- name: Customizer
+  role: digital
+  description: Delivery, deals, and personalization emphasis (no separate mobile node)
+  include_by_default: true
+attachments:
+- title: Decision context
+  role: setup
+  source:
+    kind: path
+    value: examples/big-burger-guidance-test/decision-context.md
+  owner: model
+  required: true
+  include_by_default: true
+- title: Classic Big Burger edge list (optional densify)
+  role: background
+  source:
+    kind: path
+    value: agent-instructions/big-burger-connections.json
+  owner: model
+  required: false
+  include_by_default: true
