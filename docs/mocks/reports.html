@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SMAnp mock · Reports</title>
+  <style>
+    :root {
+      --bg: #f7f6f3;
+      --ink: #1d2430;
+      --muted: #6e675f;
+      --line: #e2ddd4;
+      --rail: #1d2430;
+      --rail-muted: #c9c3b8;
+      --teal: #0e6b56;
+      --teal-soft: #e4f2ed;
+      --white: #ffffff;
+      --warn: #8a5a12;
+      --warn-bg: #f6edd9;
+      --warn-line: #e5d5b0;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+    }
+    body { display: flex; flex-direction: column; min-height: 100%; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    .reviewer {
+      background: #eef3f8;
+      border-bottom: 1px solid #d5dee8;
+      padding: 8px 14px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .reviewer strong { font-weight: 650; }
+    .reviewer span { color: #3d4a5c; flex: 1 1 280px; }
+    .reviewer button, .btn {
+      border: 1px solid var(--line);
+      background: var(--white);
+      border-radius: 8px;
+      padding: 7px 10px;
+      white-space: nowrap;
+    }
+    .reviewer button:hover, .btn:hover { background: #f3f1eb; }
+    .btn.primary { background: var(--teal); color: #fff; border-color: var(--teal); }
+    .btn.primary:hover { background: #0c5c4a; }
+    .btn.quiet { background: transparent; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+
+    .refresh {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-bottom: 1px solid var(--warn-line);
+      padding: 8px 14px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .refresh[hidden] { display: none; }
+    .refresh strong { color: var(--ink); font-weight: 650; }
+
+    .menubar {
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand { font-weight: 650; }
+    .brand span, .saved { color: var(--muted); font-weight: 500; }
+    .saved.dirty { color: var(--warn); font-weight: 650; }
+    .menu-gap { flex: 1; }
+    .menus { color: var(--muted); display: flex; gap: 12px; }
+
+    .shell { display: flex; flex: 1; min-height: 0; }
+    .rail {
+      width: 84px;
+      background: var(--rail);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .rail-btn {
+      border: none;
+      background: transparent;
+      color: var(--rail-muted);
+      border-radius: 10px;
+      padding: 8px 4px 6px;
+      min-height: 58px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .rail-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .rail-btn .lbl { font-size: 10px; line-height: 1.15; text-align: center; }
+    .rail-btn:hover { background: #2c3544; }
+    .rail-btn.on {
+      background: var(--teal-soft);
+      color: var(--teal);
+      font-weight: 650;
+      box-shadow: inset 0 0 0 1px rgba(14, 107, 86, 0.35);
+    }
+    .rail-spacer { flex: 1; }
+
+    .work { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .subbar {
+      background: var(--white);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+    }
+    .pill.on { background: var(--teal-soft); color: var(--teal); font-weight: 650; }
+
+    .body { flex: 1; display: flex; min-height: 0; }
+    .list-pane {
+      flex: 0 0 270px;
+      border-right: 1px solid var(--line);
+      padding: 14px;
+      overflow: auto;
+      background: var(--bg);
+    }
+    .detail {
+      flex: 1;
+      min-width: 0;
+      padding: 16px 18px 24px;
+      overflow: auto;
+      background: var(--bg);
+    }
+    .viewer {
+      flex: 0 0 380px;
+      border-left: 1px solid var(--line);
+      background: #fbfaf8;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .body.is-expanded .viewer { flex: 1 1 auto; border-left: none; }
+    .body.is-expanded .page { max-width: 860px; margin: 0 auto; min-height: 70vh; }
+    @media (max-width: 1100px) {
+      .body { flex-wrap: wrap; }
+      .list-pane { flex: 1 1 240px; }
+      .detail { flex: 1 1 340px; }
+      .viewer { flex: 1 1 100%; border-left: none; border-top: 1px solid var(--line); }
+      .body.is-expanded { flex-wrap: nowrap; }
+      .body.is-expanded .viewer { border-top: none; }
+    }
+    .viewer header {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .viewer-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .viewer-title strong { flex: 1; min-width: 0; }
+    .viewer header .generated { color: var(--muted); }
+    .viewer header .btn { align-self: flex-start; }
+    .prompt-head {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .prompt-head .text { flex: 1; min-width: 0; }
+    .win-controls { display: flex; gap: 2px; margin-left: 4px; }
+    .win-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1;
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+    .win-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    .win-btn:hover { background: #f0eeea; color: var(--ink); }
+    .viewer header strong, .prompt-head strong { display: block; }
+    .viewer header small, .prompt-head small { color: var(--muted); }
+    .viewer .sheet { padding: 16px; overflow: auto; }
+    .page {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      min-height: 460px;
+      padding: 28px 26px;
+      box-shadow: 0 8px 24px rgba(29, 36, 48, 0.06);
+    }
+    .page h2 { margin: 0 0 8px; font-size: 18px; }
+    .page p { margin: 0 0 8px; }
+    .rule { height: 8px; background: #eeeae4; border-radius: 4px; margin: 8px 0; }
+    .external {
+      margin: 24px 16px;
+      padding: 16px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    .kicker {
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 14px 0 8px;
+    }
+    .kicker:first-child { margin-top: 0; }
+    h1 { margin: 0 0 4px; font-size: 20px; font-weight: 650; }
+    .lead { color: var(--muted); margin: 0 0 12px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .list-head { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 10px; }
+    .list-head .kicker { margin: 0; }
+    .list-toolbar { display: flex; align-items: center; gap: 8px; width: 100%; }
+    .list-toolbar .spacer { flex: 1; min-width: 8px; }
+    .card {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 6px;
+    }
+    .card:hover { background: #f0eeea; }
+    .card.on { background: var(--teal-soft); border-color: rgba(14, 107, 86, 0.28); }
+    .card strong { display: block; font-weight: 650; }
+    .card small { color: var(--muted); }
+    .card .card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card .card-row strong { min-width: 0; }
+    .chip {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 650;
+      background: #eeeae4;
+      color: var(--muted);
+    }
+    .chip.warn { background: var(--warn-bg); color: var(--warn); }
+    .chip.ok { background: var(--teal-soft); color: var(--teal); }
+    .chip.lock { background: #eeeae4; color: var(--muted); }
+
+    .banner-status {
+      border: 1px solid var(--warn-line);
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .banner-status.ok {
+      border-color: #b7d7cc;
+      background: var(--teal-soft);
+      color: var(--teal);
+    }
+    .banner-status b { color: var(--ink); }
+    .banner-status p { margin: 4px 0 8px; }
+    .clocks { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
+
+    .split { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+    .split h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); flex: 1; }
+    .toggle { display: flex; border: 1px solid #cfc8bc; border-radius: 999px; overflow: hidden; background: white; }
+    .toggle button { border: none; background: transparent; padding: 4px 10px; color: var(--muted); }
+    .toggle button.on { background: var(--teal-soft); color: var(--teal); font-weight: 650; }
+
+    .prose, textarea.editor, pre.prompt {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .prose h3 { margin: 0 0 8px; font-size: 16px; }
+    .prose p, .prose li { margin: 0 0 6px; }
+    textarea.editor { width: 100%; min-height: 220px; resize: vertical; }
+    pre.prompt {
+      white-space: pre-wrap;
+      font: 12px/1.45 ui-monospace, "Cascadia Code", monospace;
+      margin: 8px 0 0;
+    }
+    .file {
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--line);
+      background: white;
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .file.on { border-color: #8fbfb0; background: var(--teal-soft); }
+    .file .meta { flex: 1; min-width: 0; }
+    .file small { color: var(--muted); display: block; }
+    .empty {
+      color: var(--muted);
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      background: white;
+    }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
+    .field input { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: white; }
+
+    .other { padding: 28px; color: var(--muted); }
+
+    .scrim {
+      position: fixed;
+      inset: 0;
+      background: rgba(29, 36, 48, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .dialog {
+      width: min(480px, 100%);
+      background: white;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(29, 36, 48, 0.16);
+    }
+    .dialog h2 { margin: 0 0 6px; font-size: 16px; }
+    .dialog p { margin: 0 0 12px; color: var(--muted); }
+    .choice {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 1px solid var(--line);
+      background: white;
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+    }
+    .choice:last-child { margin-bottom: 0; }
+    .choice.on { border-color: #8fbfb0; background: var(--teal-soft); }
+    .choice .card-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .choice .card-row strong { min-width: 0; font-weight: 650; }
+    .tpl-search { margin-bottom: 8px; }
+    .tpl-search input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: white;
+    }
+    .tpl-search input:focus {
+      outline: 2px solid rgba(14, 107, 86, 0.25);
+      border-color: var(--teal);
+    }
+    .tpl-list {
+      max-height: 240px;
+      overflow: auto;
+      margin-bottom: 4px;
+      padding-right: 2px;
+    }
+    .tpl-empty {
+      margin: 0 0 8px;
+      padding: 14px 12px;
+      border-radius: 10px;
+      border: 1px dashed var(--line);
+      color: var(--muted);
+      text-align: center;
+    }
+    .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="reviewer">
+    <strong>Reports mock</strong>
+    <span>Car Purchase. A <code>smanp</code> command updates this window in place. The refresh bar is the other path: a program wrote the file without <code>smanp</code>.</span>
+    <button type="button" id="simAgent">Deliver smanp attach</button>
+    <button type="button" id="showDisk">Show disk refresh</button>
+    <button type="button" id="resetSample">Reset sample</button>
+  </div>
+  <div class="refresh" id="refreshBar" hidden>
+    <strong>This decision was updated on disk.</strong>
+    <span>Reload to see the new file. Unsaved edits ask the same question as Open.</span>
+    <button class="btn" type="button" id="refreshBtn">Refresh</button>
+  </div>
+  <header class="menubar">
+    <div class="menus"><span>File</span><span>Edit</span><span>View</span></div>
+    <div class="brand">Saint Martin ANP <span id="docName">Car Purchase.smanp</span></div>
+    <div class="menu-gap"></div>
+    <div class="saved" id="savedLabel">Saved</div>
+  </header>
+  <div class="shell">
+    <nav class="rail" id="rail" aria-label="Stages"></nav>
+    <div class="work" id="work"></div>
+  </div>
+  <div id="scrim"></div>
+  <script>
+    const PKG = "/home/me/CarPurchase.smanp";
+    const MODEL_CLOCK = "2026-12-02T14:10:00Z";
+    const NOW = "2026-12-02T19:45:00Z";
+
+    const STAGES = [
+      ["setup", "Setup", "M6 8h16M6 14h16M6 20h10"],
+      ["structure", "Structure", "M8 6h8v6H8zM6 16h12v4H6zM10 12v4"],
+      ["data", "Data", "M5 7h14v3H5zM5 12h14v3H5zM5 17h9v3H5z"],
+      ["synthesis", "Synthesis", "M7 18V9l5-4 5 4v9M10 18v-5h4v5"],
+      ["analysis", "Analysis", "M6 18V11M12 18V7M18 18v-8"],
+      ["reports", "Reports", "M7 5h10v16H7zM10 9h4M10 13h4M10 17h3"],
+    ];
+
+    function sampleReports() {
+      return [
+        {
+          id: "benefits",
+          name: "Benefits brief",
+          instructionsChanged: "2026-12-01T13:02:00Z",
+          instructions: "# Benefits brief\n\nWrite a short HTML report for a decision maker.\n\n1. Read the model with the smanp CLI.\n2. Synthesize with the Standard synthesizer.\n3. Explain the top alternative and the clusters that drive it.\n4. Attach the HTML as Benefits brief.html.\n5. Attach the score table as Scores.xlsx.",
+          files: [
+            { name: "Benefits brief.html", generated: "2026-12-01T18:00:00Z", kind: "html", preview: "# Benefits brief\n\nAcme leads the Standard ranking. Cost and service drive most of the gap over Northline.\n\n1. Acme\n2. Northline\n3. Harbor" },
+            { name: "Scores.xlsx", generated: "2026-12-01T18:00:00Z", kind: "xlsx" },
+          ],
+        },
+        {
+          id: "sensitivity",
+          name: "Sensitivity note",
+          instructionsChanged: "2026-12-02T18:00:00Z",
+          instructions: "# Sensitivity note\n\nWrite a markdown note on the nodes that move the top alternative.\n\nUse the rank-stability analysis. Attach the note as Sensitivity note.md.",
+          files: [
+            { name: "Sensitivity note.md", generated: "2026-12-02T16:00:00Z", kind: "md", preview: "# Sensitivity note\n\nPrice is the node that moves Acme off the top with the smallest change. Service is next." },
+          ],
+        },
+        {
+          id: "influence",
+          name: "Influence excerpt",
+          instructionsChanged: "2026-12-02T18:30:00Z",
+          instructions: "# Influence excerpt\n\nSummarize fixed influence and marginal influence for the Standard synthesizer.\n\nAttach the excerpt as Influence excerpt.html.",
+          files: [
+            { name: "Influence excerpt.html", generated: "2026-12-01T18:00:00Z", kind: "html", preview: "# Influence excerpt\n\nFixed influence is highest for Price. Marginal influence agrees on the top three nodes." },
+          ],
+        },
+        {
+          id: "rank",
+          name: "Rank table",
+          instructionsChanged: "2026-12-01T10:00:00Z",
+          instructions: "# Rank table\n\nOne page of alternative ranks for the Standard synthesizer.\n\nAttach it as Rank table.pdf.",
+          files: [
+            { name: "Rank table.pdf", generated: "2026-12-02T15:30:00Z", kind: "pdf" },
+          ],
+        },
+        {
+          id: "appendix",
+          name: "Appendix",
+          instructionsChanged: "2026-12-02T11:00:00Z",
+          instructions: "# Appendix\n\nList the clusters, the alternatives, and the view points.\n\nChoose a stable file name when you attach the result.",
+          files: [],
+        },
+      ];
+    }
+
+    function sampleTemplates() {
+      return [
+        { id: "sys-vhl", kind: "system", name: "Standard Report: Very High Level", body: "# Standard Report: Very High Level\n\nProduce Standard Report — Very High Level.html and Standard Report — Very High Level.pdf.\n" },
+        { id: "sys-hl", kind: "system", name: "Standard Report: High Level", body: "# Standard Report: High Level\n\nProduce Standard Report — High Level.html and Standard Report — High Level.pdf.\n" },
+        { id: "sys-normal", kind: "system", name: "Standard Report: Normal", body: "# Standard Report: Normal\n\nProduce Standard Report — Normal.html and Standard Report — Normal.pdf.\n" },
+        { id: "sys-detailed", kind: "system", name: "Standard Report: Detailed", body: "# Standard Report: Detailed\n\nProduce Standard Report — Detailed.html and Standard Report — Detailed.pdf.\n" },
+        { id: "sys-extreme", kind: "system", name: "Standard Report: Extremely Detailed", body: "# Standard Report: Extremely Detailed\n\nProduce Standard Report — Extremely Detailed.html and Standard Report — Extremely Detailed.pdf.\n" },
+        { id: "user-bocr", kind: "user", name: "BOCR briefing", body: "# BOCR briefing\n\nWalk through Benefits, Opportunities, Costs, and Risks, then the formula result.\n\nAttach HTML." },
+        { id: "user-risk", kind: "user", name: "Risk deep dive", body: "# Risk deep dive\n\nFocus on Risks cluster judgments and how they change the ranking.\n" },
+        { id: "user-board", kind: "user", name: "Board packet outline", body: "# Board packet outline\n\nProduce a markdown outline for slides: context, alternatives, ranking, sensitivities.\n" },
+      ];
+    }
+
+    let reports = sampleReports();
+    let templates = sampleTemplates();
+    let stage = "reports";
+    let tab = "reports";
+    let selectedId = "benefits";
+    let templateId = "sys-vhl";
+    let instrMode = "view";
+    let openFile = null;
+    let viewerExpanded = false;
+    let dirty = false;
+    let refreshOn = false;
+    let copiedFlash = "";
+    let dialog = null;
+    let draftName = "";
+    let pickedTemplate = "";
+    let templateQuery = "";
+    let listTemplateQuery = "";
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const q = (s) => `"${String(s).replace(/"/g, '\\"')}"`;
+    const fmt = (iso) => {
+      const d = new Date(iso);
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const p = (n) => String(n).padStart(2, "0");
+      return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`;
+    };
+
+    function statusOf(report) {
+      if (!report.files.length) return { kind: "none", label: "Not generated", chip: "" };
+      const model = report.files.some((f) => f.generated < MODEL_CLOCK);
+      const instr = report.files.some((f) => f.generated < report.instructionsChanged);
+      if (model && instr) return { kind: "both", label: "Out of date · model and instructions", chip: "warn" };
+      if (model) return { kind: "model", label: "Out of date · model changed", chip: "warn" };
+      if (instr) return { kind: "instr", label: "Out of date · instructions changed", chip: "warn" };
+      return { kind: "current", label: "Current", chip: "ok" };
+    }
+
+    function reasonLine(kind) {
+      if (kind === "model") return "This report is out of date because the model changed after its files were generated.";
+      if (kind === "instr") return "This report is out of date because its instructions changed after its files were generated.";
+      if (kind === "both") return "This report is out of date because the model changed and its instructions changed after its files were generated.";
+      return "";
+    }
+
+    function reportPrompt(report) {
+      const st = statusOf(report);
+      const head = st.kind === "none"
+        ? `Generate the report ${q(report.name)} in ${q(PKG)}.\n\nThis report has no generated files yet.\nInstructions changed: ${report.instructionsChanged}\n\nRead the instructions:\nsmanp report-instructions ${q(PKG)} --report ${q(report.name)}\n\nFollow those instructions. Attach each finished file under a stable name:\nsmanp add-report-attachment ${q(PKG)} --report ${q(report.name)} --name "<name>" --file "<path>"`
+        : `Regenerate the report ${q(report.name)} in ${q(PKG)}.\n\n${reasonLine(st.kind)}\nModel changed: ${MODEL_CLOCK}\nInstructions changed: ${report.instructionsChanged}\n\nRead the instructions:\nsmanp report-instructions ${q(PKG)} --report ${q(report.name)}\n\nFollow those instructions. Attach each finished file under the same name so it replaces the current file:\n${report.files.map((f) => `smanp add-report-attachment ${q(PKG)} --report ${q(report.name)} --name ${q(f.name)} --file "<path>"`).join("\n")}\n\nCurrent files:\n${report.files.map((f) => `- ${f.name}   generated ${f.generated}`).join("\n")}`;
+      return head;
+    }
+
+    function stagePrompt() {
+      const groups = [
+        ["model", "Out of date, because the model changed:"],
+        ["instr", "Out of date, because the instructions changed:"],
+        ["both", "Out of date, because the model changed and its instructions changed:"],
+        ["none", "Not yet generated:"],
+        ["current", "Current, leave as they are:"],
+      ];
+      const blocks = groups.map(([kind, title]) => {
+        const rows = reports.filter((r) => statusOf(r).kind === kind);
+        if (!rows.length) return "";
+        return `${title}\n${rows.map((r) => {
+          const files = r.files.map((f) => `  - ${f.name}  generated ${f.generated}`).join("\n");
+          const extra = kind === "current" || kind === "none" ? "" : `  instructions changed ${r.instructionsChanged}`;
+          return `- ${q(r.name)}  ${extra}${files ? `\n${files}` : ""}`;
+        }).join("\n")}`;
+      }).filter(Boolean);
+      const nothing = reports.every((r) => statusOf(r).kind === "current");
+      return `Update the reports in ${q(PKG)} that are out of date or not yet generated. Leave the current reports as they are.\n\nModel changed: ${MODEL_CLOCK}\n\n${nothing ? "Every report is current. There is nothing to generate.\n\n" : ""}For each report below, read its instructions:\nsmanp report-instructions ${q(PKG)} --report "<report>"\n\nFollow those instructions. When a report already lists files, attach each finished file under the same name so it replaces the current file. When a report has no files, choose a stable name for each finished file.\nsmanp add-report-attachment ${q(PKG)} --report "<report>" --name "<name>" --file "<path>"\n\n${blocks.join("\n\n")}`;
+    }
+
+    function renderMarkdown(src) {
+      const lines = src.split("\n");
+      let html = "";
+      let list = false;
+      const close = () => { if (list) { html += "</ol>"; list = false; } };
+      for (const line of lines) {
+        if (line.startsWith("# ")) { close(); html += `<h3>${esc(line.slice(2))}</h3>`; }
+        else if (/^\d+\.\s/.test(line)) {
+          if (!list) { html += "<ol>"; list = true; }
+          html += `<li>${esc(line.replace(/^\d+\.\s/, ""))}</li>`;
+        } else if (line.trim() === "") close();
+        else { close(); html += `<p>${esc(line)}</p>`; }
+      }
+      close();
+      return html;
+    }
+
+    function copyText(text, label) {
+      copiedFlash = label;
+      navigator.clipboard?.writeText(text).catch(() => {});
+      const report = reports.find((r) => r.id === selectedId);
+      report._copied = text;
+      render();
+      setTimeout(() => { copiedFlash = ""; render(); }, 1400);
+    }
+
+    function renderRail() {
+      $("rail").innerHTML = STAGES.map(([id, label, path]) => `
+        <button type="button" class="rail-btn${id === stage ? " on" : ""}" data-stage="${id}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>
+          <span class="lbl">${label}</span>
+        </button>`).join("") + `
+        <div class="rail-spacer"></div>
+        <button type="button" class="rail-btn${stage === "config" ? " on" : ""}" data-stage="config">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg>
+          <span class="lbl">Config</span>
+        </button>`;
+      $("rail").querySelectorAll("[data-stage]").forEach((btn) => {
+        btn.onclick = () => { stage = btn.dataset.stage; openFile = null; viewerExpanded = false; render(); };
+      });
+    }
+
+    function fileButton(report, file) {
+      const on = openFile === file.name ? " on" : "";
+      return `<button type="button" class="file${on}" data-file="${esc(file.name)}">
+        <span class="meta"><strong>${esc(file.name)}</strong><small>Generated ${fmt(file.generated)}</small></span>
+        <span class="chip">${esc(file.kind)}</span>
+      </button>`;
+    }
+
+    function renderReports() {
+      const report = reports.find((r) => r.id === selectedId) || reports[0];
+      selectedId = report.id;
+      const st = statusOf(report);
+      const copyLabel = st.kind === "none" ? "Copy generate command" : "Copy regenerate command";
+      const showCopy = st.kind !== "current";
+      const banner = st.kind === "current"
+        ? `<div class="banner-status ok"><b>Current.</b> The files are newer than the model clock and this report's instruction clock.</div>`
+        : st.kind === "none"
+          ? `<div class="banner-status"><b>Not generated.</b><p>This report has instructions and no files yet.</p>
+              <button class="btn primary" type="button" data-copy="one">${copiedFlash === "one" ? "Copied" : "Copy generate command"}</button></div>`
+          : `<div class="banner-status"><b>${esc(st.label)}.</b><p>${esc(reasonLine(st.kind))}</p>
+              <button class="btn primary" type="button" data-copy="one">${copiedFlash === "one" ? "Copied" : copyLabel}</button></div>`;
+      const clocks = `<p class="clocks">Model changed ${fmt(MODEL_CLOCK)} · Instructions changed ${fmt(report.instructionsChanged)}</p>`;
+      const instr = instrMode === "edit"
+        ? `<textarea class="editor" id="instrEditor">${esc(report.instructions)}</textarea>`
+        : `<div class="prose">${renderMarkdown(report.instructions)}</div>`;
+      const files = report.files.length
+        ? report.files.map((f) => fileButton(report, f)).join("")
+        : `<div class="empty">No generated files yet. The agent attaches them with <code>smanp add-report-attachment</code>.</div>`;
+      const copied = report._copied ? `<pre class="prompt">${esc(report._copied)}</pre>` : "";
+      if (openFile && viewerExpanded && viewable(report)) return renderViewer(report);
+      return `
+        <div class="list-pane">
+          <div class="list-head">
+            <p class="kicker">Reports</p>
+            <div class="list-toolbar">
+              <button class="btn primary" type="button" id="newReport">+ New</button>
+              <span class="spacer" aria-hidden="true"></span>
+              <button class="btn" type="button" id="updateAll">Update</button>
+            </div>
+          </div>
+          ${reports.map((r) => {
+            const s = statusOf(r);
+            return `<button type="button" class="card${r.id === report.id ? " on" : ""}" data-id="${r.id}">
+              <strong>${esc(r.name)}</strong>
+              <small><span class="chip ${s.chip}">${esc(s.label)}</span></small>
+            </button>`;
+          }).join("")}
+        </div>
+        <div class="detail">
+          <h1>${esc(report.name)}</h1>
+          ${clocks}
+          ${banner}
+          <div class="split"><h2>Instructions</h2>
+            <div class="toggle">
+              <button type="button" class="${instrMode === "view" ? "on" : ""}" data-mode="view">View</button>
+              <button type="button" class="${instrMode === "edit" ? "on" : ""}" data-mode="edit">Edit</button>
+            </div>
+          </div>
+          ${instr}
+          <h2 class="kicker">Generated files</h2>
+          ${files}
+          ${copied}
+        </div>
+        ${openFile ? renderViewer(report) : ""}`;
+    }
+
+    function viewable(report) {
+      const file = report.files.find((f) => f.name === openFile);
+      return !!file && (file.kind === "html" || file.kind === "md" || file.kind === "pdf");
+    }
+
+    function renderViewer(report) {
+      const file = report.files.find((f) => f.name === openFile);
+      if (!file) return "";
+      const inApp = file.kind === "html" || file.kind === "md" || file.kind === "pdf";
+      let body = "";
+      if (file.kind === "html" || file.kind === "md") {
+        body = `<div class="sheet"><div class="page">${renderMarkdown(file.preview || "")}<p class="clocks">View only. Generated ${fmt(file.generated)}.</p></div></div>`;
+      } else if (file.kind === "pdf") {
+        body = `<div class="sheet"><div class="page"><h2>${esc(report.name)}</h2><div class="rule"></div><div class="rule" style="width:80%"></div><div class="rule" style="width:92%"></div><p>PDF page shown in the app.</p><div class="rule"></div><div class="rule" style="width:70%"></div></div></div>`;
+      } else {
+        body = `<div class="external"><strong>${esc(file.name)}</strong><p>This file opens in the system application.</p></div>`;
+      }
+      const expandIcon = viewerExpanded
+        ? `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="3" width="8" height="8" rx="0.5"/><path d="M3.5 6.5V12.5H9.5"/></svg>`
+        : `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1"/></svg>`;
+      const expandBtn = inApp
+        ? `<button class="win-btn" type="button" id="expandViewer" aria-label="${viewerExpanded ? "Collapse" : "Expand"}">${expandIcon}</button>`
+        : "";
+      return `<aside class="viewer">
+        <header>
+          <div class="viewer-title"><strong>${esc(report.name)}</strong><div class="win-controls">${expandBtn}<button class="win-btn" type="button" id="closeViewer" aria-label="Close">×</button></div></div>
+          <div class="generated">Generated ${fmt(file.generated)}</div>
+          <button class="btn" type="button" id="openExternal">Open with system application</button>
+        </header>
+        ${body}
+      </aside>`;
+    }
+
+    function templateMatchesQuery(t, qstr) {
+      if (!qstr) return true;
+      return t.name.toLowerCase().includes(qstr) || String(t.body || "").toLowerCase().includes(qstr);
+    }
+
+    function renderTemplates() {
+      const qstr = listTemplateQuery.trim().toLowerCase();
+      const visible = templates.filter((t) => templateMatchesQuery(t, qstr));
+      if (visible.length && !visible.some((t) => t.id === templateId)) {
+        templateId = visible[0].id;
+        instrMode = "view";
+      }
+      const tpl = templates.find((t) => t.id === templateId) || templates[0];
+      if (tpl) templateId = tpl.id;
+      const locked = tpl ? tpl.kind === "system" : false;
+      const editor = !tpl
+        ? ""
+        : locked || instrMode === "view"
+          ? `<div class="prose">${renderMarkdown(tpl.body)}</div>`
+          : `<textarea class="editor" id="tplEditor">${esc(tpl.body)}</textarea>`;
+      const cards = !templates.length
+        ? `<div class="empty">No templates yet.</div>`
+        : !visible.length
+          ? `<div class="empty">No templates match.</div>`
+          : visible.map(templateCard).join("");
+      const detail = !tpl
+        ? `<div class="detail"><p class="lead">No templates yet. Use + New to add one.</p></div>`
+        : !visible.length
+          ? `<div class="detail"><p class="lead">No templates match this search.</p></div>`
+          : `<div class="detail">
+          <div class="row"><h1>${esc(tpl.name)}</h1><span class="chip ${locked ? "lock" : "ok"}">${locked ? "System · read-only" : "User"}</span></div>
+          <p class="lead">${locked ? "Editing a system template saves a copy of your own. The copy lives in the application configuration directory." : "User templates are edited here. They are stored with the app, and a report keeps its own copy of the text."}</p>
+          <div class="split"><h2>Template</h2>
+            ${locked ? `<button class="btn" type="button" id="saveCopy">Save a copy to edit</button>` : `
+            <div class="toggle">
+              <button type="button" class="${instrMode === "view" ? "on" : ""}" data-mode="view">View</button>
+              <button type="button" class="${instrMode === "edit" ? "on" : ""}" data-mode="edit">Edit</button>
+            </div>`}
+          </div>
+          ${editor}
+        </div>`;
+      return `
+        <div class="list-pane">
+          <div class="list-head">
+            <p class="kicker">Templates</p>
+            <div class="list-toolbar">
+              <button class="btn primary" type="button" id="newTemplate">+ New</button>
+            </div>
+            <div class="tpl-search"><input type="search" id="listTplSearch" placeholder="Search templates" value="${esc(listTemplateQuery)}" autocomplete="off"></div>
+          </div>
+          ${cards}
+        </div>
+        ${detail}`;
+    }
+
+    function templateCard(t) {
+      const chip = t.kind === "system" ? `<span class="chip lock">System</span>` : "";
+      return `<button type="button" class="card${t.id === templateId ? " on" : ""}" data-tpl="${t.id}">
+        <span class="card-row"><strong>${esc(t.name)}</strong>${chip}</span>
+      </button>`;
+    }
+
+    function render() {
+      $("refreshBar").hidden = !refreshOn;
+      $("savedLabel").textContent = dirty ? "Unsaved" : "Saved";
+      $("savedLabel").className = dirty ? "saved dirty" : "saved";
+      renderRail();
+      const work = $("work");
+      if (stage !== "reports") {
+        work.innerHTML = `<div class="other"><h1>${esc(STAGES.find((s) => s[0] === stage)?.[1] || "Configuration")}</h1><p>This mock covers Reports. The refresh bar still belongs to the whole window.</p></div>`;
+        return;
+      }
+      work.innerHTML = `
+        <div class="subbar">
+          <button class="pill${tab === "reports" ? " on" : ""}" type="button" data-tab="reports">Reports</button>
+          <button class="pill${tab === "templates" ? " on" : ""}" type="button" data-tab="templates">Templates</button>
+        </div>
+        <div class="body${tab === "reports" && viewerExpanded && openFile ? " is-expanded" : ""}">${tab === "reports" ? renderReports() : renderTemplates()}</div>`;
+      wire();
+      renderDialog();
+    }
+
+    function wire() {
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.onclick = () => { tab = btn.dataset.tab; instrMode = "view"; openFile = null; viewerExpanded = false; render(); };
+      });
+      document.querySelectorAll("[data-id]").forEach((btn) => {
+        btn.onclick = () => { commitEdit(); selectedId = btn.dataset.id; instrMode = "view"; openFile = null; viewerExpanded = false; render(); };
+      });
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.onclick = () => {
+          if (instrMode === "edit" && btn.dataset.mode === "view") commitEdit();
+          instrMode = btn.dataset.mode;
+          render();
+        };
+      });
+      document.querySelectorAll("[data-file]").forEach((btn) => {
+        btn.onclick = () => {
+          openFile = btn.dataset.file;
+          const report = reports.find((r) => r.id === selectedId);
+          if (!viewable(report)) viewerExpanded = false;
+          render();
+        };
+      });
+      document.querySelectorAll("[data-tpl]").forEach((btn) => {
+        btn.onclick = () => { templateId = btn.dataset.tpl; instrMode = "view"; render(); };
+      });
+      const listSearch = $("listTplSearch");
+      if (listSearch) {
+        listSearch.oninput = () => {
+          listTemplateQuery = listSearch.value;
+          render();
+          const again = $("listTplSearch");
+          if (again) {
+            again.focus();
+            const end = again.value.length;
+            again.setSelectionRange(end, end);
+          }
+        };
+      }
+      const copyOne = document.querySelector("[data-copy]");
+      if (copyOne) copyOne.onclick = () => {
+        const report = reports.find((r) => r.id === selectedId);
+        copyText(reportPrompt(report), "one");
+      };
+      const updateAll = $("updateAll");
+      if (updateAll) {
+        updateAll.onclick = () => {
+          navigator.clipboard.writeText(stagePrompt()).catch(() => {});
+          dialog = "copied-all";
+          renderDialog();
+        };
+      }
+      const editor = $("instrEditor");
+      if (editor) editor.oninput = () => { dirty = true; $("savedLabel").textContent = "Unsaved"; $("savedLabel").className = "saved dirty"; };
+      const tplEditor = $("tplEditor");
+      if (tplEditor) tplEditor.oninput = () => {
+        const tpl = templates.find((t) => t.id === templateId);
+        tpl.body = tplEditor.value;
+      };
+      const closeViewer = $("closeViewer");
+      if (closeViewer) closeViewer.onclick = () => { openFile = null; viewerExpanded = false; render(); };
+      const expandViewer = $("expandViewer");
+      if (expandViewer) expandViewer.onclick = () => { viewerExpanded = !viewerExpanded; render(); };
+      const ext = $("openExternal");
+      if (ext) ext.onclick = () => { ext.textContent = "Would open in the system application"; };
+      const newer = $("newReport");
+      if (newer) newer.onclick = () => {
+        dialog = "new-report";
+        draftName = "New report";
+        pickedTemplate = "";
+        templateQuery = "";
+        renderDialog();
+      };
+      const saveCopy = $("saveCopy");
+      if (saveCopy) saveCopy.onclick = () => {
+        const tpl = templates.find((t) => t.id === templateId);
+        dialog = "save-copy";
+        draftName = `${tpl.name} copy`;
+        renderDialog();
+      };
+      const newTemplate = $("newTemplate");
+      if (newTemplate) newTemplate.onclick = () => {
+        const id = `user-${Date.now()}`;
+        templates.push({ id, kind: "user", name: "Untitled template", body: "# Untitled\n\nWrite the instructions an agent should follow.\n" });
+        templateId = id;
+        instrMode = "edit";
+        render();
+      };
+    }
+
+    function commitEdit() {
+      const editor = $("instrEditor");
+      if (!editor) return;
+      const report = reports.find((r) => r.id === selectedId);
+      if (editor.value !== report.instructions) {
+        report.instructions = editor.value;
+        report.instructionsChanged = NOW;
+        report._copied = "";
+        dirty = true;
+      }
+    }
+
+    function renderDialog() {
+      const host = $("scrim");
+      if (!dialog) { host.innerHTML = ""; return; }
+      if (dialog === "copied-all") {
+        host.innerHTML = `<div class="scrim"><div class="dialog" role="dialog" aria-labelledby="copiedAllTitle">
+          <h2 id="copiedAllTitle">Update all reports</h2>
+          <p>Copied: paste into your AI agent to update all reports</p>
+          <div class="actions"><button class="btn primary" type="button" id="dismissCopiedAll">OK</button></div>
+        </div></div>`;
+        $("dismissCopiedAll").onclick = () => { dialog = null; renderDialog(); };
+        return;
+      }
+      if (dialog === "save-copy") {
+        host.innerHTML = `<div class="scrim"><div class="dialog" role="dialog">
+          <h2>Save a copy to edit</h2>
+          <p>System templates stay read-only. The copy is a user template, stored in the application configuration directory.</p>
+          <div class="field"><label>Name</label><input id="copyName" value="${esc(draftName)}"></div>
+          <div class="actions"><button class="btn" type="button" id="cancelDlg">Cancel</button><button class="btn primary" type="button" id="confirmCopy">Save copy</button></div>
+        </div></div>`;
+        $("cancelDlg").onclick = () => { dialog = null; renderDialog(); };
+        $("confirmCopy").onclick = () => {
+          const src = templates.find((t) => t.id === templateId);
+          const id = `user-${Date.now()}`;
+          templates.push({ id, kind: "user", name: $("copyName").value.trim() || draftName, body: src.body });
+          templateId = id;
+          instrMode = "edit";
+          dialog = null;
+          render();
+        };
+        return;
+      }
+      const qstr = templateQuery.trim().toLowerCase();
+      const blank = { id: "", name: "Blank instructions", kind: "" };
+      const blankMatches = !qstr || blank.name.toLowerCase().includes(qstr);
+      const matched = templates.filter((t) => templateMatchesQuery(t, qstr));
+      const choices = (blankMatches ? [blank] : []).concat(matched.map((t) => ({ id: t.id, name: t.name, kind: t.kind })));
+      const listHtml = choices.length
+        ? choices.map((c) => {
+            const chip = c.kind === "system" ? `<span class="chip lock">System</span>` : "";
+            return `<button type="button" class="choice${pickedTemplate === c.id ? " on" : ""}" data-pick="${esc(c.id)}">
+              <span class="card-row"><strong>${esc(c.name)}</strong>${chip}</span>
+            </button>`;
+          }).join("")
+        : `<div class="tpl-empty">No templates match.</div>`;
+      host.innerHTML = `<div class="scrim"><div class="dialog" role="dialog">
+        <h2>New report</h2>
+        <p>Choosing a template copies its text into this report. The report does not stay linked to the template.</p>
+        <div class="field"><label>Name</label><input id="reportName" value="${esc(draftName)}"></div>
+        <div class="field"><label>Template</label>
+          <div class="tpl-search"><input type="search" id="tplSearch" placeholder="Search templates" value="${esc(templateQuery)}" autocomplete="off"></div>
+          <div class="tpl-list">${listHtml}</div>
+        </div>
+        <div class="actions"><button class="btn" type="button" id="cancelDlg">Cancel</button><button class="btn primary" type="button" id="createReport">Create</button></div>
+      </div></div>`;
+      $("cancelDlg").onclick = () => { dialog = null; templateQuery = ""; renderDialog(); };
+      const search = $("tplSearch");
+      if (search) {
+        search.oninput = () => {
+          templateQuery = search.value;
+          draftName = $("reportName").value;
+          renderDialog();
+          const again = $("tplSearch");
+          if (again) {
+            again.focus();
+            const end = again.value.length;
+            again.setSelectionRange(end, end);
+          }
+        };
+      }
+      host.querySelectorAll("[data-pick]").forEach((btn) => {
+        btn.onclick = () => {
+          pickedTemplate = btn.dataset.pick;
+          draftName = $("reportName").value;
+          templateQuery = ($("tplSearch") && $("tplSearch").value) || templateQuery;
+          renderDialog();
+        };
+      });
+      $("createReport").onclick = () => {
+        const name = $("reportName").value.trim() || "New report";
+        const tpl = templates.find((t) => t.id === pickedTemplate);
+        const id = `rep-${Date.now()}`;
+        reports.push({
+          id,
+          name,
+          instructionsChanged: NOW,
+          instructions: tpl ? tpl.body : "# \n\nWrite the instructions for this report.\n",
+          files: [],
+        });
+        selectedId = id;
+        tab = "reports";
+        instrMode = "view";
+        openFile = null;
+        viewerExpanded = false;
+        dirty = true;
+        dialog = null;
+        templateQuery = "";
+        render();
+      };
+    }
+
+    $("simAgent").onclick = () => {
+      const report = reports.find((r) => r.id === "benefits");
+      report.files = [
+        { name: "Benefits brief.html", generated: NOW, kind: "html", preview: "# Benefits brief\n\nAcme still leads after the model change. The gap over Northline narrowed." },
+        { name: "Scores.xlsx", generated: NOW, kind: "xlsx" },
+      ];
+      selectedId = "benefits";
+      stage = "reports";
+      tab = "reports";
+      refreshOn = false;
+      dirty = false;
+      render();
+    };
+    $("showDisk").onclick = () => { refreshOn = true; render(); };
+    $("refreshBtn").onclick = () => { refreshOn = false; dirty = false; render(); };
+    $("resetSample").onclick = () => {
+      reports = sampleReports();
+      templates = sampleTemplates();
+      selectedId = "benefits";
+      templateId = "sys-summary";
+      stage = "reports";
+      tab = "reports";
+      instrMode = "view";
+      openFile = null;
+      viewerExpanded = false;
+      dirty = false;
+      refreshOn = false;
+      dialog = null;
+      templateQuery = "";
+      listTemplateQuery = "";
+      render();
+    };
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (dialog) { dialog = null; templateQuery = ""; render(); return; }
+      if (viewerExpanded) { viewerExpanded = false; render(); }
+    });
+
+    render();
+  </script>
+</body>
+</html>

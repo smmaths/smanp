@@ -26,6 +26,8 @@ from smanp.ui.setup_panel import SetupPanel
 from smanp.ui.structure_canvas import StructureCanvas
 from smanp.ui.styles import APP_STYLESHEET
 from smanp.ui.analysis_panel import AnalysisPanel
+from smanp.ui.ipc_bridge import IpcBridge
+from smanp.ui.reports_panel import ReportsPanel
 from smanp.ui.synthesis_panel import SynthesisPanel
 
 STAGES = [
@@ -51,6 +53,7 @@ class MainWindow(QMainWindow):
         self.api.new("Untitled")
         self._dirty = False
         self._settings = QSettings(SETTINGS_ORG, SETTINGS_APP)
+        self._ipc = IpcBridge(self, self.api)
         self.setWindowTitle("Saint Martin ANP")
         self.resize(1280, 800)
         self.setStyleSheet(APP_STYLESHEET)
@@ -150,7 +153,12 @@ class MainWindow(QMainWindow):
     def _quit(self) -> None:
         if not self._confirm_discard():
             return
+        self._ipc.stop()
         self.close()
+
+    def closeEvent(self, event) -> None:  # noqa: N802 — Qt
+        self._ipc.stop()
+        super().closeEvent(event)
 
     def _build_body(self) -> None:
         central = QWidget()
@@ -209,18 +217,21 @@ class MainWindow(QMainWindow):
         self.analysis_panel.changed.connect(self._on_changed)
         self.stack.addWidget(self.analysis_panel)
 
-        for key in ("reports", "config"):
-            page = QWidget()
-            lay = QVBoxLayout(page)
-            lay.setContentsMargins(24, 22, 24, 24)
-            title = QLabel(key.title())
-            title.setObjectName("sheetTitle")
-            lay.addWidget(title)
-            lead = QLabel("This stage is specified for later builds.")
-            lead.setObjectName("sheetLead")
-            lay.addWidget(lead)
-            lay.addStretch(1)
-            self.stack.addWidget(page)
+        self.reports_panel = ReportsPanel(self.api)
+        self.reports_panel.changed.connect(self._on_changed)
+        self.stack.addWidget(self.reports_panel)
+
+        config_page = QWidget()
+        lay = QVBoxLayout(config_page)
+        lay.setContentsMargins(24, 22, 24, 24)
+        title = QLabel("Config")
+        title.setObjectName("sheetTitle")
+        lay.addWidget(title)
+        lead = QLabel("This stage is specified for later builds.")
+        lead.setObjectName("sheetLead")
+        lay.addWidget(lead)
+        lay.addStretch(1)
+        self.stack.addWidget(config_page)
 
         self._stage_index = {
             "setup": 0,
@@ -252,6 +263,9 @@ class MainWindow(QMainWindow):
         elif key == "analysis":
             self.structure_panel.clear_connection_selection(refresh=False)
             self.analysis_panel.refresh()
+        elif key == "reports":
+            self.structure_panel.clear_connection_selection(refresh=False)
+            self.reports_panel.refresh()
 
     def _show_config(self) -> None:
         for k, btn in self.rail_buttons.items():
@@ -309,10 +323,12 @@ class MainWindow(QMainWindow):
         self.data_panel.set_network(self.api.decision.root.id)
         self.synthesis_panel.refresh()
         self.analysis_panel.refresh()
+        self.reports_panel.refresh()
         self._sync_identity()
         self._set_dirty(False)
         if path is not None:
             self._remember_path(path)
+        self._ipc.sync_path(str(self.api.path) if self.api.path else None)
 
     def _new(self) -> None:
         if not self._confirm_discard():
@@ -386,6 +402,7 @@ class MainWindow(QMainWindow):
         self.api.save()
         self._remember_path(self.api.path)
         self._set_dirty(False)
+        self._ipc.sync_path(str(self.api.path))
         self.statusBar().showMessage(f"Saved {self.api.path}", 3000)
 
     def _save_as(self) -> None:
@@ -397,6 +414,7 @@ class MainWindow(QMainWindow):
         self.api.save(path)
         self._remember_path(path)
         self._set_dirty(False)
+        self._ipc.sync_path(str(self.api.path) if self.api.path else None)
         self.statusBar().showMessage(f"Saved {path}", 3000)
 
     def _confirm_discard(self) -> bool:

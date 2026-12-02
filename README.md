@@ -85,7 +85,7 @@ One decision is stored as a single zip package with the extension `.smanp` (Sain
 3. Data: where numeric and comparison data comes in.  There is pairwise, ratings, direct data (the traditional methods).  But there will be others as well, drag/drop ranking, simplified pairwise, etc.
 4. Synthesis: this is where all of the structure and data come together to give us our resulting alternative scores and rankings.  However, we want to be able to define multiple syntheses.  For instance for different groups of perspectives (users), or different ways of combining those perspectives and taking the limit matrix.
 5. Analysis: this is where we would have many different analyses available.  Node sensitivity graphs, influence analyses, monte carlo analyses, amongst others.
-6. Reports: this is where we would define the steps an AI agent would use to generate reports as well as possibly storing those reports as attachments there (or markdown/rtf files).
+6. Reports: each report is a name, markdown instructions for an outside agent, and the files that agent generated. Templates seed those instructions. The app shows HTML, PDF, and Markdown results and marks a report out of date when the model has changed since the file was generated.
 
 # Details about sections
 
@@ -194,11 +194,76 @@ One decision is stored as a single zip package with the extension `.smanp` (Sain
 * Do not report an “alternatives cluster present” check; alternatives are part of the application model structure.
 
 # 6. Report
-* This area is relatively sparse, since AI agents will fill in the information.
-* Report briefs live here, not in Setup. For each report there is a markdown document where the user defines the steps, context, and anything else an AI agent should use to generate the report.
-* The app stores that brief. It does not launch an agent. The user runs Claude, ChatGPT, Cursor, or another agent outside the app. That agent uses the command-line tool to read the model and run calculations.
-* A finished report can be attached here as any file type. The app previews PDF attachments.
-* General guidance documentation for reporting also lives with these report briefs.
+* The user runs Cursor, Claude, ChatGPT, or another agent outside Saint Martin ANP. That agent reads the model through the command-line tool, follows the report's instructions, and writes the finished files back into the package. The app stores the instructions and the finished files. It does not launch the agent and it does not generate the report.
+* Agent instructions are markdown stored in the model, on the report.
+* A report is a name, that instruction markdown, and zero or more generated attachments.
+* A template is a name plus markdown text. Starting a report from a template copies that text into the report's instructions. **New report** picks Blank or a template from a **searchable list** that matches name or instruction markdown (system templates show a System chip). The user can also start from blank instructions and write them, and an agent can be asked to write or revise them.
+* The command-line tool can create a report and can replace the instructions of an existing report. A separate `add-report-attachment` command attaches a finished file to a report.
+* Templates are either system or user. System templates ship with the app and are read-only. Editing a system template asks the user to save a copy of their own. User templates are editable. User templates live in the operating system's standard application-configuration directory. The user creates and edits them inside the app. The Templates list is a flat searchable list (name or markdown body); system templates show a System chip.
+* A generated attachment has a name and may be any file type. HTML, PDF, and Markdown open in the app, view-only, and also offer **Open with system application**. **Expand** covers the report list, the instructions, and the file column. **Collapse** restores them. Any other type is extracted and opened with the system application. Instruction markdown is the editable document; a generated Markdown file is a finished attachment.
+* Attaching a file under a name already on that report replaces that file. A different name is a separate file on the same report. Older generations are not kept.
+* Each generated attachment stores the UTC date and time it was generated. `add-report-attachment` stamps that time in the library and leaves the model clock where it is. The ordinary `add-attachment` pathway advances the model clock.
+* Two clocks decide whether a report is out of date. The model clock is the time of the latest change to the decision: Setup, Structure, Data, Synthesis, Analysis configuration, and ordinary attachments. Editing a report's instructions leaves the model clock where it is and advances that report's instruction clock. Creating, renaming, or deleting a report, and removing a generated file, move neither clock. A report is out of date when any of its generated files is earlier than the model clock or earlier than that report's instruction clock. A report with no generated files is not generated yet. The screen says which clock made it out of date.
+* Copying a command copies a prompt the user pastes into their agent. The prompt tells the agent to read the instructions from the package. The app fills in the package path, the report name, both clocks, and the current file names, and it quotes paths and names. Clicking copies the text and the control briefly reads **Copied**.
+* An out-of-date report has **Copy regenerate command**. A report with no files yet has **Copy generate command**. A report whose files are current has neither control. The Reports list header has **+ New** on the left and a right-justified **Update** button. **Update** copies the stage-wide agent prompt to the clipboard and shows a dialog: “Copied: paste into your AI agent to update all reports”.
+* The prompt uses `smanp report-instructions "<package>" --report "<report>"` and `smanp add-report-attachment "<package>" --report "<report>" --name "<name>" --file "<path>"`. The reason line names only the clocks that are newer than the files. Both times are always included. Regenerating a report replaces every listed file name, including a file that is still current.
+* The stage prompt covers every report that is out of date or not yet generated, and it names current reports as ones to leave alone. When every report is current, the stage prompt says there is nothing to generate.
+
+An out-of-date report copies:
+
+```
+Regenerate the report "<report>" in "<package>".
+
+This report is out of date because the model changed after its files were generated.
+Model changed: <model-clock>
+Instructions changed: <instruction-clock>
+
+Read the instructions:
+smanp report-instructions "<package>" --report "<report>"
+
+Follow those instructions. Attach each finished file under the same name so it replaces the current file:
+smanp add-report-attachment "<package>" --report "<report>" --name "<name>" --file "<path>"
+
+Current files:
+- <name>   generated <generated-at>
+```
+
+When both clocks are newer, the reason line is "the model changed and its instructions changed after its files were generated." When only the instructions are newer, the reason line names the instructions.
+
+A report with no files copies:
+
+```
+Generate the report "<report>" in "<package>".
+
+This report has no generated files yet.
+Instructions changed: <instruction-clock>
+
+Read the instructions:
+smanp report-instructions "<package>" --report "<report>"
+
+Follow those instructions. Attach each finished file under a stable name:
+smanp add-report-attachment "<package>" --report "<report>" --name "<name>" --file "<path>"
+```
+
+The stage copies one prompt. Reports are grouped under "Out of date, because the model changed", "Out of date, because the instructions changed", "Out of date, because the model changed and its instructions changed", "Not yet generated", and "Current, leave as they are":
+
+```
+Update the reports in "<package>" that are out of date or not yet generated. Leave the current reports as they are.
+
+Model changed: <model-clock>
+
+For each report below, read its instructions:
+smanp report-instructions "<package>" --report "<report>"
+
+Follow those instructions. When a report already lists files, attach each finished file under the same name so it replaces the current file. When a report has no files, choose a stable name for each finished file.
+smanp add-report-attachment "<package>" --report "<report>" --name "<name>" --file "<path>"
+```
+
+When `smanp` runs against a package that a window has open, the command-line tool delivers that command to the window instead of writing the file itself. The window applies it with the same library, saves, and updates in place. A regenerated report shows its new file, generation time, and out-of-date state without **Refresh**. The pasted prompt stays the package path and the `smanp` commands. The agent is not given a second way to reach the app. That save updates the file the app remembers, so the listener stays quiet for it. If the window has the path and does not answer, the command stops and says the app has the file open. When no window has the path, the same command writes the file.
+
+The listener is for a writer that changes the package without that `smanp` command, such as a notebook calling the library. While a decision file is open, the app listens for changes to that file through the operating system. Qt's file watcher is the listener. The package is saved by replacing the file, so after each notice the app rearms the watch on the path and on its parent directory. The app remembers the file it last loaded or saved. Its own Save updates that memory, so that write leaves the refresh hidden. A write from outside `smanp` is different from that memory. After a short quiet period, so a burst of saves becomes one notice, the window shows a bar on every stage: the decision was updated on disk, with a **Refresh** button. Refresh reloads the package and stays on the same stage and the same report when that report still exists. When the window has unsaved edits, Refresh asks the same discard question as Open. When the path is gone, the bar says the file is missing. An untitled decision has no file to listen to.
+
+See [docs/mocks/reports.html](docs/mocks/reports.html).
 
 # Decisions
 Recorded from the first design pass.
@@ -218,9 +283,9 @@ Recorded from the first design pass.
 13. A synthesizer may average locals then limit, or limit per perspective then average scores.
 14. v1 synthesizers support additive / multiplicative / custom formulas over host subnet scores with explicit `is_inverted` polarity and synthesizer invert mode; see `docs/v1-formula-synthesis.md`. v2 ignores formulas.
 15. AI agents control the model through a command-line tool. Each command performs one checked change and saves a valid model. The tool calls the same Python library as the desktop app. Jupyter uses that library directly. The library imports without starting the Qt window.
-16. The app stores the report brief. The user runs the AI agent outside the app.
-17. Report briefs live in Reports.
-18. Attached reports may be any file type. The app previews PDFs.
+16. The user runs the AI agent outside the app. The app stores each report's instructions and generated files and does not generate the report.
+17. Report instructions are markdown stored on the report, in the model, in Reports.
+18. A report is a name, its instruction markdown, and its generated attachments. Attachments may be any file type. HTML, PDF, and Markdown open in the app, view-only, and can also be opened with the system application. Expand fills the Reports work area with that file; Collapse restores the list and instructions. Other types are extracted and opened in a system application. Each generated attachment records a UTC generation time.
 19. The GUI is Qt Widgets. The structure canvas is a graphics scene in that interface. New judgment methods are added as Python widgets.
 20. Open a subnetwork by double-clicking its circle. Change the gesture later if needed.
 21. The six stages can be entered in any order.
@@ -236,3 +301,10 @@ Recorded from the first design pass.
 31. Supermatrix Monte Carlo: each nonzero entry is multiplied by \(1+u\), \(u\) uniform on \(\pm\)noise; structural zeros stay zero; then renormalize columns and take the limit. Other Monte Carlo types may come later as separate analysis types.
 32. Standard influence analyses use pyanp names: fixed influence (`influence_fixed`), rank influence (`influence_rank`), marginal influence (`influence_marginal`), and limit influence (`influence_limit`, \(p \to 1\)). Patents by William Adams, DeLand, Florida, cover related influence methods.
 33. Rank stability of an alternative: for a chosen alternative and target (any rank change, better to ≤N, or worse to ≥M), find over nodes the minimal \(|p-0.5|\) in \(p_0=0.5\) node sensitivity that achieves that rank event; stability% = \(100\times(\delta/0.5)\) with \(\delta=0.5\) if the event never occurs (including only at \(p\in\{0,1\}\)), and \(0\%\) as \(\delta\to 0\).
+34. Report templates are a name plus markdown. System templates ship with the app and are read-only; editing one asks the user to save their own copy. User templates are editable and live in the operating system's standard application-configuration directory, created and edited inside the app. Starting a report from a template copies that text into the report's instructions. The Templates tab and the New report dialog both use a searchable list (name or markdown body); system rows carry a System chip.
+35. The CLI can create a report, edit an existing report's instructions, and attach a finished file with `add-report-attachment`. That command stamps the UTC generation time and leaves the model-change clock still. Ordinary `add-attachment` advances the clock.
+36. Two clocks. The model clock advances when the decision changes (Setup, Structure, Data, Synthesis, Analysis configuration, and ordinary attachments). A report's instruction clock advances when that report's instructions change, and that edit leaves the model clock still. Creating, renaming, or deleting a report, attaching a generated file, and removing a generated file move neither clock except that `add-report-attachment` stamps the file's generation time. A report is out of date when any generated file is earlier than the model clock or earlier than its instruction clock. The screen says which clock made it out of date. The out-of-date report copies one agent command to regenerate that report, and Reports **Update** copies a command that regenerates all reports that need it. The label on the copy control says that it copies a command. Instruction markdown is editable. Generated HTML, PDF, and Markdown open view-only.
+37. A generated report file has a name. Attaching the same name on the same report replaces that file and its generation time. A different name is a separate file. Older generations are not kept.
+38. Copy commands are prompts. An out-of-date report copies **Copy regenerate command**. A report with no files copies **Copy generate command**. Reports **Update** copies the stage-wide prompt (out-of-date and not-yet-generated reports; current reports named as leave-alone) to the clipboard, then shows a dialog: “Copied: paste into your AI agent to update all reports”. The prompt reads instructions with `smanp report-instructions` and writes files with `smanp add-report-attachment`, reusing existing file names. The reason line names only the clocks that are newer than the files. Both clocks are included. Wording can be adjusted later.
+39. While a decision file is open, the app listens for operating-system notices that the file changed. The app remembers the file it last loaded or saved, and its own Save updates that memory. A write from outside `smanp`, after a short quiet period, shows a window-level **Refresh**. Refresh reloads the package and keeps the current stage and report when the report still exists. Unsaved edits get the same discard question as Open. A missing path is reported as missing. The watch is rearmed after each notice because the package is saved by replacing the file.
+40. When `smanp` runs against a package that a window has open, the CLI delivers the command to that window. The window applies it with the same library, saves, and updates in place, so the listener stays quiet. The pasted prompt still names the package path and the `smanp` commands. If the window has the path and does not answer, the command stops and says the app has the file open. When no window has the path, the command writes the file.

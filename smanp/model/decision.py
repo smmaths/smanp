@@ -1,11 +1,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 
 from smanp.model.ids import new_id
 from smanp.model.network import Network
 
+
+def utc_now_iso() -> str:
+    """UTC timestamp with second resolution, Z suffix."""
+    return (
+        datetime.now(timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
 
 @dataclass
 class ViewPoint:
@@ -249,6 +259,62 @@ class AnalysisInstance:
 
 
 @dataclass
+class ReportFile:
+    """Generated file attached to a report (bytes live in attachment_bytes)."""
+
+    name: str
+    attachment_id: str
+    generated_at: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "attachment_id": self.attachment_id,
+            "generated_at": self.generated_at,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ReportFile:
+        return cls(
+            name=str(data["name"]),
+            attachment_id=str(data["attachment_id"]),
+            generated_at=str(data["generated_at"]),
+        )
+
+
+@dataclass
+class Report:
+    """Named report: agent instructions + generated attachments."""
+
+    id: str
+    name: str
+    instructions: str = ""
+    instructions_changed_at: str = field(default_factory=utc_now_iso)
+    files: list[ReportFile] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "instructions": self.instructions,
+            "instructions_changed_at": self.instructions_changed_at,
+            "files": [f.to_dict() for f in self.files],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Report:
+        return cls(
+            id=str(data["id"]),
+            name=str(data["name"]),
+            instructions=str(data.get("instructions", "")),
+            instructions_changed_at=str(
+                data.get("instructions_changed_at") or utc_now_iso()
+            ),
+            files=[ReportFile.from_dict(f) for f in data.get("files", [])],
+        )
+
+
+@dataclass
 class Decision:
     version: int = 1
     name: str = "Untitled"
@@ -265,6 +331,8 @@ class Decision:
     rating_scales: list[RatingScale] = field(default_factory=list)
     synthesizers: list[Synthesizer] = field(default_factory=list)
     analyses: list[AnalysisInstance] = field(default_factory=list)
+    reports: list[Report] = field(default_factory=list)
+    model_changed_at: str = field(default_factory=utc_now_iso)
     prefer: float = 3.0
     strongly_prefer: float = 7.0
     # In-memory document bodies and attachment bytes (not in model.json alone)
@@ -363,6 +431,26 @@ class Decision:
             if item.name == name and item.id != exclude_id:
                 raise ValueError(f"Analysis name already used: {name}")
 
+    def report(self, report_id: str) -> Report:
+        for item in self.reports:
+            if item.id == report_id:
+                return item
+        raise KeyError(f"Unknown report: {report_id}")
+
+    def report_by_name(self, name: str) -> Report | None:
+        for item in self.reports:
+            if item.name == name:
+                return item
+        return None
+
+    def ensure_unique_report_name(self, name: str, exclude_id: str | None = None) -> None:
+        for item in self.reports:
+            if item.name == name and item.id != exclude_id:
+                raise ValueError(f"Report name already used: {name}")
+
+    def touch_model_clock(self) -> None:
+        self.model_changed_at = utc_now_iso()
+
     def active_subnet_index(self) -> dict[str, str]:
         return self.v1_subnetworks if self.subnetwork_mode == "v1" else self.v2_subnetworks
 
@@ -381,6 +469,8 @@ class Decision:
             "rating_scales": [r.to_dict() for r in self.rating_scales],
             "synthesizers": [s.to_dict() for s in self.synthesizers],
             "analyses": [a.to_dict() for a in self.analyses],
+            "reports": [r.to_dict() for r in self.reports],
+            "model_changed_at": self.model_changed_at,
             "prefer": self.prefer,
             "strongly_prefer": self.strongly_prefer,
         }
@@ -406,6 +496,8 @@ class Decision:
             rating_scales=[RatingScale.from_dict(r) for r in data.get("rating_scales", [])],
             synthesizers=[Synthesizer.from_dict(s) for s in data.get("synthesizers", [])],
             analyses=[AnalysisInstance.from_dict(a) for a in data.get("analyses", [])],
+            reports=[Report.from_dict(r) for r in data.get("reports", [])],
+            model_changed_at=str(data.get("model_changed_at") or utc_now_iso()),
             prefer=float(data.get("prefer", 3.0)),
             strongly_prefer=float(data.get("strongly_prefer", 7.0)),
         )
@@ -424,4 +516,5 @@ class Decision:
         # Default view point
         decision.view_points.append(ViewPoint(id=new_id("vp_"), name="Default"))
         decision.ensure_standard_synthesizer()
+        decision.touch_model_clock()
         return decision

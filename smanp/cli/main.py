@@ -5,8 +5,10 @@ import json
 import sys
 from pathlib import Path
 
+from smanp.ipc.client import WindowUnreachable, call_open_window, find_open_window
 from smanp.library import DecisionAPI
 from smanp.methods import registry
+from smanp.reports.cli_path import remember_running_binary
 
 
 def _api(path: str) -> DecisionAPI:
@@ -17,6 +19,24 @@ def _api(path: str) -> DecisionAPI:
 
 def _print(obj) -> None:
     print(json.dumps(obj, indent=2))
+
+
+def _live_or_file(path: str, op: str, **params):
+    """Prefer the open smanp-ui window; otherwise read/write the package on disk.
+
+    Per product rules: if a window has the path but does not answer, do not fall
+    back to writing the file.
+    """
+    if find_open_window(path) is not None:
+        try:
+            return call_open_window(path, {"op": op, **params})
+        except WindowUnreachable:
+            raise SystemExit(
+                "This decision is open in smanp-ui, but the window did not answer. "
+                "Close the window or retry; the CLI will not write the file while "
+                "the app has it open."
+            ) from None
+    return None
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -355,6 +375,90 @@ def cmd_remove_analysis(args: argparse.Namespace) -> int:
 def cmd_run_analysis(args: argparse.Namespace) -> int:
     api = _api(args.path)
     _print(api.run_analysis(args.analysis))
+    return 0
+
+
+def cmd_list_reports(args: argparse.Namespace) -> int:
+    live = _live_or_file(args.path, "list-reports")
+    if live is not None:
+        _print(live)
+        return 0
+    api = _api(args.path)
+    rows = []
+    for r in api.list_reports():
+        st = api.get_report_status(r.id)
+        rows.append(
+            {
+                "id": r.id,
+                "name": r.name,
+                "status": st.kind,
+                "label": st.label,
+                "files": [f.name for f in r.files],
+                "instructions_changed_at": r.instructions_changed_at,
+            }
+        )
+    _print({"model_changed_at": api.decision.model_changed_at, "reports": rows})
+    return 0
+
+
+def cmd_add_report(args: argparse.Namespace) -> int:
+    live = _live_or_file(
+        args.path, "add-report", name=args.name, template=args.template
+    )
+    if live is not None:
+        _print(live)
+        return 0
+    api = _api(args.path)
+    item = api.add_report(args.name, template_id=args.template)
+    api.save()
+    _print(item.to_dict())
+    return 0
+
+
+def cmd_report_instructions(args: argparse.Namespace) -> int:
+    live = _live_or_file(args.path, "report-instructions", report=args.report)
+    if live is not None:
+        print(live.get("text", ""))
+        return 0
+    api = _api(args.path)
+    print(api.report_instructions(args.report))
+    return 0
+
+
+def cmd_set_report_instructions(args: argparse.Namespace) -> int:
+    text = Path(args.file).read_text(encoding="utf-8") if args.file else args.text
+    if text is None:
+        raise SystemExit("Provide --text or --file")
+    live = _live_or_file(
+        args.path, "set-report-instructions", report=args.report, text=text
+    )
+    if live is not None:
+        print("ok")
+        return 0
+    api = _api(args.path)
+    item = api.get_report(args.report)
+    api.set_report_instructions(item.id, text)
+    api.save()
+    print("ok")
+    return 0
+
+
+def cmd_add_report_attachment(args: argparse.Namespace) -> int:
+    live = _live_or_file(
+        args.path,
+        "add-report-attachment",
+        report=args.report,
+        name=args.name,
+        file=str(Path(args.file).resolve()),
+    )
+    if live is not None:
+        _print(live)
+        return 0
+    api = _api(args.path)
+    item = api.get_report(args.report)
+    rf = api.add_report_attachment(item.id, args.name, file_path=args.file)
+    api.save()
+    _print(rf.to_dict())
     return 0
 
 
@@ -736,10 +840,45 @@ def build_parser() -> argparse.ArgumentParser:
     runa.add_argument("path")
     runa.add_argument("analysis", help="Analysis id")
     runa.set_defaults(func=cmd_run_analysis)
+
+    lr = sub.add_parser("list-reports")
+    lr.add_argument("path")
+    lr.set_defaults(func=cmd_list_reports)
+
+    ar = sub.add_parser("add-report", help="Create a report (optional template id)")
+    ar.add_argument("path")
+    ar.add_argument("name")
+    ar.add_argument("--template", help="Template id (system:… or user:…)")
+    ar.set_defaults(func=cmd_add_report)
+
+    ri = sub.add_parser("report-instructions", help="Print a report's instruction markdown")
+    ri.add_argument("path")
+    ri.add_argument("--report", required=True, help="Report id or name")
+    ri.set_defaults(func=cmd_report_instructions)
+
+    sri = sub.add_parser("set-report-instructions", help="Replace a report's instructions")
+    sri.add_argument("path")
+    sri.add_argument("--report", required=True, help="Report id or name")
+    sri.add_argument("--text", help="Instruction markdown")
+    sri.add_argument("--file", help="Read instructions from a file")
+    sri.set_defaults(func=cmd_set_report_instructions)
+
+    ara = sub.add_parser(
+        "add-report-attachment",
+        help="Attach a generated file to a report (stamps generation time)",
+    )
+    ara.add_argument("path")
+    ara.add_argument("--report", required=True, help="Report id or name")
+    ara.add_argument("--name", required=True, help="Stable attachment name")
+    ara.add_argument("--file", required=True, help="Path to the finished file")
+    ara.set_defaults(func=cmd_add_report_attachment)
+
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Prefer the real process argv so prompts resolve this install's ``smanp``.
+    remember_running_binary((argv or sys.argv or [None])[0])
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

@@ -3,8 +3,11 @@ from smanp.model.decision import (
     AttachmentRef,
     Decision,
     DocumentRef,
+    Report,
+    ReportFile,
     Synthesizer,
     ViewPoint,
+    utc_now_iso,
 )
 from smanp.model.network import ALTERNATIVES_CLUSTER, Cluster, Connection, Network, Node
 
@@ -18,6 +21,9 @@ __all__ = [
     "DocumentRef",
     "Network",
     "Node",
+    "Report",
+    "ReportFile",
     "Synthesizer",
     "ViewPoint",
+    "utc_now_iso",
 ]

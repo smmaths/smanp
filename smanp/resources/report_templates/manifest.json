@@ -1,0 +1,9 @@
+{
+  "order": [
+    "standard_report_very_high_level",
+    "standard_report_high_level",
+    "standard_report_normal",
+    "standard_report_detailed",
+    "standard_report_extremely_detailed"
+  ]
+}

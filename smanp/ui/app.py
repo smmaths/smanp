@@ -11,6 +11,11 @@ from smanp.ui.main_window import MainWindow
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(argv or sys.argv)
+    # Remember the real launcher before rewriting argv[0] for the window manager,
+    # so report agent prompts can point at the sibling ``smanp`` CLI.
+    from smanp.reports.cli_path import remember_running_binary
+
+    remember_running_binary(argv[0] if argv else None)
     # So Linux docks/taskbars associate with smanp.desktop instead of "python3".
     if argv:
         argv[0] = "smanp-ui"

@@ -28,8 +28,22 @@ from smanp.model.decision import (
     Decision,
     DocumentRef,
     RatingScale,
+    Report,
+    ReportFile,
     Synthesizer,
     ViewPoint,
+    utc_now_iso,
+)
+from smanp.reports.prompts import report_prompt as build_report_prompt
+from smanp.reports.prompts import stage_update_prompt as build_stage_update_prompt
+from smanp.reports.status import ReportStatus, report_status
+from smanp.reports.templates import (
+    ReportTemplate,
+    delete_user_template,
+    list_templates,
+    save_user_template,
+    search_templates,
+    template_by_id,
 )
 from smanp.model.ids import new_id
 from smanp.model.network import ALTERNATIVES_CLUSTER, Cluster, Connection, Network, Node
@@ -128,6 +142,7 @@ class DecisionAPI:
 
     def set_name(self, name: str) -> None:
         self.decision.name = name
+        self._touch_model()
         self.decision.root.name = name
 
     def set_subnetwork_mode(self, mode: str) -> None:
@@ -722,6 +737,7 @@ class DecisionAPI:
         else:
             ref = self.decision.document(doc_id)
         self.decision.document_bodies[doc_id] = text
+        self._touch_model()
         return ref
 
     def get_context_markdown(self) -> str:
@@ -740,6 +756,7 @@ class DecisionAPI:
     def set_document_body(self, doc_id: str, body: str) -> None:
         self.decision.document(doc_id)
         self.decision.document_bodies[doc_id] = body
+        self._touch_model()
 
     def add_attachment(
         self,
@@ -765,16 +782,20 @@ class DecisionAPI:
             _, node = self.decision.root.find_node(node_id)
             if att_id not in node.attachment_ids:
                 node.attachment_ids.append(att_id)
+        if role != "report":
+            self._touch_model()
         return ref
 
     def remove_attachment(self, att_id: str) -> None:
-        self.decision.attachment(att_id)
+        ref = self.decision.attachment(att_id)
         self.decision.attachments = [a for a in self.decision.attachments if a.id != att_id]
         self.decision.attachment_bytes.pop(att_id, None)
         for net in self.decision.networks.values():
             for cluster in net.clusters:
                 for node in cluster.nodes:
                     node.attachment_ids = [x for x in node.attachment_ids if x != att_id]
+        if ref.role != "report":
+            self._touch_model()
 
     # --- rating scales ---
 
@@ -840,6 +861,7 @@ class DecisionAPI:
         options = self.comparison_options(network_id, comparison_key)
         method.validate(payload, options)
         net.judgments.setdefault(comparison_key, {})[view_point_id] = payload
+        self._touch_model()
 
     def backfill_pairwise_from_supermatrix(
         self,
@@ -1015,6 +1037,7 @@ class DecisionAPI:
             formula_invert_mode=formula_invert_mode,
         )
         self.decision.synthesizers.append(syn)
+        self._touch_model()
         return syn
 
     def update_synthesizer(
@@ -1083,6 +1106,7 @@ class DecisionAPI:
             if formula_invert_mode not in FORMULA_INVERT_MODES:
                 raise ValueError(f"Unknown formula invert mode: {formula_invert_mode}")
             syn.formula_invert_mode = formula_invert_mode
+        self._touch_model()
         return syn
 
     def remove_synthesizer(self, synthesizer_id: str) -> None:
@@ -1091,6 +1115,7 @@ class DecisionAPI:
             raise ValueError("Cannot remove the Standard synthesizer")
         self.decision.synthesizers = [s for s in self.decision.synthesizers if s.id != syn.id]
         self.decision.ensure_standard_synthesizer()
+        self._touch_model()
 
     def synthesize(self, synthesizer_id: str | None = None) -> dict[str, Any]:
         """Synthesize alternative scores (root limit matrix, or v1 formula flow)."""
@@ -1347,6 +1372,7 @@ class DecisionAPI:
             options=opts,
         )
         self.decision.analyses.append(item)
+        self._touch_model()
         return item
 
     def update_analysis(
@@ -1374,11 +1400,13 @@ class DecisionAPI:
                 item.synthesizer_id = self._resolve_synthesizer(synthesizer_id).id
         if options is not None:
             item.options = atype.validate_options(options)
+        self._touch_model()
         return item
 
     def remove_analysis(self, analysis_id: str) -> None:
         self.decision.analysis(analysis_id)
         self.decision.analyses = [a for a in self.decision.analyses if a.id != analysis_id]
+        self._touch_model()
 
     def run_analysis(self, analysis_id: str) -> dict[str, Any]:
         item = self.decision.analysis(analysis_id)
@@ -1390,3 +1418,155 @@ class DecisionAPI:
             synthesizer_id=item.synthesizer_id,
             options=atype.validate_options(item.options),
         )
+
+    # --- clocks / reports ---
+
+    def _touch_model(self) -> None:
+        self.decision.touch_model_clock()
+
+    def list_reports(self) -> list[Report]:
+        return list(self.decision.reports)
+
+    def get_report(self, report: str) -> Report:
+        """Resolve by id or unique name."""
+        try:
+            return self.decision.report(report)
+        except KeyError:
+            found = self.decision.report_by_name(report)
+            if found is None:
+                raise KeyError(f"Unknown report: {report}") from None
+            return found
+
+    def add_report(
+        self,
+        name: str,
+        *,
+        instructions: str | None = None,
+        template_id: str | None = None,
+    ) -> Report:
+        self.decision.ensure_unique_report_name(name)
+        body = instructions if instructions is not None else ""
+        if template_id:
+            tpl = template_by_id(template_id)
+            if tpl is None:
+                raise KeyError(f"Unknown template: {template_id}")
+            body = tpl.body
+        if not body.strip():
+            body = "# \n\nWrite the instructions for this report.\n"
+        item = Report(
+            id=new_id("rep_"),
+            name=name,
+            instructions=body,
+            instructions_changed_at=utc_now_iso(),
+            files=[],
+        )
+        self.decision.reports.append(item)
+        # Creating a report does not move either clock (spec).
+        return item
+
+    def rename_report(self, report_id: str, name: str) -> Report:
+        item = self.decision.report(report_id)
+        self.decision.ensure_unique_report_name(name, exclude_id=item.id)
+        item.name = name
+        return item
+
+    def remove_report(self, report_id: str) -> None:
+        item = self.decision.report(report_id)
+        for rf in list(item.files):
+            self._drop_report_file_bytes(rf.attachment_id)
+        self.decision.reports = [r for r in self.decision.reports if r.id != report_id]
+
+    def set_report_instructions(self, report_id: str, instructions: str) -> Report:
+        item = self.decision.report(report_id)
+        item.instructions = instructions
+        item.instructions_changed_at = utc_now_iso()
+        return item
+
+    def report_instructions(self, report: str) -> str:
+        return self.get_report(report).instructions
+
+    def _drop_report_file_bytes(self, attachment_id: str) -> None:
+        self.decision.attachments = [
+            a for a in self.decision.attachments if a.id != attachment_id
+        ]
+        self.decision.attachment_bytes.pop(attachment_id, None)
+
+    def remove_report_file(self, report_id: str, name: str) -> None:
+        item = self.decision.report(report_id)
+        keep: list[ReportFile] = []
+        for rf in item.files:
+            if rf.name == name:
+                self._drop_report_file_bytes(rf.attachment_id)
+            else:
+                keep.append(rf)
+        item.files = keep
+
+    def add_report_attachment(
+        self,
+        report: str,
+        name: str,
+        *,
+        file_path: str | Path | None = None,
+        data: bytes | None = None,
+        original_filename: str | None = None,
+    ) -> ReportFile:
+        item = self.get_report(report)
+        if data is None:
+            if file_path is None:
+                raise ValueError("Provide file_path or data")
+            path = Path(file_path)
+            data = path.read_bytes()
+            original_filename = original_filename or path.name
+        else:
+            original_filename = original_filename or name
+        # Replace existing file with the same stable name.
+        for rf in list(item.files):
+            if rf.name == name:
+                self._drop_report_file_bytes(rf.attachment_id)
+                item.files = [x for x in item.files if x.name != name]
+                break
+        att = self.add_attachment(
+            original_filename,
+            data,
+            title=name,
+            role="report",
+            owner=f"report:{item.id}",
+        )
+        rf = ReportFile(
+            name=name,
+            attachment_id=att.id,
+            generated_at=utc_now_iso(),
+        )
+        item.files.append(rf)
+        return rf
+
+    def get_report_status(self, report: str) -> ReportStatus:
+        item = self.get_report(report)
+        return report_status(self.decision, item)
+
+    def report_prompt_text(self, report: str, package_path: str | None = None) -> str:
+        item = self.get_report(report)
+        path = str(package_path or self.path or "<unsaved.smanp>")
+        return build_report_prompt(self.decision, item, path)
+
+    def stage_update_prompt_text(self, package_path: str | None = None) -> str:
+        path = str(package_path or self.path or "<unsaved.smanp>")
+        return build_stage_update_prompt(self.decision, path)
+
+    def list_report_templates(self) -> list[ReportTemplate]:
+        return list_templates()
+
+    def search_report_templates(self, query: str) -> list[ReportTemplate]:
+        return search_templates(query)
+
+    def get_report_template(self, template_id: str) -> ReportTemplate:
+        tpl = template_by_id(template_id)
+        if tpl is None:
+            raise KeyError(f"Unknown template: {template_id}")
+        return tpl
+
+    def save_report_template(self, name: str, body: str, *, stem: str | None = None) -> ReportTemplate:
+        return save_user_template(name, body, stem=stem)
+
+    def delete_report_template(self, template_id: str) -> None:
+        delete_user_template(template_id)

@@ -431,4 +431,90 @@ QSplitter#altSplitter::handle {
 QSplitter#altSplitter::handle:hover {
   background: #0e6b56;
 }
+QLabel#statusChipWarn {
+  background: #f6edd9;
+  color: #8a5a12;
+  border: 1px solid #e5d5b0;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 650;
+}
+QLabel#statusChipOk {
+  background: #e4f2ed;
+  color: #0e6b56;
+  border: 1px solid rgba(14, 107, 86, 0.28);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 650;
+}
+QLabel#statusChipMute {
+  background: #eeeae4;
+  color: #6e675f;
+  border: 1px solid #e2ddd4;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 650;
+}
+QLabel#statusChipLock {
+  background: #eef3f8;
+  color: #3d4a5c;
+  border: 1px solid #d5dee8;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 650;
+}
+QFrame#reportBanner {
+  background: #f6edd9;
+  border: 1px solid #e5d5b0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+QFrame#reportBannerOk {
+  background: #e4f2ed;
+  border: 1px solid rgba(14, 107, 86, 0.28);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+QFrame#reportListCard {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+QFrame#reportListCard:hover {
+  background: #f0eeea;
+}
+QFrame#reportListCard[selected="true"] {
+  background: #e4f2ed;
+  border-color: rgba(14, 107, 86, 0.28);
+}
+QLabel#reportListName {
+  font-size: 13px;
+  font-weight: 650;
+  color: #1d2430;
+}
+QFrame#reportFileCard {
+  background: #ffffff;
+  border: 1px solid #e2ddd4;
+  border-radius: 10px;
+}
+QFrame#reportFileCard:hover {
+  background: #fbfaf8;
+}
+QFrame#reportFileCard[selected="true"] {
+  background: #e4f2ed;
+  border-color: #8fbfb0;
+}
+QLabel#reportFileName {
+  font-size: 13px;
+  font-weight: 650;
+  color: #1d2430;
+}
+QLabel#reportFileMeta {
+  color: #6e675f;
+  font-size: 12px;
+}
 """

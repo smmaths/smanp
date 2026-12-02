@@ -32,7 +32,7 @@ where = ["."]
 include = ["smanp*"]
 
 [tool.setuptools.package-data]
-smanp = ["resources/*.png"]
+smanp = ["resources/*.png", "resources/report_templates/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
