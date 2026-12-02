@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+from smanp.branding import PRODUCT_NAME, PRODUCT_TAGLINE
 from smanp.ipc.client import WindowUnreachable, call_open_window, find_open_window
 from smanp.library import DecisionAPI
 from smanp.methods import registry
@@ -549,7 +550,10 @@ def cmd_compare_synthesizers(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="smanp", description="Saint Martin ANP CLI")
+    p = argparse.ArgumentParser(
+        prog="smanp",
+        description=f"{PRODUCT_NAME} — {PRODUCT_TAGLINE} CLI",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     init = sub.add_parser("init", help="Create a new .smanp package")

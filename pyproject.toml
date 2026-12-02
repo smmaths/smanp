@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "smanp"
 version = "0.1.0"
-description = "Saint Martin ANP — Setup, Structure, and Data"
+description = "Saint Martin ANP — Agentic Analytic Network Process"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

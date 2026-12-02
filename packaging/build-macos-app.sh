@@ -120,6 +120,8 @@ cat > "$CONTENTS/Info.plist" <<EOF
   <string>Saint Martin ANP</string>
   <key>CFBundleDisplayName</key>
   <string>Saint Martin ANP</string>
+  <key>CFBundleGetInfoString</key>
+  <string>Saint Martin ANP — Agentic Analytic Network Process</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -136,6 +138,7 @@ EOF
 
 cat > "$DMG_ROOT/README.txt" <<EOF
 Saint Martin ANP ${VERSION} (${ARCH_LABEL})
+Agentic Analytic Network Process — Saint Martin Mathematics
 
 Contents
 --------

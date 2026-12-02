@@ -147,6 +147,7 @@ set "PATH=%RUNTIME%;%RUNTIME%\Scripts;%PATH%"
 
     $Readme = @"
 Saint Martin ANP $Version (windows-x64)
+Agentic Analytic Network Process — Saint Martin Mathematics
 
 Contents
 --------

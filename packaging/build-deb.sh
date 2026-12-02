@@ -61,13 +61,13 @@ cp -f "$ICON_SRC" "$STAGE/usr/share/icons/hicolor/256x256/apps/smanp.png"
 cat > "$STAGE/usr/share/applications/smanp.desktop" <<EOF
 [Desktop Entry]
 Name=Saint Martin ANP
-Comment=Analytic Network Process modeling — Saint Martin Mathematics
+Comment=Agentic Analytic Network Process — Saint Martin Mathematics
 Exec=/usr/bin/smanp-ui
 Icon=smanp
 Terminal=false
 Type=Application
 Categories=Science;Education;Office;
-Keywords=ANP;AHP;decision;priority;
+Keywords=ANP;AHP;decision;priority;agentic;
 StartupWMClass=smanp-ui
 EOF
 
@@ -102,11 +102,11 @@ Installed-Size: ${INSTALLED_SIZE}
 Maintainer: Saint Martin Mathematics <support@smmaths.com>
 Depends: libc6, libxcb1, libxkbcommon0, libglib2.0-0, libgl1, libegl1, libfontconfig1, libdbus-1-3, libxcb-cursor0
 Recommends: libxcb-xinerama0, libxkbcommon-x11-0
-Description: Saint Martin ANP — decision modeling CLI and desktop UI
- Analytic Network Process tool from Saint Martin Mathematics.
- Provides the \`smanp\` CLI (for agents and scripts) and \`smanp-ui\`
- desktop application with a bundled Python runtime under /opt/smanp.
- Sample models: /usr/share/smanp/examples/
+Description: Saint Martin ANP — Agentic Analytic Network Process
+ Analytic Network Process desktop app, library, and CLI from
+ Saint Martin Mathematics. Provides the \`smanp\` CLI (for agents
+ and scripts) and \`smanp-ui\` with a bundled Python runtime under
+ /opt/smanp. Sample models: /usr/share/smanp/examples/
 EOF
 
 cat > "$STAGE/DEBIAN/postinst" <<'EOF'

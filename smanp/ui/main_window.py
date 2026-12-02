@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from smanp import __version__
+from smanp.branding import ORGANIZATION_NAME, PRODUCT_NAME, PRODUCT_TAGLINE
 from smanp.library import DecisionAPI
 from smanp.resources import APP_ICON_PATH
 from smanp.ui.data_panel import DataPanel
@@ -43,7 +45,7 @@ RECENT_MAX = 10
 SETTINGS_ORG = "SaintMartinMathematics"
 SETTINGS_APP = "SaintMartinANP"
 RECENT_KEY = "recentFiles"
-APP_TITLE = "Saint Martin ANP"
+APP_TITLE = PRODUCT_NAME
 
 
 class MainWindow(QMainWindow):
@@ -54,7 +56,7 @@ class MainWindow(QMainWindow):
         self._dirty = False
         self._settings = QSettings(SETTINGS_ORG, SETTINGS_APP)
         self._ipc = IpcBridge(self, self.api)
-        self.setWindowTitle("Saint Martin ANP")
+        self.setWindowTitle(APP_TITLE)
         self.resize(1280, 800)
         self.setStyleSheet(APP_STYLESHEET)
 
@@ -110,8 +112,27 @@ class MainWindow(QMainWindow):
         act_quit.setMenuRole(QAction.MenuRole.QuitRole)
         act_quit.triggered.connect(self._quit)
         file_menu.addAction(act_quit)
+
+        help_menu = self._menu_bar.addMenu("&Help")
+        act_about = QAction(f"About {PRODUCT_NAME}", self)
+        act_about.setMenuRole(QAction.MenuRole.AboutRole)
+        act_about.triggered.connect(self._about)
+        help_menu.addAction(act_about)
+
         self._build_doc_slot(lay)
         self.setMenuWidget(row)
+
+    def _about(self) -> None:
+        QMessageBox.about(
+            self,
+            f"About {PRODUCT_NAME}",
+            (
+                f"<h3>{PRODUCT_NAME}</h3>"
+                f"<p>{PRODUCT_TAGLINE}</p>"
+                f"<p>Version {__version__}</p>"
+                f"<p>{ORGANIZATION_NAME}</p>"
+            ),
+        )
 
     def _build_doc_slot(self, lay: QHBoxLayout) -> None:
         slot = QWidget()
@@ -341,7 +362,7 @@ class MainWindow(QMainWindow):
         if not self._confirm_discard():
             return
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open decision", "", "Saint Martin ANP (*.smanp)"
+            self, "Open decision", "", f"{PRODUCT_NAME} (*.smanp)"
         )
         if not path:
             return
@@ -407,7 +428,7 @@ class MainWindow(QMainWindow):
 
     def _save_as(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save decision", "decision.smanp", "Saint Martin ANP (*.smanp)"
+            self, "Save decision", "decision.smanp", f"{PRODUCT_NAME} (*.smanp)"
         )
         if not path:
             return

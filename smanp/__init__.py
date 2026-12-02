@@ -1,4 +1,4 @@
-"""Saint Martin ANP — decision modeling library, CLI, and desktop UI."""
+"""Saint Martin ANP — Agentic Analytic Network Process library, CLI, and desktop UI."""
 
 from smanp.library import DecisionAPI
 

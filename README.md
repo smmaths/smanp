@@ -1,10 +1,13 @@
 # Saint Martin ANP
 
-**Saint Martin ANP** is the Analytic Network Process desktop app, library, and CLI from Saint Martin Mathematics.
+*Agentic Analytic Network Process*
+
+**Saint Martin ANP** is the Analytic Network Process desktop app, library, and CLI from Saint Martin Mathematics — built so AI agents can create, edit, analyze, and report on models through the `smanp` CLI alongside the desktop UI.
 
 | | |
 |---|---|
 | Product name | Saint Martin ANP |
+| Tagline | Agentic Analytic Network Process |
 | Python package | `smanp` |
 | CLI | `smanp` |
 | Desktop entry point | `smanp-ui` |

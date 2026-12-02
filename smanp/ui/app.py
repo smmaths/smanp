@@ -5,6 +5,7 @@ import sys
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
+from smanp.branding import PRODUCT_NAME
 from smanp.resources import APP_ICON_PATH
 from smanp.ui.main_window import MainWindow
 
@@ -21,8 +22,8 @@ def main(argv: list[str] | None = None) -> int:
         argv[0] = "smanp-ui"
     app = QApplication(argv)
     app.setOrganizationName("SaintMartinMathematics")
-    app.setApplicationName("Saint Martin ANP")
-    app.setApplicationDisplayName("Saint Martin ANP")
+    app.setApplicationName(PRODUCT_NAME)
+    app.setApplicationDisplayName(PRODUCT_NAME)
     app.setDesktopFileName("smanp")
     icon = QIcon(str(APP_ICON_PATH))
     app.setWindowIcon(icon)
