@@ -222,6 +222,102 @@ def test_is_inverted_and_invert_mode_round_trip(tmp_path: Path) -> None:
     assert std.formula_kind == FORMULA_NONE
 
 
+def _assert_scores_close(a: dict[str, float], b: dict[str, float], tol: float = 1e-9) -> None:
+    assert set(a) == set(b)
+    for name in a:
+        assert abs(a[name] - b[name]) < tol
+
+
+def test_v1_prepared_session_remix_matches_synthesize() -> None:
+    from smanp.library import PreparedSynthesisSession
+    from smanp.model.decision import COMBINE_LIMIT_THEN_AVERAGE
+
+    api = DecisionAPI()
+    api.new("V1Hosts")
+    api.set_subnetwork_mode("v1")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    goal_cl = api.add_cluster("Goal")
+    goal = api.add_node(goal_cl.id, "Goal")
+    merits = api.add_cluster("Merits")
+    benefits = api.add_node(merits.id, "Benefits")
+    costs = api.add_node(merits.id, "Costs")
+    api.connect(goal.id, benefits.id)
+    api.connect(goal.id, costs.id)
+    nb = api.create_subnetwork(parent_node_id=benefits.id)
+    nc = api.create_subnetwork(parent_node_id=costs.id)
+    api.set_subnetwork_inverted(inverted=True, parent_node_id=costs.id)
+
+    vp0 = api.decision.view_points[0].id
+    vp1 = api.add_view_point("Finance").id
+    root = api.decision.root
+    host_key = root.comparison_key_node_cluster(goal.id, merits.id)
+    api.set_judgment(host_key, vp0, {f"{benefits.id}|{costs.id}": 5.0})
+    api.set_judgment(host_key, vp1, {f"{benefits.id}|{costs.id}": 1 / 5.0})
+
+    for child_id, prefer_electric in ((nb.id, True), (nc.id, False)):
+        child = api.decision.network(child_id)
+        factors = api.add_cluster("Factors", network_id=child_id)
+        factor = api.add_node(factors.id, "Factor", network_id=child_id)
+        alts = child.alternatives_cluster()
+        by_name = {n.name: n.id for n in alts.nodes}
+        leaf_a, leaf_b = by_name["Electric"], by_name["Hybrid"]
+        api.connect(factor.id, leaf_a, network_id=child_id)
+        api.connect(factor.id, leaf_b, network_id=child_id)
+        key = child.comparison_key_node_cluster(factor.id, alts.id)
+        for vp, strength in ((vp0, 5.0), (vp1, 3.0)):
+            ratio = strength if prefer_electric else 1.0 / strength
+            api.set_judgment(
+                key, vp, {f"{leaf_a}|{leaf_b}": ratio}, network_id=child_id
+            )
+
+    weight_sets = [
+        {vp0: 50.0, vp1: 50.0},
+        {vp0: 90.0, vp1: 10.0},
+        {vp0: 15.0, vp1: 85.0},
+    ]
+    for combine in ("average_then_limit", COMBINE_LIMIT_THEN_AVERAGE):
+        syn = api.add_synthesizer(
+            f"V1-{combine}",
+            view_point_ids=[vp0, vp1],
+            view_point_weights=weight_sets[0],
+            combine=combine,
+            formula_kind=FORMULA_ADDITIVE,
+        )
+        session = PreparedSynthesisSession()
+        for weights in weight_sets:
+            preview = api.synthesize_preview(
+                syn.id,
+                view_point_ids=[vp0, vp1],
+                view_point_weights=weights,
+                include_networks=False,
+                session=session,
+            )
+            assert preview["networks"] == []
+            api.update_synthesizer(syn.id, view_point_weights=weights)
+            expected = api.synthesize(syn.id)["scores"]
+            _assert_scores_close(expected, preview["scores"])
+            session.clear()
+
+        session = PreparedSynthesisSession()
+        api.synthesize_preview(
+            syn.id,
+            view_point_ids=[vp0, vp1],
+            view_point_weights=weight_sets[0],
+            session=session,
+        )
+        warmed = dict(session.prepared_by_net)
+        assert warmed
+        api.synthesize_preview(
+            syn.id,
+            view_point_ids=[vp0, vp1],
+            view_point_weights=weight_sets[1],
+            session=session,
+        )
+        for net_id, prepared in warmed.items():
+            assert session.prepared_by_net[net_id] is prepared
+
+
 def test_v2_ignores_formulas() -> None:
     api = DecisionAPI()
     api.new("V2")

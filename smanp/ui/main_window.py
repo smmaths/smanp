@@ -335,6 +335,9 @@ class MainWindow(QMainWindow):
 
         self.synthesis_panel = SynthesisPanel(self.api)
         self.synthesis_panel.changed.connect(self._on_changed)
+        self.synthesis_panel.goto_setup_viewpoints.connect(
+            lambda: self._goto_setup_sub("viewpoints")
+        )
         self.stack.addWidget(self.synthesis_panel)
 
         self.analysis_panel = AnalysisPanel(self.api)

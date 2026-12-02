@@ -305,6 +305,77 @@ def test_standard_edit_forks_new_synthesizer(window, qtbot, monkeypatch) -> None
     assert panel._selected_id == forked.id
 
 
+def test_synthesis_perspective_weights_sum_and_only(window, qtbot, monkeypatch) -> None:
+    from PySide6.QtWidgets import QCheckBox, QSlider, QToolButton
+
+    api = window.api
+    finance = api.add_view_point("Finance")
+    api.add_view_point("Ops")
+    window.show_stage("synthesis")
+    panel = window.synthesis_panel
+    std = api.decision.standard_synthesizer()
+    panel._selected_id = std.id
+    panel.refresh()
+    monkeypatch.setattr(panel, "_confirm_fork_standard", lambda: True)
+
+    rows = panel._vp_rows()
+    assert len(rows) >= 3
+    checked = [(cb, sl) for cb, sl in rows if cb.isChecked()]
+    assert abs(sum(sl.value() for _cb, sl in checked) - 100) <= 1
+    assert any(b.text() == "Only" for b in panel.findChildren(QToolButton))
+
+    # Drag path must not rebuild the synthesizer list or full results chrome.
+    calls = {"list": 0, "results": 0, "live": 0}
+    monkeypatch.setattr(panel, "_refresh_list", lambda: calls.__setitem__("list", calls["list"] + 1))
+    monkeypatch.setattr(panel, "_refresh_results", lambda: calls.__setitem__("results", calls["results"] + 1))
+    monkeypatch.setattr(
+        panel,
+        "_schedule_live_scores",
+        lambda *_a, **_k: calls.__setitem__("live", calls["live"] + 1),
+    )
+    first_id = str(checked[0][0].property("vp_id"))
+    panel._vp_slider_dragging = True
+    panel._on_vp_weight_dragged(first_id)
+    assert calls["list"] == 0
+    assert calls["results"] == 0
+    assert calls["live"] == 1
+
+    # Only keeps one view point and forks off Standard.
+    panel._on_vp_only(finance.id)
+    syn = api.decision.synthesizer(panel._selected_id)
+    assert not syn.locked
+    assert syn.view_point_ids == [finance.id]
+    assert abs(sum(syn.view_point_weights.values()) - 100.0) < 1e-6
+
+    sole_cb = next(cb for cb, _sl in panel._vp_rows() if cb.isChecked())
+    assert isinstance(sole_cb, QCheckBox)
+    assert not sole_cb.isEnabled()
+    slider = next(sl for cb, sl in panel._vp_rows() if cb is sole_cb)
+    assert isinstance(slider, QSlider)
+    assert slider.value() == 100
+
+    # Unchecked rows show 0%; re-checking starts at 0%.
+    unchecked = [(cb, sl) for cb, sl in panel._vp_rows() if not cb.isChecked()]
+    assert unchecked
+    for cb, sl in unchecked:
+        assert sl.value() == 0
+        lbl = panel._vp_weight_label(str(cb.property("vp_id")))
+        assert lbl is not None and lbl.text() == "0%"
+    reenable = unchecked[0][0]
+    reenable_id = str(reenable.property("vp_id"))
+    reenable.setChecked(True)
+    panel._on_vp_toggled(reenable_id)
+    from smanp.synthesis import WEIGHT_EPSILON
+
+    syn = api.decision.synthesizer(panel._selected_id)
+    assert reenable_id in syn.view_point_ids
+    # Stored as 0–100 float weights; epsilon share → epsilon * 100.
+    assert abs(float(syn.view_point_weights.get(reenable_id, -1)) - WEIGHT_EPSILON * 100.0) < 1e-9
+    re_sl = next(sl for cb, sl in panel._vp_rows() if str(cb.property("vp_id")) == reenable_id)
+    assert re_sl.value() == 0
+    assert abs(panel._vp_float_shares[reenable_id] - WEIGHT_EPSILON) < 1e-15
+
+
 def test_analysis_panel_create_run_expand(window, qtbot) -> None:
     api = window.api
     costs = api.add_cluster("Costs")

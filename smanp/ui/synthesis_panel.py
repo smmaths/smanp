@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -24,11 +24,12 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from smanp.library import DecisionAPI
+from smanp.library import DecisionAPI, PreparedSynthesisSession
 from smanp.model.decision import (
     BINDING_MULTIPLY,
     BINDING_POWER,
@@ -47,7 +48,16 @@ from smanp.model.decision import (
     LIMIT_METHODS,
     Synthesizer,
 )
-from smanp.synthesis import LIMIT_METHOD_LABELS
+from smanp.synthesis import (
+    LIMIT_METHOD_LABELS,
+    WEIGHT_EPSILON,
+    normalize_selected_weights,
+    rebalance_after_add,
+    rebalance_after_remove,
+    rebalance_after_set,
+    shares_to_percents,
+    solo_weights,
+)
 
 _FORMULA_LABELS = {
     FORMULA_NONE: "None (flat / additive default)",
@@ -77,10 +87,10 @@ class _Choice:
 def _meta_for(api: DecisionAPI, syn: Synthesizer) -> str:
     vps = api.decision.view_points
     if syn.locked or not syn.view_point_ids:
-        who = "All perspectives"
+        who = "All view points"
     else:
         names = [vp.name for vp in vps if vp.id in set(syn.view_point_ids)]
-        who = ", ".join(names) if names else "All perspectives"
+        who = ", ".join(names) if names else "All view points"
     combine = (
         "Average locals → limit"
         if syn.combine == COMBINE_AVERAGE_THEN_LIMIT
@@ -110,6 +120,7 @@ def _delta_label(delta: int) -> tuple[str, str]:
 
 class SynthesisPanel(QWidget):
     changed = Signal()
+    goto_setup_viewpoints = Signal()
 
     def __init__(self, api: DecisionAPI, parent=None) -> None:
         super().__init__(parent)
@@ -122,6 +133,16 @@ class SynthesisPanel(QWidget):
         self._matrix_kind = "limit"
         self._matrix_digits = 3
         self._matrix_network_id: str | None = None
+        self._vp_slider_dragging = False
+        self._last_vp_weight_commit: tuple | None = None
+        self._pending_live_weights: tuple[list[str], dict[str, float]] | None = None
+        # Float shares (sum≈1) for selected view points — source of truth while dragging.
+        self._vp_float_shares: dict[str, float] = {}
+        self._prep_session = PreparedSynthesisSession()
+        self._live_score_timer = QTimer(self)
+        self._live_score_timer.setSingleShot(True)
+        self._live_score_timer.setInterval(33)
+        self._live_score_timer.timeout.connect(self._flush_live_scores)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -219,8 +240,12 @@ class SynthesisPanel(QWidget):
         self.name_edit.textEdited.connect(self._on_name_edited)
         self.edit_lay.addWidget(self.name_edit)
 
-        vp_label = QLabel("Perspectives")
+        vp_label = QLabel('<a href="#viewpoints">View Points</a>')
         vp_label.setObjectName("fieldLabel")
+        vp_label.setTextFormat(Qt.TextFormat.RichText)
+        vp_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        vp_label.setOpenExternalLinks(False)
+        vp_label.linkActivated.connect(lambda _href: self.goto_setup_viewpoints.emit())
         self.edit_lay.addWidget(vp_label)
         self.vp_host = QVBoxLayout()
         self.vp_host.setSpacing(6)
@@ -230,18 +255,18 @@ class SynthesisPanel(QWidget):
         self.vp_hint.setWordWrap(True)
         self.edit_lay.addWidget(self.vp_hint)
 
-        combine_label = QLabel("How to combine perspectives")
+        combine_label = QLabel("How to combine view points")
         combine_label.setObjectName("fieldLabel")
         self.edit_lay.addWidget(combine_label)
         self.combine_group = QButtonGroup(self)
         self.combine_avg = self._choice_radio(
             "Average locals, then one limit matrix",
-            "Average each comparison across the selected perspectives, then run a single limit.",
+            "Average each comparison across the selected view points, then run a single limit.",
             COMBINE_AVERAGE_THEN_LIMIT,
         )
         self.combine_lim = self._choice_radio(
             "Limit per view point, then average scores",
-            "Synthesize each perspective separately, then average the alternative scores.",
+            "Synthesize each view point separately, then average the alternative scores.",
             COMBINE_LIMIT_THEN_AVERAGE,
         )
         self.combine_group.addButton(self.combine_avg.button)
@@ -302,11 +327,12 @@ class SynthesisPanel(QWidget):
         self.edit_scroll.setWidget(edit_inner)
         lay.addWidget(self.edit_scroll, stretch=1)
 
-        # Results pane (preferred width; grows into Edit space when expanded)
+        # Results pane: fixed width when collapsed so score/meta text changes
+        # do not steal width from the middle editor (Preferred sizeHint jitter).
+        self._results_collapsed_width = 320
         self.result_wrap = QWidget()
-        self.result_wrap.setMinimumWidth(280)
-        self.result_wrap.setMaximumWidth(420)
-        self.result_wrap.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+        self.result_wrap.setFixedWidth(self._results_collapsed_width)
+        self.result_wrap.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
         result_lay = QVBoxLayout(self.result_wrap)
         result_lay.setContentsMargins(18, 16, 18, 24)
 
@@ -321,6 +347,9 @@ class SynthesisPanel(QWidget):
         self.result_meta = QLabel("")
         self.result_meta.setObjectName("sheetLead")
         self.result_meta.setWordWrap(True)
+        self.result_meta.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
         head_text.addWidget(self.result_meta)
         head.addLayout(head_text, stretch=1)
         self.expand_btn = QPushButton("Expand")
@@ -415,6 +444,7 @@ class SynthesisPanel(QWidget):
         return page
 
     def refresh(self) -> None:
+        self._invalidate_prep_session()
         self.api.decision.ensure_standard_synthesizer()
         synths = self.api.list_synthesizers()
         if not synths:
@@ -431,6 +461,9 @@ class SynthesisPanel(QWidget):
             self._refresh_list()
             self._refresh_editor()
             self._refresh_results()
+
+    def _invalidate_prep_session(self) -> None:
+        self._prep_session.clear()
 
     def _clear_layout(self, layout) -> None:
         while layout.count():
@@ -474,6 +507,7 @@ class SynthesisPanel(QWidget):
             self._expanded = False
             self._matrix_network_id = None
             self._apply_expand_layout()
+            self._invalidate_prep_session()
         self._selected_id = syn_id
         self._refresh_list()
         self._refresh_editor()
@@ -503,44 +537,66 @@ class SynthesisPanel(QWidget):
             else "Definition drives the scores on the right."
         )
         self.vp_hint.setText(
-            "Standard always includes every perspective. Weights are relative (renormalized). "
-            "Unchecking one or changing a weight can create a copy."
+            "Standard always includes every view point. Weights sum to 100%; "
+            "moving one slider rebalances the others. Unchecking or Only can create a copy."
             if syn.locked
-            else "Restrict which view points feed this synthesizer. Sliders are relative weights."
+            else "Selected view points’ weights sum to 100%. Slide one to rebalance the rest; "
+            "Only keeps a single view point. Newly checked view points start at 0%."
         )
 
         self._clear_layout(self.vp_host)
         selected_vps = set(syn.view_point_ids)
-        raw_weights = syn.view_point_weights or {}
-        for vp in self.api.decision.view_points:
+        all_vps = list(self.api.decision.view_points)
+        checked_ids = [
+            vp.id
+            for vp in all_vps
+            if syn.locked or (not syn.view_point_ids) or (vp.id in selected_vps)
+        ]
+        # Stored weights are 0–100 floats; normalize_selected_weights renormalizes.
+        shares = normalize_selected_weights(syn.view_point_weights or {}, checked_ids)
+        self._vp_float_shares = dict(shares)
+        percents = shares_to_percents(shares, checked_ids)
+        sole = len(checked_ids) == 1
+        for vp in all_vps:
             row = QWidget()
             row_lay = QHBoxLayout(row)
             row_lay.setContentsMargins(0, 0, 0, 0)
             row_lay.setSpacing(8)
             cb = QCheckBox(vp.name)
-            checked = syn.locked or (not syn.view_point_ids) or (vp.id in selected_vps)
+            checked = vp.id in checked_ids
             cb.setChecked(checked)
+            cb.setEnabled(not (checked and sole))
             cb.setProperty("vp_id", vp.id)
             cb.stateChanged.connect(lambda _state, vp_id=vp.id: self._on_vp_toggled(vp_id))
             row_lay.addWidget(cb, stretch=1)
+            only_btn = QToolButton()
+            only_btn.setText("Only")
+            only_btn.setObjectName("linkButton")
+            only_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            only_btn.setToolTip("Keep only this view point (common filter “Only” control)")
+            only_btn.setEnabled(not (checked and sole))
+            only_btn.setProperty("vp_id", vp.id)
+            only_btn.clicked.connect(lambda _=False, vp_id=vp.id: self._on_vp_only(vp_id))
+            row_lay.addWidget(only_btn)
             slider = QSlider(Qt.Orientation.Horizontal)
             slider.setRange(0, 100)
-            raw_val = raw_weights.get(vp.id)
-            if raw_val is None:
-                slider.setValue(50)
-            else:
-                slider.setValue(int(round(max(0.0, min(100.0, float(raw_val))))))
-            slider.setEnabled(checked)
+            pct = percents.get(vp.id, 0) if checked else 0
+            slider.setValue(pct)
+            slider.setEnabled(checked and not sole)
             slider.setProperty("vp_id", vp.id)
             slider.setMinimumWidth(100)
+            # Drag: local rebalance only. Commit on release (or when not mouse-dragging).
             slider.valueChanged.connect(
-                lambda _v, vp_id=vp.id: self._on_vp_weight_changed(vp_id)
+                lambda _v, vp_id=vp.id: self._on_vp_weight_dragged(vp_id)
+            )
+            slider.sliderReleased.connect(
+                lambda vp_id=vp.id: self._on_vp_weight_committed(vp_id)
             )
             row_lay.addWidget(slider)
-            weight_lbl = QLabel(str(slider.value()))
-            weight_lbl.setMinimumWidth(28)
+            weight_lbl = QLabel(f"{pct}%")
+            weight_lbl.setMinimumWidth(36)
             weight_lbl.setObjectName("hintLabel")
-            slider.valueChanged.connect(lambda v, lbl=weight_lbl: lbl.setText(str(v)))
+            weight_lbl.setProperty("vp_id", vp.id)
             row_lay.addWidget(weight_lbl)
             self.vp_host.addWidget(row)
 
@@ -631,6 +687,7 @@ class SynthesisPanel(QWidget):
     def _apply_expand_layout(self) -> None:
         self.edit_scroll.setVisible(not self._expanded)
         if self._expanded:
+            self.result_wrap.setMinimumWidth(280)
             self.result_wrap.setMaximumWidth(16777215)
             self.result_wrap.setSizePolicy(
                 QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
@@ -639,9 +696,9 @@ class SynthesisPanel(QWidget):
             self.expand_btn.setText("Collapse")
             self.result_title.setText("Scores + matrices")
         else:
-            self.result_wrap.setMaximumWidth(420)
+            self.result_wrap.setFixedWidth(self._results_collapsed_width)
             self.result_wrap.setSizePolicy(
-                QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding
+                QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding
             )
             self._synth_body_lay.setStretchFactor(self.result_wrap, 0)
             self.expand_btn.setText("Expand")
@@ -662,6 +719,7 @@ class SynthesisPanel(QWidget):
 
     def _score_list_widget(self, ranks: list[dict[str, Any]]) -> QWidget:
         wrap = QWidget()
+        wrap.setObjectName("scoreListRoot")
         # Hug content height so expanded view does not stretch rows to match the matrix.
         wrap.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         lay = QVBoxLayout(wrap)
@@ -676,18 +734,23 @@ class SynthesisPanel(QWidget):
         max_score = max((r["score"] for r in ranks), default=1.0) or 1.0
         for row in ranks:
             item = QWidget()
+            item.setObjectName("scoreRow")
+            item.setProperty("alt_name", row["name"])
             item.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
             grid = QVBoxLayout(item)
             grid.setContentsMargins(0, 8, 0, 8)
             top = QHBoxLayout()
             rank = QLabel(str(row["rank"]))
             rank.setObjectName("rankBadge")
+            rank.setProperty("role", "rank")
             rank.setAlignment(Qt.AlignmentFlag.AlignCenter)
             top.addWidget(rank)
             name = QLabel(row["name"])
+            name.setProperty("role", "name")
             name.setStyleSheet("font-weight: 650;")
             top.addWidget(name, stretch=1)
             val = QLabel(f"{row['score']:.2f}")
+            val.setProperty("role", "score")
             val.setStyleSheet("font-weight: 700;")
             top.addWidget(val)
             grid.addLayout(top)
@@ -698,6 +761,7 @@ class SynthesisPanel(QWidget):
             track_lay.setSpacing(0)
             fill = QFrame()
             fill.setObjectName("scoreBarFill")
+            fill.setProperty("role", "fill")
             pct = max(0.0, min(1.0, row["score"] / max_score))
             fill.setMinimumWidth(1)
             track_lay.addWidget(fill, stretch=max(1, int(pct * 1000)))
@@ -709,6 +773,100 @@ class SynthesisPanel(QWidget):
             grid.addWidget(line)
             lay.addWidget(item)
         return wrap
+
+    def _patch_score_list(self, ranks: list[dict[str, Any]]) -> bool:
+        """Update rank/score/bar widgets in place. Returns False if structure mismatches."""
+        root = self.findChild(QWidget, "scoreListRoot")
+        if root is None:
+            return False
+        lay = root.layout()
+        if lay is None:
+            return False
+        rows_by_name: dict[str, QWidget] = {}
+        for i in range(lay.count()):
+            w = lay.itemAt(i).widget()
+            if w is None or w.objectName() != "scoreRow":
+                continue
+            name = str(w.property("alt_name") or "")
+            if name:
+                rows_by_name[name] = w
+        names = [str(r["name"]) for r in ranks]
+        if set(names) != set(rows_by_name):
+            return False
+        max_score = max((r["score"] for r in ranks), default=1.0) or 1.0
+        # Reorder rows to match new ranks, then patch values.
+        for idx, row in enumerate(ranks):
+            item = rows_by_name[str(row["name"])]
+            # Layout index 0 is the chip header; score rows start at 1.
+            target = idx + 1
+            current = lay.indexOf(item)
+            if current >= 0 and current != target:
+                lay.removeWidget(item)
+                lay.insertWidget(target, item)
+            rank_lbl = score_lbl = None
+            fill = None
+            track_lay = None
+            for child in item.findChildren(QLabel):
+                role = child.property("role")
+                if role == "rank":
+                    rank_lbl = child
+                elif role == "score":
+                    score_lbl = child
+            for child in item.findChildren(QFrame):
+                if child.property("role") == "fill":
+                    fill = child
+                    track_lay = child.parentWidget().layout() if child.parentWidget() else None
+                    break
+            if rank_lbl is not None:
+                rank_lbl.setText(str(row["rank"]))
+            if score_lbl is not None:
+                score_lbl.setText(f"{row['score']:.2f}")
+            if fill is not None and track_lay is not None:
+                pct = max(0.0, min(1.0, float(row["score"]) / max_score))
+                track_lay.setStretch(0, max(1, int(pct * 1000)))
+                track_lay.setStretch(1, max(1, int((1 - pct) * 1000)))
+        return True
+
+    def _live_update_scores(self, selected: list[str], shares: dict[str, float]) -> None:
+        """Preview synthesis and patch the score list without rebuilding the editor."""
+        syn = self._selected()
+        if syn is None or not selected:
+            return
+        weights = self._weights_for_storage(shares)
+        try:
+            result = self.api.synthesize_preview(
+                syn.id,
+                view_point_ids=selected,
+                view_point_weights=weights,
+                include_networks=False,
+                session=self._prep_session,
+            )
+        except Exception:
+            return
+        ranks = result.get("ranks") or []
+        if not self._patch_score_list(ranks):
+            # First paint or structure changed — rebuild results body only.
+            self._invalidate_prep_session()
+            self._refresh_results()
+            return
+        # Keep prior networks (if any) so expanded matrices do not flicker mid-drag.
+        if self._last_result and self._last_result.get("networks"):
+            result = {**result, "networks": self._last_result["networks"]}
+        self._last_result = result
+        self.result_meta.setText(_meta_for(self.api, syn))
+
+    def _schedule_live_scores(self, selected: list[str], shares: dict[str, float]) -> None:
+        self._pending_live_weights = (list(selected), dict(shares))
+        if not self._live_score_timer.isActive():
+            self._live_score_timer.start()
+
+    def _flush_live_scores(self) -> None:
+        pending = self._pending_live_weights
+        self._pending_live_weights = None
+        if not pending:
+            return
+        selected, shares = pending
+        self._live_update_scores(selected, shares)
 
     def _matrix_heat(self, value: float, peak: float) -> QColor:
         from smanp.ui.theme import qcolor
@@ -1151,15 +1309,150 @@ class SynthesisPanel(QWidget):
             if cb.isChecked() and cb.property("vp_id")
         ]
 
-    def _current_vp_weights(self) -> dict[str, float]:
-        weights: dict[str, float] = {}
-        for cb, slider in self._vp_rows():
-            vp_id = cb.property("vp_id")
-            if not vp_id:
+    def _weights_for_storage(self, shares: dict[str, float]) -> dict[str, float]:
+        """Persist as 0–100 float weights (not rounded to whole percents)."""
+        return {vp_id: float(share) * 100.0 for vp_id, share in shares.items()}
+
+    def _remember_float_shares(self, shares: dict[str, float], selected: list[str]) -> None:
+        """Keep float shares for selected ids; drop deselected from the working set."""
+        self._vp_float_shares = {
+            sid: float(shares[sid]) for sid in selected if sid in shares
+        }
+
+    def _vp_weight_label(self, vp_id: str) -> QLabel | None:
+        for cb, _slider in self._vp_rows():
+            if str(cb.property("vp_id") or "") != vp_id:
                 continue
-            weights[str(vp_id)] = float(slider.value())
-            slider.setEnabled(cb.isChecked())
-        return weights
+            parent = cb.parentWidget()
+            if parent is None:
+                return None
+            for child in parent.findChildren(QLabel):
+                if child.property("vp_id") == vp_id:
+                    return child
+        return None
+
+    def _rebalance_sliders_local(self, changed_id: str) -> dict[str, float] | None:
+        """Update sibling displays from float shares — no model writes, no list/results refresh."""
+        selected = self._current_vp_selection()
+        if changed_id not in selected:
+            return None
+        # Sibling ratios come from float cache; only the active thumb is read from the slider.
+        raw = {
+            sid: float(self._vp_float_shares.get(sid, WEIGHT_EPSILON))
+            for sid in selected
+        }
+        active_slider = None
+        for _cb, slider in self._vp_rows():
+            if str(slider.property("vp_id") or "") == changed_id:
+                active_slider = slider
+                break
+        if active_slider is None:
+            return None
+        new_share = float(active_slider.value()) / 100.0
+        shares = rebalance_after_set(raw, selected, changed_id, new_share)
+        self._remember_float_shares(shares, selected)
+        percents = shares_to_percents(shares, selected)
+        self._loading = True
+        try:
+            for cb, slider in self._vp_rows():
+                vp_id = str(cb.property("vp_id") or "")
+                if vp_id not in percents:
+                    continue
+                pct = percents[vp_id]
+                if vp_id == changed_id:
+                    display_pct = int(slider.value())
+                else:
+                    slider.blockSignals(True)
+                    slider.setValue(pct)
+                    slider.blockSignals(False)
+                    display_pct = pct
+                lbl = self._vp_weight_label(vp_id)
+                if lbl is not None:
+                    lbl.setText(f"{display_pct}%")
+        finally:
+            self._loading = False
+        return shares
+
+    def _set_vp_row_ui(
+        self,
+        shares: dict[str, float],
+        selected: list[str],
+        *,
+        keep_slider_id: str | None = None,
+    ) -> None:
+        """Push selection + shares into rows (checkbox/Only/slider). Not used mid-drag."""
+        selected_set = set(selected)
+        sole = len(selected) == 1
+        self._remember_float_shares(shares, selected)
+        percents = shares_to_percents(shares, selected)
+        self._loading = True
+        try:
+            for cb, slider in self._vp_rows():
+                vp_id = str(cb.property("vp_id") or "")
+                checked = vp_id in selected_set
+                cb.blockSignals(True)
+                cb.setChecked(checked)
+                cb.setEnabled(not (checked and sole))
+                cb.blockSignals(False)
+                only_btn = cb.parentWidget().findChild(QToolButton) if cb.parentWidget() else None
+                if only_btn is not None:
+                    only_btn.setEnabled(not (checked and sole))
+                pct = percents.get(vp_id, 0) if checked else 0
+                if checked and vp_id == keep_slider_id:
+                    display_pct = int(slider.value())
+                else:
+                    slider.blockSignals(True)
+                    slider.setValue(pct)
+                    slider.blockSignals(False)
+                    display_pct = pct
+                slider.setEnabled(checked and not sole)
+                lbl = self._vp_weight_label(vp_id)
+                if lbl is not None:
+                    lbl.setText(f"{display_pct}%")
+        finally:
+            self._loading = False
+
+    def _touch_selected_list_card(self) -> None:
+        """Update the left-rail card caption without rebuilding the list."""
+        syn = self._selected()
+        if syn is None:
+            return
+        badge = "  · Default" if syn.locked else ""
+        text = f"{syn.name}{badge}\n{_meta_for(self.api, syn)}"
+        for i in range(self.list_host.count()):
+            w = self.list_host.itemAt(i).widget()
+            if isinstance(w, QPushButton) and w.isChecked():
+                w.setText(text)
+                return
+
+    def _commit_vp_weights(
+        self,
+        selected: list[str],
+        shares: dict[str, float],
+        *,
+        refresh_list: bool = False,
+    ) -> None:
+        syn = self._selected()
+        if syn is None:
+            return
+        weights = self._weights_for_storage(shares)
+        if syn.locked:
+            all_ids = [vp.id for vp in self.api.decision.view_points]
+            equal = len(selected) == len(all_ids) and set(selected) == set(all_ids)
+            equal = equal and all(
+                abs(shares.get(vp, 0.0) - (1.0 / len(all_ids))) < 1e-6 for vp in all_ids
+            )
+            if equal and (not syn.view_point_weights):
+                return
+            self._fork_from_standard(view_point_ids=selected, view_point_weights=weights)
+            return
+        self.api.update_synthesizer(syn.id, view_point_ids=selected, view_point_weights=weights)
+        self.changed.emit()
+        if refresh_list:
+            self._refresh_list()
+        else:
+            self._touch_selected_list_card()
+        self._refresh_results()
 
     def _on_name_edited(self, text: str) -> None:
         if self._loading:
@@ -1178,45 +1471,106 @@ class SynthesisPanel(QWidget):
         self._refresh_list()
         self.edit_title.setText(name)
 
-    def _on_vp_toggled(self, _vp_id: str) -> None:
+    def _on_vp_toggled(self, vp_id: str) -> None:
         if self._loading:
             return
         syn = self._selected()
         if syn is None:
             return
-        selected = self._current_vp_selection()
-        weights = self._current_vp_weights()
-        if syn.locked:
-            # Re-selecting all perspectives with equal default weights is a no-op for Standard.
-            all_ids = [vp.id for vp in self.api.decision.view_points]
-            equal = not syn.view_point_weights or all(
-                abs(weights.get(vp, 50.0) - 50.0) < 1e-9 for vp in all_ids
-            )
-            if set(selected) == set(all_ids) and equal:
-                self._refresh_editor()
+        rows = {str(cb.property("vp_id")): cb for cb, _slider in self._vp_rows()}
+        cb = rows.get(vp_id)
+        if cb is None:
+            return
+        others_checked = [
+            str(other.property("vp_id"))
+            for other, _slider in self._vp_rows()
+            if other is not cb and other.isChecked() and other.property("vp_id")
+        ]
+        raw_shares = dict(self._vp_float_shares)
+        if cb.isChecked():
+            selected = others_checked + [vp_id]
+            shares = rebalance_after_add(raw_shares, selected, vp_id)
+        else:
+            if not others_checked:
+                # Cannot deselect the last view point.
+                self._loading = True
+                cb.setChecked(True)
+                self._loading = False
                 return
-            self._fork_from_standard(view_point_ids=selected, view_point_weights=weights)
-            return
-        self.api.update_synthesizer(syn.id, view_point_ids=selected, view_point_weights=weights)
-        self.changed.emit()
-        self._refresh_list()
-        self._refresh_results()
+            selected = others_checked
+            shares = rebalance_after_remove(raw_shares, others_checked + [vp_id], vp_id)
+        self._set_vp_row_ui(shares, selected)
+        self._commit_vp_weights(selected, shares, refresh_list=True)
 
-    def _on_vp_weight_changed(self, _vp_id: str) -> None:
+    def _on_vp_only(self, vp_id: str) -> None:
         if self._loading:
             return
         syn = self._selected()
         if syn is None:
             return
-        selected = self._current_vp_selection()
-        weights = self._current_vp_weights()
-        if syn.locked:
-            self._fork_from_standard(view_point_ids=selected, view_point_weights=weights)
+        selected = [vp_id]
+        shares = solo_weights(vp_id)
+        self._set_vp_row_ui(shares, selected)
+        self._commit_vp_weights(selected, shares, refresh_list=True)
+
+    def _on_vp_weight_dragged(self, vp_id: str) -> None:
+        """High-frequency path while the thumb moves: rebalance siblings + live scores."""
+        if self._loading:
             return
-        self.api.update_synthesizer(syn.id, view_point_ids=selected, view_point_weights=weights)
-        self.changed.emit()
-        self._refresh_list()
-        self._refresh_results()
+        shares = self._rebalance_sliders_local(vp_id)
+        if shares is None:
+            return
+        selected = self._current_vp_selection()
+        self._schedule_live_scores(selected, shares)
+        for _cb, slider in self._vp_rows():
+            if str(slider.property("vp_id") or "") != vp_id:
+                continue
+            if slider.isSliderDown():
+                self._vp_slider_dragging = True
+            elif not self._vp_slider_dragging:
+                # Keyboard / click-step: no mouse grab, commit immediately.
+                self._on_vp_weight_committed(vp_id)
+            return
+
+    def _on_vp_weight_committed(self, vp_id: str) -> None:
+        """Mouse release (or non-drag change): persist once and refresh results."""
+        if self._loading:
+            return
+        self._vp_slider_dragging = False
+        syn = self._selected()
+        if syn is None:
+            return
+        selected = self._current_vp_selection()
+        if vp_id not in selected:
+            return
+        shares = self._rebalance_sliders_local(vp_id)
+        if shares is None:
+            shares = normalize_selected_weights(self._vp_float_shares, selected)
+            self._remember_float_shares(shares, selected)
+        # Display uses whole percents; storage keeps the float shares.
+        percents = shares_to_percents(shares, selected)
+        self._loading = True
+        try:
+            for _cb, slider in self._vp_rows():
+                sid = str(slider.property("vp_id") or "")
+                if sid not in percents:
+                    continue
+                slider.blockSignals(True)
+                slider.setValue(percents[sid])
+                slider.blockSignals(False)
+                lbl = self._vp_weight_label(sid)
+                if lbl is not None:
+                    lbl.setText(f"{percents[sid]}%")
+        finally:
+            self._loading = False
+        stamp = (
+            tuple(selected),
+            tuple(sorted((k, round(shares[k], 12)) for k in selected)),
+        )
+        if stamp == getattr(self, "_last_vp_weight_commit", None):
+            return
+        self._last_vp_weight_commit = stamp
+        self._commit_vp_weights(selected, shares)
 
     def _on_combine_changed(self) -> None:
         if self._loading:

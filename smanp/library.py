@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from smanp.methods import registry
 from smanp.analysis import get as get_analysis_type
 from smanp.analysis import list_types as list_analysis_types
 from smanp.model.decision import (
+    COMBINE_AVERAGE_THEN_LIMIT,
     COMBINE_LIMIT_THEN_AVERAGE,
     COMBINE_ORDERS,
     BINDING_MULTIPLY,
@@ -51,17 +53,27 @@ from smanp.storage.package import load_package, save_package
 from smanp.synthesis import compare_synthesizers, run_synthesizer
 from smanp.synthesis.formula import FormulaError, combine_subnet_scores
 from smanp.synthesis.engine import (
-    _averaged_local_priority,
-    _build_unscaled,
-    _node_order,
+    PreparedNetwork,
     _ranked_rows,
-    _scale_supermatrix,
-    compute_synthesis_matrices,
-    resolve_limit_fn,
+    evaluate_alt_scores,
+    evaluate_globals,
+    matrices_from_prepared,
+    prepare_network_synthesis,
     resolve_view_point_ids,
     resolve_view_point_weights,
 )
-from pyanp.limitmatrix import priority_from_limit
+
+
+@dataclass
+class PreparedSynthesisSession:
+    """Reusable prepare() results across weight remixes (live slider drag)."""
+
+    key: tuple[Any, ...] = ()
+    prepared_by_net: dict[str, PreparedNetwork] = field(default_factory=dict)
+
+    def clear(self) -> None:
+        self.key = ()
+        self.prepared_by_net.clear()
 
 
 class DecisionAPI:
@@ -1137,10 +1149,114 @@ class DecisionAPI:
         self.decision.ensure_standard_synthesizer()
         self._touch_model()
 
-    def synthesize(self, synthesizer_id: str | None = None) -> dict[str, Any]:
+    def synthesize(
+        self,
+        synthesizer_id: str | None = None,
+        *,
+        include_networks: bool = True,
+    ) -> dict[str, Any]:
         """Synthesize alternative scores (root limit matrix, or v1 formula flow)."""
         syn = self._resolve_synthesizer(synthesizer_id)
+        return self._synthesize_with(syn, include_networks=include_networks)
+
+    def synthesize_preview(
+        self,
+        synthesizer_id: str | None = None,
+        *,
+        view_point_ids: list[str] | None = None,
+        view_point_weights: dict[str, float] | None = None,
+        include_networks: bool = False,
+        session: PreparedSynthesisSession | None = None,
+    ) -> dict[str, Any]:
+        """Run synthesis with temporary perspective overrides (does not mutate the model)."""
+        syn = self._resolve_synthesizer(synthesizer_id)
+        preview = replace(
+            syn,
+            locked=False,
+            view_point_ids=(
+                list(view_point_ids)
+                if view_point_ids is not None
+                else list(syn.view_point_ids)
+            ),
+            view_point_weights=(
+                {str(k): float(v) for k, v in view_point_weights.items()}
+                if view_point_weights is not None
+                else dict(syn.view_point_weights)
+            ),
+        )
+        return self._synthesize_with(
+            preview,
+            include_networks=include_networks,
+            session=session,
+        )
+
+    def _prepared_session_key(self, syn: Synthesizer, vp_ids: list[str]) -> tuple[Any, ...]:
+        vps = resolve_view_point_ids(syn, vp_ids)
+        return (
+            self.decision.model_changed_at,
+            self.decision.subnetwork_mode,
+            syn.id,
+            syn.combine,
+            syn.limit_method,
+            syn.formula_kind,
+            syn.formula_expr,
+            syn.formula_binding,
+            syn.formula_invert_mode,
+            tuple(vps),
+        )
+
+    def _ensure_session(
+        self,
+        syn: Synthesizer,
+        vp_ids: list[str],
+        session: PreparedSynthesisSession | None,
+    ) -> PreparedSynthesisSession:
+        key = self._prepared_session_key(syn, vp_ids)
+        if session is None:
+            return PreparedSynthesisSession(key=key)
+        if session.key != key:
+            session.prepared_by_net.clear()
+            session.key = key
+        return session
+
+    def _prepared_for_network(
+        self,
+        session: PreparedSynthesisSession,
+        net: Network,
+        syn: Synthesizer,
+        vp_ids: list[str],
+    ) -> PreparedNetwork:
+        vps = resolve_view_point_ids(syn, vp_ids)
+        existing = session.prepared_by_net.get(net.id)
+        if (
+            existing is not None
+            and existing.view_point_ids == vps
+            and existing.limit_method == syn.limit_method
+        ):
+            return existing
+        prepared = prepare_network_synthesis(
+            net=net,
+            view_point_ids=vps,
+            local_priority=self._local_priority_fn(net.id),
+            limit_method=syn.limit_method,
+        )
+        session.prepared_by_net[net.id] = prepared
+        return prepared
+
+    def _combine_order(self, syn: Synthesizer) -> str:
+        if syn.combine in (COMBINE_AVERAGE_THEN_LIMIT, COMBINE_LIMIT_THEN_AVERAGE):
+            return syn.combine
+        return COMBINE_AVERAGE_THEN_LIMIT
+
+    def _synthesize_with(
+        self,
+        syn: Synthesizer,
+        *,
+        include_networks: bool = True,
+        session: PreparedSynthesisSession | None = None,
+    ) -> dict[str, Any]:
         vp_ids = [vp.id for vp in self.decision.view_points]
+        session = self._ensure_session(syn, vp_ids, session)
         hosts = self.v1_hosts_in_network(self.decision.root.id)
         use_v1 = (
             self.decision.subnetwork_mode == "v1"
@@ -1148,16 +1264,21 @@ class DecisionAPI:
             and bool(hosts)
         )
         if use_v1:
-            return self._synthesize_v1_formula(syn, vp_ids)
+            return self._synthesize_v1_formula(
+                syn,
+                vp_ids,
+                include_networks=include_networks,
+                session=session,
+            )
 
-        def _local(comparison_key: str, view_point_id: str | None) -> dict[str, float]:
-            return self.local_priority(comparison_key, view_point_id, network_id=self.decision.root.id)
-
+        prepared = self._prepared_for_network(session, self.decision.root, syn, vp_ids)
         return run_synthesizer(
             net=self.decision.root,
             synthesizer=syn,
             view_point_ids=vp_ids,
-            local_priority=_local,
+            local_priority=self._local_priority_fn(self.decision.root.id),
+            include_networks=include_networks,
+            prepared=prepared,
         )
 
     def _local_priority_fn(self, network_id: str):
@@ -1171,40 +1292,24 @@ class DecisionAPI:
         net: Network,
         syn: Synthesizer,
         vp_ids: list[str],
+        *,
+        session: PreparedSynthesisSession | None = None,
     ) -> dict[str, float]:
         """Map node name -> global priority from a single-network limit path."""
-        from smanp.synthesis.engine import _average_priority_dicts
-
-        vps = resolve_view_point_ids(syn, vp_ids)
-        if not vps:
-            return {}
+        session = self._ensure_session(syn, vp_ids, session)
+        prepared = self._prepared_for_network(session, net, syn, vp_ids)
         weight_map = resolve_view_point_weights(syn, vp_ids)
-        weight_list = [weight_map[vp] for vp in vps]
-        local = self._local_priority_fn(net.id)
-        limit_fn = resolve_limit_fn(syn.limit_method)
-        ordered = _node_order(net)
-
-        def globals_for(lp, vp: str | None) -> dict[str, float]:
-            unscaled = _build_unscaled(net, lp, vp)
-            scaled = _scale_supermatrix(net, unscaled, lp, vp)
-            g = priority_from_limit(limit_fn(scaled))
-            return {node.name: float(g[i]) for i, (_, node) in enumerate(ordered)}
-
-        if syn.combine == COMBINE_LIMIT_THEN_AVERAGE:
-            per = [globals_for(local, vp) for vp in vps]
-            return _average_priority_dicts(per, weights=weight_list)
-
-        averaged = _averaged_local_priority(local, vps, weights=weight_list)
-        return globals_for(averaged, None)
+        return evaluate_globals(prepared, weight_map, self._combine_order(syn))
 
     def _synthesize_network_alts(
         self,
         net: Network,
         syn: Synthesizer,
         vp_ids: list[str],
+        *,
+        session: PreparedSynthesisSession | None = None,
     ) -> dict[str, float]:
-        """Limit-matrix alternative scores for one network (no formula recursion)."""
-        # If this network itself has v1 hosts and formula, recurse as control.
+        """Limit-matrix alternative scores for one network (with v1 formula recursion)."""
         hosts = [
             node
             for cluster in net.clusters
@@ -1212,27 +1317,14 @@ class DecisionAPI:
             if node.id in self.decision.v1_subnetworks
         ]
         if hosts and self.decision.subnetwork_mode == "v1":
-            return self._synthesize_v1_formula_at(net, syn, vp_ids, hosts)
+            return self._synthesize_v1_formula_at(
+                net, syn, vp_ids, hosts, session=session
+            )
 
-        local = self._local_priority_fn(net.id)
-        flat = Synthesizer(
-            id=syn.id,
-            name=syn.name,
-            view_point_ids=list(syn.view_point_ids),
-            view_point_weights=dict(syn.view_point_weights),
-            combine=syn.combine,
-            limit_method=syn.limit_method,
-            locked=syn.locked,
-            formula_kind=FORMULA_NONE,
-            formula_expr="",
-        )
-        result = run_synthesizer(
-            net=net,
-            synthesizer=flat,
-            view_point_ids=vp_ids,
-            local_priority=local,
-        )
-        return dict(result["scores"])
+        session = self._ensure_session(syn, vp_ids, session)
+        prepared = self._prepared_for_network(session, net, syn, vp_ids)
+        weight_map = resolve_view_point_weights(syn, vp_ids)
+        return evaluate_alt_scores(prepared, weight_map, self._combine_order(syn))
 
     def _synthesis_network_packs(
         self,
@@ -1240,23 +1332,20 @@ class DecisionAPI:
         vp_ids: list[str],
         *,
         include_v1_leaves: bool = False,
+        session: PreparedSynthesisSession | None = None,
     ) -> list[dict[str, Any]]:
         """Matrices for root, and optionally each distinct v1 leaf under root hosts."""
+        session = self._ensure_session(syn, vp_ids, session)
         packs: list[dict[str, Any]] = []
         seen: set[str] = set()
+        weight_map = resolve_view_point_weights(syn, vp_ids)
 
         def add_net(net: Network) -> None:
             if net.id in seen:
                 return
             seen.add(net.id)
-            packs.append(
-                compute_synthesis_matrices(
-                    net=net,
-                    synthesizer=syn,
-                    view_point_ids=vp_ids,
-                    local_priority=self._local_priority_fn(net.id),
-                )
-            )
+            prepared = self._prepared_for_network(session, net, syn, vp_ids)
+            packs.append(matrices_from_prepared(prepared, weight_map))
 
         add_net(self.decision.root)
         if include_v1_leaves:
@@ -1264,12 +1353,28 @@ class DecisionAPI:
                 add_net(self.decision.network(leaf_id))
         return packs
 
-    def _synthesize_v1_formula(self, syn: Synthesizer, vp_ids: list[str]) -> dict[str, Any]:
+    def _synthesize_v1_formula(
+        self,
+        syn: Synthesizer,
+        vp_ids: list[str],
+        *,
+        include_networks: bool = True,
+        session: PreparedSynthesisSession | None = None,
+    ) -> dict[str, Any]:
+        session = self._ensure_session(syn, vp_ids, session)
         scores = self._synthesize_v1_formula_at(
             self.decision.root,
             syn,
             vp_ids,
             self.v1_hosts_in_network(self.decision.root.id),
+            session=session,
+        )
+        networks = (
+            self._synthesis_network_packs(
+                syn, vp_ids, include_v1_leaves=True, session=session
+            )
+            if include_networks
+            else []
         )
         return {
             "synthesizer_id": syn.id,
@@ -1284,7 +1389,7 @@ class DecisionAPI:
             "view_point_weights": resolve_view_point_weights(syn, vp_ids),
             "scores": scores,
             "ranks": _ranked_rows(scores),
-            "networks": self._synthesis_network_packs(syn, vp_ids, include_v1_leaves=True),
+            "networks": networks,
         }
 
     def _synthesize_v1_formula_at(
@@ -1293,11 +1398,16 @@ class DecisionAPI:
         syn: Synthesizer,
         vp_ids: list[str],
         hosts: list[Node],
+        *,
+        session: PreparedSynthesisSession | None = None,
     ) -> dict[str, float]:
+        session = self._ensure_session(syn, vp_ids, session)
         if not hosts:
-            return self._synthesize_network_alts(net, syn, vp_ids)
+            return self._synthesize_network_alts(net, syn, vp_ids, session=session)
 
-        globals_by_name = self._network_global_by_name(net, syn, vp_ids)
+        globals_by_name = self._network_global_by_name(
+            net, syn, vp_ids, session=session
+        )
         host_weights = {h.name: float(globals_by_name.get(h.name, 0.0)) for h in hosts}
         alt_scores: dict[str, dict[str, float]] = {}
         host_inverted: dict[str, bool] = {}
@@ -1305,7 +1415,9 @@ class DecisionAPI:
         for host in hosts:
             child_id = self.decision.v1_subnetworks[host.id]
             child = self.decision.network(child_id)
-            scores = self._synthesize_network_alts(child, syn, vp_ids)
+            scores = self._synthesize_network_alts(
+                child, syn, vp_ids, session=session
+            )
             alt_scores[host.name] = scores
             host_inverted[host.name] = bool(child.is_inverted)
             if not alt_names:
