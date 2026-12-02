@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -44,7 +45,38 @@ STAGES = [
     ("reports", "Reports"),
 ]
 
+STAGE_LABELS = {key: label for key, label in STAGES}
+STAGE_LABELS["config"] = "Configuration"
+
+SUB_LABELS = {
+    "context": "Context",
+    "alts": "Alternatives",
+    "viewpoints": "View Points",
+    "files": "Attachments",
+    "synthesizers": "Synthesizers",
+    "compare": "Compare",
+    "reports": "Reports",
+    "templates": "Templates",
+    "general": "General",
+    "new_models": "New models",
+}
+
+NAV_HISTORY_CAP = 50
+
 APP_TITLE = PRODUCT_NAME
+
+
+@dataclass(frozen=True)
+class Place:
+    stage: str
+    sub: str | None = None
+
+
+def place_label(place: Place) -> str:
+    stage = STAGE_LABELS.get(place.stage, place.stage)
+    if place.sub:
+        return f"{stage} / {SUB_LABELS.get(place.sub, place.sub)}"
+    return stage
 
 
 class MainWindow(QMainWindow):
@@ -55,6 +87,9 @@ class MainWindow(QMainWindow):
         self._new_decision()
         self._dirty = False
         self._ipc = IpcBridge(self, self.api)
+        self._nav_back: list[Place] = []
+        self._nav_forward: list[Place] = []
+        self._applying = False
         self.setWindowTitle(APP_TITLE)
         self.resize(1280, 800)
         # Chrome stylesheet lives on QApplication (see apply_appearance).
@@ -64,7 +99,8 @@ class MainWindow(QMainWindow):
         self._sync_identity()
         self._set_dirty(False)
         add_theme_listener(self._on_theme_changed)
-        self.show_stage("setup")
+        self.show_stage("setup", record=False)
+        self._update_nav_actions()
 
     def _on_theme_changed(self) -> None:
         """Retint the rail and redraw Structure; panels pick up QSS from the app."""
@@ -117,6 +153,19 @@ class MainWindow(QMainWindow):
         self._menu_bar.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
         lay.addWidget(self._menu_bar)
         lay.addStretch(1)
+
+        self.act_back = QAction("Back", self)
+        back_seq = QKeySequence(QKeySequence.StandardKey.Back)
+        self.act_back.setShortcut(back_seq if not back_seq.isEmpty() else QKeySequence("Alt+Left"))
+        self.act_back.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
+        self.act_back.triggered.connect(self._nav_go_back)
+        self.act_forward = QAction("Forward", self)
+        forward_seq = QKeySequence(QKeySequence.StandardKey.Forward)
+        self.act_forward.setShortcut(
+            forward_seq if not forward_seq.isEmpty() else QKeySequence("Alt+Right")
+        )
+        self.act_forward.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
+        self.act_forward.triggered.connect(self._nav_go_forward)
 
         file_menu = self._menu_bar.addMenu("&File")
         act_new = QAction("New", self)
@@ -177,6 +226,9 @@ class MainWindow(QMainWindow):
         self._prefs_action = act_prefs
 
         view_menu = self._menu_bar.addMenu("&View")
+        view_menu.addAction(self.act_back)
+        view_menu.addAction(self.act_forward)
+        view_menu.addSeparator()
         for key, label in STAGES:
             act = QAction(label, self)
             act.triggered.connect(lambda _=False, k=key: self.show_stage(k))
@@ -220,8 +272,11 @@ class MainWindow(QMainWindow):
             getattr(widget, method)()
 
     def _goto_setup_sub(self, key: str) -> None:
-        self.show_stage("setup")
-        self.setup_panel.show_sub(key)
+        dest = Place("setup", key)
+        current = self.current_place()
+        if dest != current:
+            self._push_back(current)
+        self._apply_place(dest)
 
     def _about(self) -> None:
         QMessageBox.about(
@@ -322,6 +377,9 @@ class MainWindow(QMainWindow):
 
         self.setup_panel = SetupPanel(self.api)
         self.setup_panel.changed.connect(self._on_changed)
+        self.setup_panel.navigated.connect(
+            lambda _key: self._on_sub_navigated("setup")
+        )
         self.stack.addWidget(self.setup_panel)
 
         self.structure_panel = StructureCanvas(self.api)
@@ -338,6 +396,9 @@ class MainWindow(QMainWindow):
         self.synthesis_panel.goto_setup_viewpoints.connect(
             lambda: self._goto_setup_sub("viewpoints")
         )
+        self.synthesis_panel.navigated.connect(
+            lambda _key: self._on_sub_navigated("synthesis")
+        )
         self.stack.addWidget(self.synthesis_panel)
 
         self.analysis_panel = AnalysisPanel(self.api)
@@ -346,9 +407,15 @@ class MainWindow(QMainWindow):
 
         self.reports_panel = ReportsPanel(self.api)
         self.reports_panel.changed.connect(self._on_changed)
+        self.reports_panel.navigated.connect(
+            lambda _key: self._on_sub_navigated("reports")
+        )
         self.stack.addWidget(self.reports_panel)
 
         self.config_panel = ConfigurationPanel(self._prefs)
+        self.config_panel.navigated.connect(
+            lambda _key: self._on_sub_navigated("config")
+        )
         self.stack.addWidget(self.config_panel)
 
         self._stage_index = {
@@ -361,7 +428,111 @@ class MainWindow(QMainWindow):
             "config": 6,
         }
 
-    def show_stage(self, key: str) -> None:
+    def current_place(self) -> Place:
+        current = self.stack.currentWidget()
+        if current is self.setup_panel:
+            return Place("setup", self.setup_panel._sub)
+        if current is self.structure_panel:
+            return Place("structure")
+        if current is self.data_panel:
+            return Place("data")
+        if current is self.synthesis_panel:
+            return Place("synthesis", self.synthesis_panel._sub)
+        if current is self.analysis_panel:
+            return Place("analysis")
+        if current is self.reports_panel:
+            return Place("reports", self.reports_panel._tab)
+        if current is self.config_panel:
+            return Place("config", self.config_panel.current_category())
+        return Place("setup", "context")
+
+    def _place_for_stage(self, key: str) -> Place:
+        if key == "setup":
+            return Place("setup", self.setup_panel._sub)
+        if key == "synthesis":
+            return Place("synthesis", self.synthesis_panel._sub)
+        if key == "reports":
+            return Place("reports", self.reports_panel._tab)
+        if key == "config":
+            return Place("config", self.config_panel.current_category())
+        return Place(key)
+
+    def _push_back(self, place: Place) -> None:
+        self._nav_back.append(place)
+        if len(self._nav_back) > NAV_HISTORY_CAP:
+            self._nav_back = self._nav_back[-NAV_HISTORY_CAP:]
+        self._nav_forward.clear()
+        self._update_nav_actions()
+
+    def _clear_nav_history(self) -> None:
+        self._nav_back.clear()
+        self._nav_forward.clear()
+        self._update_nav_actions()
+
+    def _update_nav_actions(self) -> None:
+        can_back = bool(self._nav_back)
+        can_forward = bool(self._nav_forward)
+        self.act_back.setEnabled(can_back)
+        self.act_forward.setEnabled(can_forward)
+        if can_back:
+            self.act_back.setToolTip(f"Back to {place_label(self._nav_back[-1])}")
+        else:
+            self.act_back.setToolTip("Back")
+        if can_forward:
+            self.act_forward.setToolTip(f"Forward to {place_label(self._nav_forward[-1])}")
+        else:
+            self.act_forward.setToolTip("Forward")
+
+    def _on_sub_navigated(self, stage: str) -> None:
+        if self._applying or self.current_place().stage != stage:
+            return
+        self._push_back(self.current_place())
+
+    def _apply_place(self, place: Place) -> None:
+        self._applying = True
+        try:
+            if place.stage == "config":
+                self._show_config(record=False)
+                if place.sub:
+                    self.config_panel.show_category(place.sub)
+            else:
+                self.show_stage(place.stage, record=False)
+                if place.stage == "setup" and place.sub:
+                    self.setup_panel.show_sub(place.sub)
+                elif place.stage == "synthesis" and place.sub:
+                    self.synthesis_panel.show_sub(place.sub)
+                elif place.stage == "reports" and place.sub:
+                    self.reports_panel._set_tab(place.sub)
+        finally:
+            self._applying = False
+        self._update_nav_actions()
+
+    def _nav_go_back(self) -> None:
+        if not self._nav_back:
+            return
+        current = self.current_place()
+        dest = self._nav_back.pop()
+        self._nav_forward.append(current)
+        if len(self._nav_forward) > NAV_HISTORY_CAP:
+            self._nav_forward = self._nav_forward[-NAV_HISTORY_CAP:]
+        self._apply_place(dest)
+
+    def _nav_go_forward(self) -> None:
+        if not self._nav_forward:
+            return
+        current = self.current_place()
+        dest = self._nav_forward.pop()
+        self._nav_back.append(current)
+        if len(self._nav_back) > NAV_HISTORY_CAP:
+            self._nav_back = self._nav_back[-NAV_HISTORY_CAP:]
+        self._apply_place(dest)
+
+    def show_stage(self, key: str, *, record: bool = True) -> None:
+        if record and not self._applying:
+            dest = self._place_for_stage(key)
+            current = self.current_place()
+            if dest != current:
+                self._push_back(current)
         self.config_button.setChecked(False)
         for k, btn in self.rail_buttons.items():
             selected = k == key
@@ -387,8 +558,14 @@ class MainWindow(QMainWindow):
         elif key == "reports":
             self.structure_panel.clear_connection_selection(refresh=False)
             self.reports_panel.refresh()
+        self._update_nav_actions()
 
-    def _show_config(self) -> None:
+    def _show_config(self, *, record: bool = True) -> None:
+        if record and not self._applying:
+            dest = Place("config", self.config_panel.current_category())
+            current = self.current_place()
+            if dest != current:
+                self._push_back(current)
         tint = current_tokens()["rail_ink"]
         for k, btn in self.rail_buttons.items():
             btn.setChecked(False)
@@ -397,6 +574,7 @@ class MainWindow(QMainWindow):
         self.config_button.setIcon(brand_pixmap(30))
         self.stack.setCurrentIndex(self._stage_index["config"])
         self.config_panel.refresh()
+        self._update_nav_actions()
 
     def _network_changed(self, network_id: str) -> None:
         self.data_panel.set_network(network_id)
@@ -456,7 +634,8 @@ class MainWindow(QMainWindow):
             return
         self._new_decision()
         self._load_decision()
-        self.show_stage("setup")
+        self.show_stage("setup", record=False)
+        self._clear_nav_history()
 
     def _open(self) -> None:
         if not self._confirm_discard():
@@ -487,7 +666,8 @@ class MainWindow(QMainWindow):
         # Untitled until Save As .smanp — do not record .sdmod in Recents.
         self._load_decision()
         self._set_dirty(True)
-        self.show_stage("structure")
+        self.show_stage("structure", record=False)
+        self._clear_nav_history()
         msg = f"Imported {Path(path).name} (untitled — Save As .smanp)"
         self.statusBar().showMessage(msg, 5000)
         if warnings:
@@ -513,6 +693,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Open failed", str(exc))
             return
         self._load_decision(target)
+        self._clear_nav_history()
         self.statusBar().showMessage(f"Opened {target}", 3000)
 
     def _save(self) -> None:

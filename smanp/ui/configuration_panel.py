@@ -40,11 +40,13 @@ class ConfigurationPanel(QWidget):
     """Machine-local preferences (not identity / not the open decision)."""
 
     preferences_changed = Signal()
+    navigated = Signal(str)
 
     def __init__(self, prefs: AppPreferences | None = None, parent=None) -> None:
         super().__init__(parent)
         self.prefs = prefs or AppPreferences()
         self._loading = False
+        self._category = CATEGORIES[0][0]
 
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -209,6 +211,9 @@ class ConfigurationPanel(QWidget):
         lay.addStretch(1)
         return page
 
+    def current_category(self) -> str:
+        return self._category
+
     def show_category(self, key: str) -> None:
         for i, (cat_key, _label) in enumerate(CATEGORIES):
             if cat_key == key:
@@ -218,6 +223,10 @@ class ConfigurationPanel(QWidget):
     def _on_nav_changed(self, row: int) -> None:
         if row < 0:
             return
+        key = CATEGORIES[row][0]
+        if key != self._category:
+            self.navigated.emit(key)
+            self._category = key
         self.stack.setCurrentIndex(row)
 
     def refresh(self) -> None:

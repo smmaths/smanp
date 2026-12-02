@@ -121,6 +121,7 @@ def _delta_label(delta: int) -> tuple[str, str]:
 class SynthesisPanel(QWidget):
     changed = Signal()
     goto_setup_viewpoints = Signal()
+    navigated = Signal(str)
 
     def __init__(self, api: DecisionAPI, parent=None) -> None:
         super().__init__(parent)
@@ -173,6 +174,8 @@ class SynthesisPanel(QWidget):
         self.show_sub("synthesizers")
 
     def show_sub(self, key: str) -> None:
+        if key != self._sub:
+            self.navigated.emit(key)
         self._sub = key
         for k, btn in self._sub_buttons.items():
             btn.setChecked(k == key)

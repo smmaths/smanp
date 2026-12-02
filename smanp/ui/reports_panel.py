@@ -185,6 +185,7 @@ class NewReportDialog(QDialog):
 
 class ReportsPanel(QWidget):
     changed = Signal()
+    navigated = Signal(str)
 
     def __init__(self, api: DecisionAPI, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -468,6 +469,8 @@ class ReportsPanel(QWidget):
     # --- tab / mode ---
 
     def _set_tab(self, tab: str) -> None:
+        if tab != self._tab:
+            self.navigated.emit(tab)
         self._commit_instr()
         self._commit_tpl()
         self._tab = tab

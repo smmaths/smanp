@@ -443,3 +443,50 @@ def test_standard_edit_cancel_keeps_standard(window, qtbot, monkeypatch) -> None
     assert std.limit_method == "calculus"
     assert panel._selected_id == std.id
     assert panel.limit_combo.currentData() == "calculus"
+
+
+def test_nav_history_viewpoints_jump_back_forward(window, qtbot) -> None:
+    from smanp.ui.main_window import Place
+
+    window.show_stage("synthesis")
+    assert window.current_place() == Place("synthesis", "synthesizers")
+
+    window.synthesis_panel.goto_setup_viewpoints.emit()
+    assert window.current_place() == Place("setup", "viewpoints")
+    assert window.stack.currentWidget() is window.setup_panel
+    assert window.setup_panel._sub == "viewpoints"
+    assert window.act_back.isEnabled()
+    assert not window.act_forward.isEnabled()
+    assert window._nav_back[-1] == Place("synthesis", "synthesizers")
+
+    window._nav_go_back()
+    assert window.current_place() == Place("synthesis", "synthesizers")
+    assert window.act_forward.isEnabled()
+
+    window._nav_go_forward()
+    assert window.current_place() == Place("setup", "viewpoints")
+
+
+def test_nav_history_forward_cleared_on_new_move(window, qtbot) -> None:
+    from smanp.ui.main_window import Place
+
+    window.show_stage("synthesis")
+    window.synthesis_panel.goto_setup_viewpoints.emit()
+    window._nav_go_back()
+    assert window.act_forward.isEnabled()
+
+    window.show_stage("data")
+    assert window.current_place() == Place("data")
+    assert not window.act_forward.isEnabled()
+    assert window.act_back.isEnabled()
+
+
+def test_nav_history_cleared_on_new(window, qtbot) -> None:
+    window.show_stage("synthesis")
+    window.synthesis_panel.goto_setup_viewpoints.emit()
+    assert window.act_back.isEnabled()
+
+    window._new()
+    assert window.current_place().stage == "setup"
+    assert not window.act_back.isEnabled()
+    assert not window.act_forward.isEnabled()
