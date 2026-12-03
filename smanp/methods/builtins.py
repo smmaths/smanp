@@ -3,14 +3,41 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-from pyanp.priority import pri_eigen
+from pyanp.priority import incon_gci, incon_std, pri_eigen, pri_llsm
 
 from smanp.methods.base import (
     JudgmentMethod,
     equal_weights,
     normalize,
+    pairwise_has_missing,
     saaty_matrix_from_upper,
 )
+
+
+def pairwise_priority_vector(
+    mat: np.ndarray,
+    *,
+    method: str = "eigen",
+) -> np.ndarray:
+    """Local priorities from a (possibly incomplete) Saaty matrix.
+
+    Incomplete matrices (off-diagonal zeros) use Harker's fix with the
+    eigenvector method, or Bozóki incomplete LLSM when ``method='llsm'``.
+    """
+    mat = np.asarray(mat, dtype=float)
+    if method == "llsm":
+        return np.asarray(pri_llsm(mat), dtype=float)
+    # Default: eigen with Harker when incomplete
+    return np.asarray(pri_eigen(mat, use_harker=True), dtype=float)
+
+
+def pairwise_consistency(mat: np.ndarray) -> dict[str, float]:
+    """Consistency ratio (Saaty) and GCI (Aguarón & Moreno-Jiménez 2003)."""
+    mat = np.asarray(mat, dtype=float)
+    return {
+        "CR": float(incon_std(mat, use_harker=True)),
+        "GCI": float(incon_gci(mat, use_harker=True)),
+    }
 
 
 class PairwiseMethod(JudgmentMethod):
@@ -55,7 +82,11 @@ class PairwiseMethod(JudgmentMethod):
                 a, b = key
             pairs[(a, b)] = float(value)
         mat = saaty_matrix_from_upper(pairs, option_ids)
-        vec = pri_eigen(mat)
+        if pairwise_has_missing(mat):
+            # Incomplete: Harker eigen (pri_eigen use_harker=True)
+            vec = pairwise_priority_vector(mat, method="eigen")
+        else:
+            vec = pairwise_priority_vector(mat, method="eigen")
         return normalize({oid: float(vec[i]) for i, oid in enumerate(option_ids)})
 
 
@@ -96,7 +127,7 @@ class SimplifiedPairwiseMethod(JudgmentMethod):
             else:
                 pairs[(a, b)] = scale[code]
         mat = saaty_matrix_from_upper(pairs, option_ids)
-        vec = pri_eigen(mat)
+        vec = pairwise_priority_vector(mat, method="eigen")
         return normalize({oid: float(vec[i]) for i, oid in enumerate(option_ids)})
 
 
@@ -226,23 +257,14 @@ class RankingWithTiesMethod(JudgmentMethod):
             return {}
         if not payload:
             return equal_weights(option_ids)
-        # level 1 is top; distinct levels give N
+        # Convention (documented in calculation-verification): level 1 is top.
+        # Raw score is (N - rank + 1) / N so the top level gets the highest
+        # priority, matching RankingMethod (best-first). Distinct level numbers
+        # define N; ties share a level.
         levels = {oid: int(payload[oid]) for oid in option_ids}
         distinct = sorted(set(levels.values()))
         n = len(distinct)
         rank_of = {level: i + 1 for i, level in enumerate(distinct)}
-        # Convert so top level (smallest number) gets highest score
-        # If levels are 1=top, 2=next: score = (N - rank + 1) / N where rank is order of level
-        # Plan: Level_number/N with level 1 = top. So score raw = (N - level_index) ... 
-        # "level 1 is the top of the list, the raw score is level / N" — wait, that would make top=1/N smallest.
-        # Re-read plan: "level 1 is the top of the list, the raw score is `level / N`, then normalize"
-        # That seems inverted for priorities. Looking at README decision 10: "Level_number/N"
-        # And earlier conversation: "get the number of levels (say N) and then do Level_number/N for the score"
-        # Then normalize. If level 1 is top and we use 1/N, after normalize relative order still has top smaller unless we invert.
-        # Actually if level 1 is top and score = level/N, top gets smallest raw score which is wrong for priorities.
-        # Better interpretation consistent with "level 1 is top": score = (N - level + 1) / N
-        # The plan text said `level / N` with level 1 = top which is odd. I'll use (N - level + 1) / N
-        # so top ranks highest, matching ranking method.
         scores = {oid: float(n - rank_of[levels[oid]] + 1) / n for oid in option_ids}
         return normalize(scores)
 

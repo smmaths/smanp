@@ -86,15 +86,14 @@ def test_web_browser_benefits_golden() -> None:
 def test_best_web_browser_formula_and_invert() -> None:
     r = import_sdmod_file(SDMOD_DIR / "Best_web_browser_StrategicRatings.sdmod")
     assert r.decision.v1_subnetworks
+    # Inversion is stored on the v1 host node (not the child Network).
     inverted = []
-    for nid, cid in r.decision.v1_subnetworks.items():
-        child = r.decision.network(cid)
-        if not child.is_inverted:
-            continue
+    for nid, _cid in r.decision.v1_subnetworks.items():
         for net in r.decision.networks.values():
             try:
                 _, node = net.find_node(nid)
-                inverted.append(node.name)
+                if node.is_inverted:
+                    inverted.append(node.name)
                 break
             except KeyError:
                 continue
@@ -115,14 +114,12 @@ def test_nmd_formula_invert() -> None:
         SDMOD_DIR / "National Missile Defense test Smart with Rate 30.sdmod"
     )
     inverted = []
-    for nid, cid in r.decision.v1_subnetworks.items():
-        child = r.decision.network(cid)
-        if not child.is_inverted:
-            continue
+    for nid, _cid in r.decision.v1_subnetworks.items():
         for net in r.decision.networks.values():
             try:
                 _, node = net.find_node(nid)
-                inverted.append(node.name)
+                if node.is_inverted:
+                    inverted.append(node.name)
                 break
             except KeyError:
                 continue

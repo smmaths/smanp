@@ -124,8 +124,8 @@ One decision is stored as a single zip package with the extension `.smanp` (Sain
   * Simplified pairwise: a likert like scale. Strongly Prefer, Prefer, Neutral, Prefer other, Strongly prefer the other one.  See https://github.com/wjladams/patient-decisions for a way to show this. This maps onto a traditional pairwise comparison. Prefer and Strongly Prefer are settings, defaulting to 3 and 7.
   * Direct data: just put in the scores for each item directly.
   * Ratings: define either a verbal rating scale with scores, or a numeric scale (numeric inputs get converted into scores).
-  * Ranking: simply drag-drop the items in sort order. If there are N levels, the score for a level is Level_number/N.
-  * Ranking with ties: same, except some items are allowed to be tied, that is, on the same level. Scoring is the same as ranking: N levels, score = Level_number/N.
+  * Ranking: drag-drop best-first. With N items the raw score for position i (0-based) is `(N - i) / N`, then normalize.
+  * Ranking with ties: level 1 is top; with N distinct levels the raw score is `(N - rank + 1) / N`, then normalize (ties share a level).
   * Allow for other methods to be defined.
   * For systems that require definition (ratings is the only one currently) those definitions (of rating words and values) are universal across all perspectives.
 * In summary, there are many ways of inputting the preferences/judgments.  There are many perspectives that will do this.
@@ -280,7 +280,7 @@ Recorded from the first design pass.
 7. A perspective is a unique name. The name may be a person or a label for that view.
 8. All perspectives use the same judgment method for a given comparison.
 9. A comparison a perspective has not entered defaults to all options equal.
-10. Simplified pairwise maps to traditional pairwise. Prefer defaults to 3 and Strongly Prefer defaults to 7. App Configuration sets the defaults for new models; each decision stores its own values. Ranking and ranking-with-ties use N levels and score each level as Level_number/N.
+10. Simplified pairwise maps to traditional pairwise. Prefer defaults to 3 and Strongly Prefer defaults to 7. App Configuration sets the defaults for new models; each decision stores its own values. Ranking and ranking-with-ties use N levels with top (level 1 / best-first) scoring highest via `(N - rank + 1) / N` before normalize.
 11. The default synthesis combines perspectives by averaging priorities. Other combination options will exist.
 12. Limit-matrix options match pyanp.
 13. A synthesizer may average locals then limit, or limit per perspective then average scores.

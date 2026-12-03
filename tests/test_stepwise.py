@@ -46,30 +46,28 @@ def _simple_hierarchy_api() -> DecisionAPI:
 
 
 def test_trivial_matches_pyanp() -> None:
+    """No-op stepwise limit matches pyanp calculus on a primitive scaled matrix."""
+    from pyanp.limitmatrix import calculus, priority_from_limit
+
     M = np.array(
         [
-            [0.0, 0.0, 0.0],
-            [0.6, 0.0, 0.0],
-            [0.4, 0.0, 0.0],
+            [0.3, 0.2, 0.4],
+            [0.1, 0.5, 0.5],
+            [0.6, 0.3, 0.1],
         ],
         dtype=float,
     )
-    # Make sinks identity for fair comparison with stepwise.
-    specs = [
-        NodeSpec(name="G"),
-        NodeSpec(name="A"),
-        NodeSpec(name="B"),
-    ]
-    assert not needs_stepwise(specs, v2_mode=False)
-    # Force stepwise with a no-op interpreter on a sink — actually empty means not needed.
-    # Compare when we force via a network that uses stepwise with trivial specs by adding
-    # a tiny interpreter that is identity.
-    specs[0].interpreter = "x"
-    limit, warnings = stepwise_limit(M, specs, unscaled=M, names=["G", "A", "B"], alt_indices=[1, 2])
+    specs = [NodeSpec(name=n, interpreter="x") for n in ("A", "B", "C")]
+    limit, warnings = stepwise_limit(
+        M, specs, unscaled=M, names=["A", "B", "C"], alt_indices=[1, 2]
+    )
     assert not any("did not converge" in w for w in warnings)
-    # Sink columns should be identity.
-    assert abs(limit[1, 1] - 1.0) < 1e-8
-    assert abs(limit[2, 2] - 1.0) < 1e-8
+    pyanp_lim = calculus(M)
+    assert np.allclose(
+        priority_from_limit(limit),
+        priority_from_limit(pyanp_lim),
+        atol=1e-5,
+    )
 
 
 def test_cutoff_interpreter_and_zero_column() -> None:

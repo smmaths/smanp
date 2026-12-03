@@ -1,0 +1,79 @@
+id: saaty2008_wealth_of_nations
+source: "Saaty, T.L. (2008). The Analytic Hierarchy and Analytic Network Measurement\
+  \ Processes. European Journal of Pure and Applied Mathematics, 1(1), 122\u2013196."
+locator: "Tables 3\u20134; \u03BBmax and CR discussed with RI=1.35 for n=7"
+inputs:
+  labels:
+  - US
+  - USSR
+  - China
+  - France
+  - UK
+  - Japan
+  - W_Germany
+  pairwise:
+  - - 1.0
+    - 4.0
+    - 9.0
+    - 6.0
+    - 6.0
+    - 5.0
+    - 5.0
+  - - 0.25
+    - 1.0
+    - 7.0
+    - 5.0
+    - 5.0
+    - 3.0
+    - 4.0
+  - - 0.1111111111111111
+    - 0.14285714285714285
+    - 1.0
+    - 0.2
+    - 0.2
+    - 0.14285714285714285
+    - 0.2
+  - - 0.16666666666666666
+    - 0.2
+    - 5.0
+    - 1.0
+    - 1.0
+    - 0.3333333333333333
+    - 0.3333333333333333
+  - - 0.16666666666666666
+    - 0.2
+    - 5.0
+    - 1.0
+    - 1.0
+    - 0.3333333333333333
+    - 0.3333333333333333
+  - - 0.2
+    - 0.3333333333333333
+    - 7.0
+    - 3.0
+    - 3.0
+    - 1.0
+    - 2.0
+  - - 0.2
+    - 0.25
+    - 5.0
+    - 3.0
+    - 3.0
+    - 0.5
+    - 1.0
+expected:
+  eigenvector:
+  - 0.427
+  - 0.23
+  - 0.021
+  - 0.052
+  - 0.052
+  - 0.123
+  - 0.094
+  lambda_max: 7.6077
+  CR: 0.075
+tolerance:
+  eigenvector: 0.0005
+  lambda_max: 0.0005
+  CR: 0.0005
+notes: Published eigenvector rounded to 3 decimals; CR uses RI=1.35.

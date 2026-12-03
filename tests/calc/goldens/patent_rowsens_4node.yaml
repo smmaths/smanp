@@ -1,0 +1,59 @@
+id: patent_rowsens_4node
+source: US 8,423,500 / US 8,732,115 (Adams & Saaty); US 8,315,971 marginal influence
+locator: 4-node worked example; marginal-influence Table 1
+inputs:
+  labels:
+  - A
+  - B
+  - alt1
+  - alt2
+  W:
+  - - 0.375
+    - 0.2
+    - 0.175
+    - 0.1
+  - - 0.125
+    - 0.3
+    - 0.325
+    - 0.4
+  - - 0.4
+    - 0.05
+    - 0.275
+    - 0.15
+  - - 0.1
+    - 0.45
+    - 0.225
+    - 0.35
+  cluster_nodes:
+  - 0
+  - 1
+  alt_nodes:
+  - 2
+  - 3
+  p0: 0.5
+  row: 0
+expected:
+  original_alt_scores:
+  - 0.388144
+  - 0.611856
+  patent_A_p0_1_alt_scores:
+  - 0.4758
+  - 0.5242
+  patent_A_p0_9_alt_scores:
+  - 0.1515
+  - 0.8485
+  computed_A_p0_1_alt_scores:
+  - 0.25502756
+  - 0.74497244
+  computed_A_p0_9_alt_scores:
+  - 0.58870848
+  - 0.41129152
+  marginal_upper_alt1: 0.73
+  marginal_upper_total: 1.031
+tolerance:
+  original_alt_scores: 5.0e-06
+  computed_alt_scores: 5.0e-06
+notes: "W rebuilt from patent p=0.9 rows so every column sums to 1; original alt scores\
+  \ match the patent. Perturbed alt scores at p=0.1/0.9 and marginal Table 1 figures\
+  \ do not reproduce under current F with p0mode=0.5 \u2014 recorded as discrepancies\
+  \ for the SMAnp register."

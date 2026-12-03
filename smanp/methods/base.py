@@ -45,9 +45,21 @@ def equal_weights(option_ids: list[str]) -> dict[str, float]:
     return {oid: w for oid in option_ids}
 
 
-def saaty_matrix_from_upper(pairs: dict[tuple[str, str], float], option_ids: list[str]) -> np.ndarray:
+def saaty_matrix_from_upper(
+    pairs: dict[tuple[str, str], float],
+    option_ids: list[str],
+    *,
+    missing: float = 0.0,
+) -> np.ndarray:
+    """Build a reciprocal Saaty matrix from upper-triangle judgments.
+
+    Missing pairs are filled with ``missing`` (default 0), which marks an
+    incomplete comparison for Harker's method / incomplete LLSM. The old
+    fill-with-1 convention treated missing judgments as indifference.
+    """
     n = len(option_ids)
-    mat = np.ones((n, n), dtype=float)
+    mat = np.full((n, n), float(missing), dtype=float)
+    np.fill_diagonal(mat, 1.0)
     index = {oid: i for i, oid in enumerate(option_ids)}
     for (a, b), value in pairs.items():
         i, j = index[a], index[b]
@@ -57,3 +69,10 @@ def saaty_matrix_from_upper(pairs: dict[tuple[str, str], float], option_ids: lis
         mat[i, j] = val
         mat[j, i] = 1.0 / val
     return mat
+
+
+def pairwise_has_missing(mat: np.ndarray) -> bool:
+    """True if any off-diagonal entry is zero (incomplete judgment)."""
+    off = np.asarray(mat, dtype=float).copy()
+    np.fill_diagonal(off, 1.0)
+    return bool(np.any(off == 0.0))

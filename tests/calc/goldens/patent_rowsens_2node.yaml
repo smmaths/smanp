@@ -1,0 +1,29 @@
+id: patent_rowsens_2node
+source: US 8,423,500 and US 8,732,115 (Adams & Saaty), ANP row sensitivity
+locator: "2-node worked example; Definitions 4\u20136"
+inputs:
+  W:
+  - - 0.2
+    - 0.6666666666666666
+  - - 0.8
+    - 0.3333333333333333
+  p0: 0.5
+  row: 0
+expected:
+  limit_priority_p0_1:
+  - 0.12195121951219513
+  - 0.8780487804878049
+  limit_priority_p0_9:
+  - 0.8536585365853658
+  - 0.14634146341463417
+  patent_published_p0_1_scores:
+  - 0.7
+  - 0.3
+  patent_published_p0_9_scores:
+  - 0.121951
+  - 0.878049
+tolerance:
+  limit_priority: 1.0e-09
+notes: pyanp row_adjust on row 0 with p0mode=0.5 reproduces the patent figure 0.121951/0.878049
+  at p=0.1 (not p=0.9). The published [.7,.3] at p=0.1 does not match the limit priority
+  under Definition-5 F; recorded as a discrepancy, not tuned away.
