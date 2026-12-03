@@ -165,6 +165,8 @@ class Synthesizer:
     formula_binding: str = BINDING_MULTIPLY
     # How inverted host subnetworks transform scores before weighting.
     formula_invert_mode: str = INVERT_NORMAL
+    # When False, ignore node/network interpreters and combiners (Compare baseline).
+    use_structures: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -179,6 +181,7 @@ class Synthesizer:
             "formula_expr": self.formula_expr,
             "formula_binding": self.formula_binding,
             "formula_invert_mode": self.formula_invert_mode,
+            "use_structures": bool(self.use_structures),
         }
 
     @classmethod
@@ -213,6 +216,7 @@ class Synthesizer:
             formula_expr=str(data.get("formula_expr", "")),
             formula_binding=formula_binding,
             formula_invert_mode=formula_invert_mode,
+            use_structures=bool(data.get("use_structures", True)),
         )
 
 
@@ -335,6 +339,8 @@ class Decision:
     model_changed_at: str = field(default_factory=utc_now_iso)
     prefer: float = 3.0
     strongly_prefer: float = 7.0
+    # Shared Python helpers for interpreters and combiners (trusted files only).
+    helper_code: str = ""
     # In-memory document bodies and attachment bytes (not in model.json alone)
     document_bodies: dict[str, str] = field(default_factory=dict)
     attachment_bytes: dict[str, bytes] = field(default_factory=dict)
@@ -473,6 +479,7 @@ class Decision:
             "model_changed_at": self.model_changed_at,
             "prefer": self.prefer,
             "strongly_prefer": self.strongly_prefer,
+            "helper_code": self.helper_code,
         }
 
     @classmethod
@@ -482,13 +489,16 @@ class Decision:
         }
         root_id = str(data.get("root_id") or next(iter(networks)))
         root = networks[root_id]
+        v1_subnetworks = {
+            str(k): str(v) for k, v in data.get("v1_subnetworks", {}).items()
+        }
         decision = cls(
             version=int(data.get("version", 1)),
             name=str(data.get("name", "Untitled")),
             subnetwork_mode=str(data.get("subnetwork_mode", "v2")),
             root=root,
             networks=networks,
-            v1_subnetworks={str(k): str(v) for k, v in data.get("v1_subnetworks", {}).items()},
+            v1_subnetworks=v1_subnetworks,
             v2_subnetworks={str(k): str(v) for k, v in data.get("v2_subnetworks", {}).items()},
             view_points=[ViewPoint.from_dict(v) for v in data.get("view_points", [])],
             documents=[DocumentRef.from_dict(d) for d in data.get("documents", [])],
@@ -500,7 +510,20 @@ class Decision:
             model_changed_at=str(data.get("model_changed_at") or utc_now_iso()),
             prefer=float(data.get("prefer", 3.0)),
             strongly_prefer=float(data.get("strongly_prefer", 7.0)),
+            helper_code=str(data.get("helper_code", "")),
         )
+        # Migrate legacy Network.is_inverted onto v1 host nodes.
+        for host_id, child_id in v1_subnetworks.items():
+            child = networks.get(child_id)
+            if child is None or not child.is_inverted:
+                continue
+            for net in networks.values():
+                try:
+                    _, host = net.find_node(host_id)
+                except KeyError:
+                    continue
+                host.is_inverted = True
+                break
         return decision
 
     @classmethod

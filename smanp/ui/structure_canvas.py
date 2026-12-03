@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFormLayout,
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsLineItem,
@@ -23,12 +24,14 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
+    QPlainTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
 from smanp.library import DecisionAPI
-from smanp.model.network import Cluster, Connection
+from smanp.model.network import COMBINER_KINDS, COMBINER_TRIVIAL, Cluster, Connection
+from smanp.model.decision import FORMULA_BINDINGS, FORMULA_INVERT_MODES
 from smanp.ui.theme import qcolor
 from smanp.ui.widgets import add_button, enable_cross_links
 
@@ -342,14 +345,34 @@ class ClusterItem(QGraphicsRectItem):
         self.node_items.clear()
         y = 36
         selected = self.canvas._connect_sources
-        v1_mode = self.canvas.api.decision.subnetwork_mode == "v1"
+        mode = self.canvas.api.decision.subnetwork_mode
+        v1_mode = mode == "v1"
+        v2_mode = mode == "v2"
         c = canvas_colors()
         for node in self.cluster.nodes:
             box = QGraphicsRectItem(0, 0, CONTENT_WIDTH - 16, 28, self)
             box.setPos(HANDLE_WIDTH + 8, y)
             is_sel = node.id in selected
+            has_subnet = False
+            if v1_mode:
+                has_subnet = node.id in self.canvas.api.decision.v1_subnetworks
+            elif v2_mode:
+                net = self.canvas.api.decision.network(self.canvas.network_id)
+                has_subnet = any(
+                    conn.source_node_id == node.id
+                    and conn.id in self.canvas.api.decision.v2_subnetworks
+                    for conn in net.connections
+                )
+            inverted = bool(node.is_inverted)
             box.setBrush(QBrush(c.node_selected_fill if is_sel else c.node_fill))
-            box.setPen(QPen(c.node_selected_pen if is_sel else c.node_pen, 1.6 if is_sel else 1.0))
+            if is_sel:
+                pen = QPen(c.node_selected_pen, 1.6)
+            elif inverted and not has_subnet:
+                # Subtle red outline for inverted nodes without a subnetwork badge.
+                pen = QPen(c.subnet_inverted, 1.6)
+            else:
+                pen = QPen(c.node_pen, 1.0)
+            box.setPen(pen)
             box.setData(0, node.id)
             label = QGraphicsSimpleTextItem(node.name, box)
             label.setBrush(QBrush(c.ink))
@@ -357,14 +380,11 @@ class ClusterItem(QGraphicsRectItem):
             EllipsisMenuItem(box, self.canvas, "node", node.id).setPos(
                 CONTENT_WIDTH - 16 - MENU_BTN - 2, (28 - MENU_BTN) / 2
             )
-            if v1_mode:
-                child_id = self.canvas.api.decision.v1_subnetworks.get(node.id)
-                filled = child_id is not None
-                inverted = False
-                if child_id is not None:
-                    child = self.canvas.api.decision.networks.get(child_id)
-                    inverted = bool(child.is_inverted) if child is not None else False
-                badge = NodeSubnetBadge(node.id, filled, inverted, self.canvas, box)
+            if has_subnet:
+                badge = NodeSubnetBadge(node.id, True, inverted, self.canvas, box)
+                badge.setPos(CONTENT_WIDTH - 16 - MENU_BTN - SUBNET_BADGE - 8, (28 - SUBNET_BADGE) / 2)
+            elif v1_mode:
+                badge = NodeSubnetBadge(node.id, False, False, self.canvas, box)
                 badge.setPos(CONTENT_WIDTH - 16 - MENU_BTN - SUBNET_BADGE - 8, (28 - SUBNET_BADGE) / 2)
             self.node_items.append(box)
             y += 34
@@ -646,6 +666,12 @@ class StructureCanvas(QWidget):
         self.add_btn = add_button("Add cluster")
         self.add_btn.clicked.connect(self._add_clusters_loop)
         bar.addWidget(self.add_btn)
+        self.net_interp_btn = add_button("Network interpreter…")
+        self.net_interp_btn.setToolTip(
+            "Optional Python interpreter applied to the global priority vector."
+        )
+        self.net_interp_btn.clicked.connect(self.edit_network_interpreter)
+        bar.addWidget(self.net_interp_btn)
         root.addLayout(bar)
         self._loading_mode = False
 
@@ -931,23 +957,29 @@ class StructureCanvas(QWidget):
             menu.addAction("Remove", lambda: self._remove_cluster(target_id))
         elif kind == "node":
             menu.addAction("Edit…", lambda: self._edit_node(target_id))
+            menu.addAction(
+                "Interpreter and combiner…",
+                lambda: self._edit_node_structures(target_id),
+            )
+            try:
+                _, node = self.api.decision.network(self.network_id).find_node(target_id)
+                inverted = bool(node.is_inverted)
+            except KeyError:
+                inverted = False
+            if inverted:
+                menu.addAction(
+                    "Mark not inverted",
+                    lambda: self._set_node_inverted(target_id, False),
+                )
+            else:
+                menu.addAction(
+                    "Mark inverted",
+                    lambda: self._set_node_inverted(target_id, True),
+                )
             if self.api.decision.subnetwork_mode == "v1":
                 has = target_id in self.api.decision.v1_subnetworks
                 if has:
                     menu.addAction("Open subnetwork", lambda: self.open_node_subnet(target_id))
-                    child_id = self.api.decision.v1_subnetworks[target_id]
-                    child = self.api.decision.networks.get(child_id)
-                    inverted = bool(child.is_inverted) if child is not None else False
-                    if inverted:
-                        menu.addAction(
-                            "Mark not inverted",
-                            lambda: self._set_node_subnet_inverted(target_id, False),
-                        )
-                    else:
-                        menu.addAction(
-                            "Mark inverted",
-                            lambda: self._set_node_subnet_inverted(target_id, True),
-                        )
                     menu.addAction(
                         "Remove subnetwork…",
                         lambda: self._remove_node_subnet(target_id),
@@ -1090,11 +1122,107 @@ class StructureCanvas(QWidget):
         self.refresh()
 
     def _set_node_subnet_inverted(self, node_id: str, inverted: bool) -> None:
+        self._set_node_inverted(node_id, inverted)
+
+    def _set_node_inverted(self, node_id: str, inverted: bool) -> None:
         try:
-            self.api.set_subnetwork_inverted(inverted=inverted, parent_node_id=node_id)
-        except ValueError as exc:
-            QMessageBox.warning(self, "Subnetwork", str(exc))
+            self.api.set_node_inverted(node_id, inverted, network_id=self.network_id)
+        except (ValueError, KeyError) as exc:
+            QMessageBox.warning(self, "Inverted", str(exc))
             return
+        self.changed.emit()
+        self.refresh()
+
+    def _edit_node_structures(self, node_id: str) -> None:
+        try:
+            _, node = self.api.decision.network(self.network_id).find_node(node_id)
+        except KeyError:
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"Interpreter and combiner — {node.name}")
+        lay = QVBoxLayout(dlg)
+        form = QFormLayout()
+        interp = QPlainTextEdit()
+        interp.setPlainText(node.interpreter)
+        interp.setPlaceholderText("Expression in x, or def interpret(x): ...")
+        interp.setMinimumHeight(80)
+        form.addRow("Interpreter", interp)
+        kind = QComboBox()
+        for k in COMBINER_KINDS:
+            kind.addItem(k, k)
+        idx = kind.findData(node.combiner or COMBINER_TRIVIAL)
+        if idx >= 0:
+            kind.setCurrentIndex(idx)
+        form.addRow("Combiner", kind)
+        expr = QPlainTextEdit()
+        expr.setPlainText(node.combiner_expr)
+        expr.setPlaceholderText("Custom: expression or def combine(inputs, raw, weights): ...")
+        expr.setMinimumHeight(80)
+        form.addRow("Combiner expr", expr)
+        binding = QComboBox()
+        binding.addItem("(synthesizer default)", "")
+        for b in FORMULA_BINDINGS:
+            binding.addItem(b, b)
+        bidx = binding.findData(node.formula_binding or "")
+        if bidx >= 0:
+            binding.setCurrentIndex(bidx)
+        form.addRow("Binding override", binding)
+        invert = QComboBox()
+        invert.addItem("(synthesizer default)", "")
+        for m in FORMULA_INVERT_MODES:
+            invert.addItem(m, m)
+        iidx = invert.findData(node.formula_invert_mode or "")
+        if iidx >= 0:
+            invert.setCurrentIndex(iidx)
+        form.addRow("Invert mode override", invert)
+        lay.addLayout(form)
+        err = QLabel("")
+        err.setWordWrap(True)
+        err.setStyleSheet("color: #b00020;")
+        lay.addWidget(err)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        lay.addWidget(buttons)
+
+        def on_save() -> None:
+            try:
+                self.api.set_node_interpreter(
+                    node_id, interp.toPlainText(), network_id=self.network_id
+                )
+                b = binding.currentData()
+                im = invert.currentData()
+                self.api.set_node_combiner(
+                    node_id,
+                    str(kind.currentData()),
+                    expr=expr.toPlainText(),
+                    binding=b or None,
+                    invert_mode=im or None,
+                    network_id=self.network_id,
+                )
+            except (ValueError, KeyError) as exc:
+                err.setText(str(exc))
+                return
+            self.changed.emit()
+            self.refresh()
+            dlg.accept()
+
+        buttons.accepted.connect(on_save)
+        buttons.rejected.connect(dlg.reject)
+        dlg.exec()
+
+    def edit_network_interpreter(self) -> None:
+        net = self.api.decision.network(self.network_id)
+        text, ok = QInputDialog.getMultiLineText(
+            self,
+            "Network interpreter",
+            "Python expression in x (vector) or def interpret(x): …\n"
+            "Available: unscaled_supermatrix, scaled_supermatrix, limit_matrix, names, idx, alts",
+            net.interpreter,
+        )
+        if not ok:
+            return
+        self.api.set_network_interpreter(text, network_id=self.network_id)
         self.changed.emit()
         self.refresh()
 

@@ -15,8 +15,10 @@ from pyanp.limitmatrix import (
 )
 
 from smanp.model.decision import (
+    BINDING_MULTIPLY,
     COMBINE_AVERAGE_THEN_LIMIT,
     COMBINE_LIMIT_THEN_AVERAGE,
+    INVERT_NORMAL,
     LIMIT_CALCULUS,
     LIMIT_HIERARCHY,
     LIMIT_NEW_HIERARCHY,
@@ -24,6 +26,13 @@ from smanp.model.decision import (
     Synthesizer,
 )
 from smanp.model.network import Network, Node
+from smanp.synthesis.stepwise import (
+    NodeSpec,
+    apply_network_interpreter,
+    build_node_specs,
+    needs_stepwise,
+    stepwise_limit,
+)
 
 LocalPriorityFn = Callable[[str, str | None], dict[str, float]]
 
@@ -38,12 +47,20 @@ class PreparedNetwork:
     view_point_ids: list[str]
     limit_method: str
     unscaled: list[np.ndarray] = field(default_factory=list)
+    structural: np.ndarray | None = None
     cluster_weights: list[list[dict[str, float]]] = field(default_factory=list)
     globals_by_name: list[dict[str, float]] = field(default_factory=list)
     alt_scores: list[dict[str, float]] = field(default_factory=list)
     cluster_row_ranges: dict[str, range] = field(default_factory=dict)
     node_names: list[str] = field(default_factory=list)
     alt_names: list[str] = field(default_factory=list)
+    alt_indices: list[int] = field(default_factory=list)
+    node_specs: list[NodeSpec] = field(default_factory=list)
+    network_interpreter: str = ""
+    helper_code: str = ""
+    v2_mode: bool = False
+    use_structures: bool = True
+    warnings: list[str] = field(default_factory=list)
 
 LIMIT_METHOD_LABELS: dict[str, str] = {
     LIMIT_CALCULUS: "Calculus (pyanp default)",
@@ -132,6 +149,25 @@ def _build_unscaled(
                 row = index.get(dest_id)
                 if row is not None:
                     mat[row, col] = float(weight)
+    return mat
+
+
+def _build_structural(
+    net: Network,
+) -> np.ndarray:
+    """Boolean adjacency: 1 where a connection exists (even if the judgment is 0)."""
+    ordered = _node_order(net)
+    n = len(ordered)
+    mat = np.zeros((n, n), dtype=float)
+    index = {node.id: i for i, (_, node) in enumerate(ordered)}
+    for col, (_, source) in enumerate(ordered):
+        for conn in net.connections:
+            if conn.source_node_id != source.id or not conn.dest_node_ids:
+                continue
+            for dest_id in conn.dest_node_ids:
+                row = index.get(dest_id)
+                if row is not None:
+                    mat[row, col] = 1.0
     return mat
 
 
@@ -283,12 +319,104 @@ def _globals_by_name_from_priority(
     return {name: float(global_priority[i]) for i, name in enumerate(node_names)}
 
 
+def _compute_limit(
+    scaled: np.ndarray,
+    *,
+    unscaled: np.ndarray | None = None,
+    limit_method: str,
+    prepared: PreparedNetwork | None = None,
+) -> tuple[np.ndarray, list[str]]:
+    """Return ``(limit_matrix, warnings)`` using stepwise or pyanp."""
+    warnings: list[str] = []
+    if prepared is not None and needs_stepwise(prepared.node_specs, v2_mode=prepared.v2_mode):
+        structural = prepared.structural
+        if structural is None:
+            structural = unscaled if unscaled is not None else scaled
+        limit, warnings = stepwise_limit(
+            scaled,
+            prepared.node_specs,
+            unscaled=unscaled if unscaled is not None else scaled,
+            structural=structural,
+            v2_mode=prepared.v2_mode,
+            names=prepared.node_names,
+            alt_indices=prepared.alt_indices,
+            helper_code=prepared.helper_code,
+            network_interpreter="",
+        )
+        return limit, warnings
+    return resolve_limit_fn(limit_method)(scaled), warnings
+
+
+def _globals_from_stepwise_limit(
+    limit: np.ndarray,
+    scaled: np.ndarray,
+    structural: np.ndarray | None,
+) -> np.ndarray:
+    """
+    Extract a global priority vector from a stepwise limit matrix.
+
+    Prefer the average of root columns (nodes with no incoming structural edges
+    that are not sinks). In a hierarchy that is the Goal column, so a Goal-level
+    combiner/interpreter is not diluted by criterion columns. Fall back to
+    non-sink columns, then to ``priority_from_limit``.
+    """
+    n = limit.shape[0]
+    if n == 0:
+        return np.zeros(0, dtype=float)
+    sink = np.array(
+        [float(np.sum(np.abs(scaled[:, j]))) <= 1e-15 for j in range(n)],
+        dtype=bool,
+    )
+    if structural is None:
+        structural = (np.abs(scaled) > 1e-15).astype(float)
+    indeg = np.asarray(structural, dtype=float).sum(axis=1)
+    roots = [j for j in range(n) if indeg[j] <= 1e-15 and not sink[j]]
+    if roots:
+        pri = np.mean(limit[:, roots], axis=1)
+    else:
+        nonsinks = [j for j in range(n) if not sink[j]]
+        if nonsinks:
+            pri = np.mean(limit[:, nonsinks], axis=1)
+        else:
+            pri = priority_from_limit(limit)
+    total = float(np.sum(pri))
+    if total > 0:
+        pri = pri / total
+    return np.asarray(pri, dtype=float)
+
+
 def _limit_globals(
     scaled: np.ndarray,
     limit_method: str,
-) -> np.ndarray:
-    limit = resolve_limit_fn(limit_method)(scaled)
-    return priority_from_limit(limit)
+    *,
+    unscaled: np.ndarray | None = None,
+    prepared: PreparedNetwork | None = None,
+) -> tuple[np.ndarray, list[str]]:
+    """Return ``(global_priority_vector, warnings)``."""
+    limit, warnings = _compute_limit(
+        scaled,
+        unscaled=unscaled,
+        limit_method=limit_method,
+        prepared=prepared,
+    )
+    if prepared is not None and needs_stepwise(prepared.node_specs, v2_mode=prepared.v2_mode):
+        global_pri = _globals_from_stepwise_limit(
+            limit, scaled, prepared.structural
+        )
+    else:
+        global_pri = priority_from_limit(limit)
+    if prepared is not None and prepared.use_structures and prepared.network_interpreter.strip():
+        global_pri = apply_network_interpreter(
+            global_pri,
+            prepared.network_interpreter,
+            unscaled=unscaled if unscaled is not None else scaled,
+            scaled=scaled,
+            limit=limit,
+            names=prepared.node_names,
+            alt_indices=prepared.alt_indices,
+            helper_code=prepared.helper_code,
+        )
+    return global_pri, warnings
 
 
 def synthesize_once(
@@ -300,7 +428,7 @@ def synthesize_once(
     """Build scaled SM for one (or averaged) perspective and extract alt scores."""
     unscaled = _build_unscaled(net, local_priority, view_point_id)
     scaled = _scale_supermatrix(net, unscaled, local_priority, view_point_id)
-    global_pri = _limit_globals(scaled, limit_method)
+    global_pri, _ = _limit_globals(scaled, limit_method, unscaled=unscaled)
     return _alt_scores_from_global(net, global_pri)
 
 
@@ -310,6 +438,13 @@ def prepare_network_synthesis(
     view_point_ids: list[str],
     local_priority: LocalPriorityFn,
     limit_method: str,
+    node_specs: list[NodeSpec] | None = None,
+    network_interpreter: str = "",
+    helper_code: str = "",
+    v2_mode: bool = False,
+    use_structures: bool = True,
+    default_binding: str = BINDING_MULTIPLY,
+    default_invert_mode: str = INVERT_NORMAL,
 ) -> PreparedNetwork:
     """
     Capture weight-invariant per-perspective matrices/scores for one network.
@@ -321,7 +456,15 @@ def prepare_network_synthesis(
     node_names = labels
     alt_ids = {n.id for n in net.alternatives_cluster().nodes}
     alt_names = [node.name for _, node in ordered if node.id in alt_ids]
+    alt_indices = [i for i, (_, node) in enumerate(ordered) if node.id in alt_ids]
     ranges = _cluster_row_ranges(net)
+    specs = node_specs or build_node_specs(
+        [node for _, node in ordered],
+        default_binding=default_binding,
+        default_invert_mode=default_invert_mode,
+        use_structures=use_structures,
+    )
+    net_interp = network_interpreter if use_structures else ""
     prepared = PreparedNetwork(
         network_id=net.id,
         network_name=net.name,
@@ -331,21 +474,38 @@ def prepare_network_synthesis(
         cluster_row_ranges=ranges,
         node_names=node_names,
         alt_names=alt_names,
+        alt_indices=alt_indices,
+        node_specs=specs,
+        network_interpreter=net_interp,
+        helper_code=helper_code,
+        v2_mode=v2_mode,
+        use_structures=use_structures,
     )
     if not view_point_ids or not ordered:
         return prepared
 
+    prepared.structural = _build_structural(net)
+    all_warnings: list[str] = []
     for vp in view_point_ids:
         unscaled = _build_unscaled(net, local_priority, vp)
         col_w = _column_cluster_weights(net, local_priority, vp)
         scaled = _scale_with_cluster_weights(unscaled, col_w, ranges)
-        global_pri = _limit_globals(scaled, limit_method)
+        global_pri, warnings = _limit_globals(
+            scaled,
+            limit_method,
+            unscaled=unscaled,
+            prepared=prepared,
+        )
+        all_warnings.extend(warnings)
         prepared.unscaled.append(unscaled)
         prepared.cluster_weights.append(col_w)
         prepared.globals_by_name.append(
             _globals_by_name_from_priority(node_names, global_pri)
         )
         prepared.alt_scores.append(_alt_scores_from_global(net, global_pri))
+    # Deduplicate warnings while preserving order.
+    seen: set[str] = set()
+    prepared.warnings = [w for w in all_warnings if not (w in seen or seen.add(w))]
     return prepared
 
 
@@ -365,7 +525,12 @@ def evaluate_globals(
     unscaled = _blend_unscaled(prepared.unscaled, weights)
     col_w = _blend_cluster_weight_columns(prepared.cluster_weights, weights)
     scaled = _scale_with_cluster_weights(unscaled, col_w, prepared.cluster_row_ranges)
-    global_pri = _limit_globals(scaled, prepared.limit_method)
+    global_pri, warnings = _limit_globals(
+        scaled, prepared.limit_method, unscaled=unscaled, prepared=prepared
+    )
+    for w in warnings:
+        if w not in prepared.warnings:
+            prepared.warnings.append(w)
     return _globals_by_name_from_priority(prepared.node_names, global_pri)
 
 
@@ -385,7 +550,12 @@ def evaluate_alt_scores(
     unscaled = _blend_unscaled(prepared.unscaled, weights)
     col_w = _blend_cluster_weight_columns(prepared.cluster_weights, weights)
     scaled = _scale_with_cluster_weights(unscaled, col_w, prepared.cluster_row_ranges)
-    global_pri = _limit_globals(scaled, prepared.limit_method)
+    global_pri, warnings = _limit_globals(
+        scaled, prepared.limit_method, unscaled=unscaled, prepared=prepared
+    )
+    for w in warnings:
+        if w not in prepared.warnings:
+            prepared.warnings.append(w)
     alt_set = set(prepared.alt_names)
     scores = {
         name: float(global_pri[i])
@@ -423,7 +593,15 @@ def matrices_from_prepared(
     unscaled = _blend_unscaled(prepared.unscaled, weights)
     col_w = _blend_cluster_weight_columns(prepared.cluster_weights, weights)
     scaled = _scale_with_cluster_weights(unscaled, col_w, prepared.cluster_row_ranges)
-    limit = resolve_limit_fn(prepared.limit_method)(scaled)
+    limit, warnings = _compute_limit(
+        scaled,
+        unscaled=unscaled,
+        limit_method=prepared.limit_method,
+        prepared=prepared,
+    )
+    for w in warnings:
+        if w not in prepared.warnings:
+            prepared.warnings.append(w)
     return {
         "network_id": prepared.network_id,
         "network_name": prepared.network_name,
@@ -675,6 +853,8 @@ def run_synthesizer(
         "scores": scores,
         "ranks": _ranked_rows(scores),
         "networks": networks,
+        "warnings": list(prepared.warnings),
+        "use_structures": bool(synthesizer.use_structures),
     }
 
 

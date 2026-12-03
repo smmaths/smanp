@@ -317,6 +317,13 @@ class SynthesisPanel(QWidget):
             self.formula_invert_mode.addItem(_INVERT_LABELS.get(mode, mode), mode)
         self.formula_invert_mode.currentIndexChanged.connect(self._on_formula_invert_mode_changed)
         self.edit_lay.addWidget(self.formula_invert_mode)
+        self.structures_check = QCheckBox("Use interpreters and combiners")
+        self.structures_check.setToolTip(
+            "When off, node/network interpreters and combiners are ignored "
+            "(useful as a Compare baseline)."
+        )
+        self.structures_check.toggled.connect(self._on_use_structures_toggled)
+        self.edit_lay.addWidget(self.structures_check)
         self.formula_hint = QLabel("")
         self.formula_hint.setObjectName("hintLabel")
         self.formula_hint.setWordWrap(True)
@@ -324,6 +331,11 @@ class SynthesisPanel(QWidget):
             self.formula_hint, lambda _href: self.goto_structure.emit()
         )
         self.edit_lay.addWidget(self.formula_hint)
+        self.warnings_label = QLabel("")
+        self.warnings_label.setObjectName("hintLabel")
+        self.warnings_label.setWordWrap(True)
+        self.warnings_label.setStyleSheet("color: #b06000;")
+        self.edit_lay.addWidget(self.warnings_label)
 
         self.remove_btn = QPushButton("Remove synthesizer")
         self.remove_btn.clicked.connect(self._remove_synthesizer)
@@ -653,6 +665,32 @@ class SynthesisPanel(QWidget):
         if iidx >= 0:
             self.formula_invert_mode.setCurrentIndex(iidx)
         self.formula_invert_mode.setEnabled(show_invert)
+        # Show binding/invert defaults for v2 when any node is inverted or has a combiner.
+        has_structures = False
+        for net in self.api.decision.networks.values():
+            if net.interpreter.strip():
+                has_structures = True
+                break
+            for cluster in net.clusters:
+                for node in cluster.nodes:
+                    if node.is_inverted or node.combiner != "trivial" or node.interpreter.strip():
+                        has_structures = True
+                        break
+                if has_structures:
+                    break
+            if has_structures:
+                break
+        if not v1 and has_structures and not syn.locked:
+            self.invert_label.setVisible(True)
+            self.formula_invert_mode.setVisible(True)
+            self.formula_invert_mode.setEnabled(True)
+            self.binding_label.setVisible(True)
+            self.formula_binding.setVisible(True)
+            self.formula_binding.setEnabled(True)
+        self.structures_check.blockSignals(True)
+        self.structures_check.setChecked(bool(syn.use_structures))
+        self.structures_check.setEnabled(not syn.locked)
+        self.structures_check.blockSignals(False)
         hosts = self.api.v1_hosts_in_network(self.api.decision.root.id)
         host_names = ", ".join(h.name for h in hosts) if hosts else "none yet"
         structure = '<a href="#structure">Structure</a>'
@@ -1072,6 +1110,10 @@ class SynthesisPanel(QWidget):
         self._last_result = result
         self.expand_btn.setEnabled(True)
         self.result_meta.setText(_meta_for(self.api, syn))
+        warns = result.get("warnings") or []
+        if hasattr(self, "warnings_label"):
+            self.warnings_label.setText("\n".join(warns) if warns else "")
+            self.warnings_label.setVisible(bool(warns))
         self._apply_expand_layout()
 
         ranks = result.get("ranks") or []
@@ -1277,6 +1319,19 @@ class SynthesisPanel(QWidget):
             self._refresh_editor()
             return
         self.api.update_synthesizer(syn.id, formula_binding=binding)
+        self.changed.emit()
+        self._refresh_list()
+        self._refresh_results()
+
+    def _on_use_structures_toggled(self, checked: bool) -> None:
+        if self._loading:
+            return
+        syn = self._selected()
+        if syn is None or syn.locked:
+            return
+        if bool(checked) == bool(syn.use_structures):
+            return
+        self.api.update_synthesizer(syn.id, use_structures=bool(checked))
         self.changed.emit()
         self._refresh_list()
         self._refresh_results()

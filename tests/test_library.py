@@ -218,3 +218,60 @@ def test_rating_scale_api() -> None:
     api.delete_rating_scale(scale.id)
     assert scale.id not in {s.id for s in api.decision.rating_scales}
     assert api.decision.rating_scale(other.id).id == other.id
+
+
+def test_v2_child_feeds_connection_priorities() -> None:
+    """A v2 child on Price→Alternatives replaces that connection's local priorities."""
+    api = DecisionAPI()
+    api.new("V2Feed")
+    api.set_subnetwork_mode("v2")
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    conn = api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    # Parent judgment would prefer Electric.
+    vp = api.decision.view_points[0].id
+    key = api.decision.root.comparison_key_node_cluster(
+        price.id, api.decision.root.alternatives_cluster().id
+    )
+    api.set_comparison_method(key, "direct")
+    api.set_judgment(key, vp, {a.id: 0.9, b.id: 0.1})
+
+    child = api.create_subnetwork(connection_id=conn.id)
+    # Child: Goal → Alternatives preferring Hybrid.
+    gcl = api.add_cluster("Goal", network_id=child.id)
+    goal = api.add_node(gcl.id, "Goal", network_id=child.id)
+    ca = api.add_alternative("Electric", network_id=child.id)
+    cb = api.add_alternative("Hybrid", network_id=child.id)
+    api.connect(goal.id, ca.id, network_id=child.id)
+    api.connect(goal.id, cb.id, network_id=child.id)
+    ckey = child.comparison_key_node_cluster(goal.id, child.alternatives_cluster().id)
+    api.set_comparison_method(ckey, "direct", network_id=child.id)
+    api.set_judgment(ckey, vp, {ca.id: 0.2, cb.id: 0.8}, network_id=child.id)
+
+    result = api.synthesize()
+    assert result["scores"]["Hybrid"] > result["scores"]["Electric"]
+
+
+def test_node_inverted_api_round_trip(tmp_path) -> None:
+    from pathlib import Path
+
+    api = DecisionAPI()
+    api.new("Inv")
+    cl = api.add_cluster("C")
+    node = api.add_node(cl.id, "Risk")
+    api.set_node_inverted(node.id, True)
+    api.set_node_interpreter(node.id, "np.where(x >= 0.1, x, 0)")
+    api.set_node_combiner(node.id, "custom", expr="sum(inputs.values())")
+    api.set_network_interpreter("x")
+    path = Path(tmp_path) / "inv.smanp"
+    api.save(path)
+    api2 = DecisionAPI()
+    api2.open(path)
+    _, n2 = api2.decision.root.find_node(node.id)
+    assert n2.is_inverted is True
+    assert "np.where" in n2.interpreter
+    assert n2.combiner == "custom"
+    assert api2.decision.root.interpreter == "x"

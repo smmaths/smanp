@@ -7,6 +7,11 @@ from smanp.model.ids import new_id
 
 ALTERNATIVES_CLUSTER = "Alternatives"
 
+COMBINER_TRIVIAL = "trivial"
+COMBINER_MULTIPLICATIVE = "multiplicative"
+COMBINER_CUSTOM = "custom"
+COMBINER_KINDS = (COMBINER_TRIVIAL, COMBINER_MULTIPLICATIVE, COMBINER_CUSTOM)
+
 
 @dataclass
 class Node:
@@ -14,22 +19,51 @@ class Node:
     name: str
     description: str = ""
     attachment_ids: list[str] = field(default_factory=list)
+    # Polarity for v1 formula hosts / v2 limit-matrix inversion.
+    is_inverted: bool = False
+    # Python expression in x, or a ``def interpret(x):`` block.
+    interpreter: str = ""
+    combiner: str = COMBINER_TRIVIAL
+    combiner_expr: str = ""
+    # Per-node overrides; None means use the synthesizer default.
+    formula_binding: str | None = None
+    formula_invert_mode: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "id": self.id,
             "name": self.name,
             "description": self.description,
             "attachment_ids": list(self.attachment_ids),
+            "is_inverted": bool(self.is_inverted),
+            "interpreter": self.interpreter,
+            "combiner": self.combiner,
+            "combiner_expr": self.combiner_expr,
         }
+        if self.formula_binding is not None:
+            out["formula_binding"] = self.formula_binding
+        if self.formula_invert_mode is not None:
+            out["formula_invert_mode"] = self.formula_invert_mode
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Node:
+        combiner = str(data.get("combiner", COMBINER_TRIVIAL))
+        if combiner not in COMBINER_KINDS:
+            combiner = COMBINER_TRIVIAL
+        binding = data.get("formula_binding")
+        invert_mode = data.get("formula_invert_mode")
         return cls(
             id=str(data["id"]),
             name=str(data["name"]),
             description=str(data.get("description", "")),
             attachment_ids=[str(x) for x in data.get("attachment_ids", [])],
+            is_inverted=bool(data.get("is_inverted", False)),
+            interpreter=str(data.get("interpreter", "")),
+            combiner=combiner,
+            combiner_expr=str(data.get("combiner_expr", "")),
+            formula_binding=None if binding in (None, "") else str(binding),
+            formula_invert_mode=None if invert_mode in (None, "") else str(invert_mode),
         )
 
 
@@ -110,7 +144,9 @@ class Network:
     comparison_methods: dict[str, str] = field(default_factory=dict)
     # Judgments: {comparison_key: {viewpoint_id: payload}}
     judgments: dict[str, dict[str, Any]] = field(default_factory=dict)
-    # v1 host subnetwork polarity for formula synthesis (cost/risk-like when True).
+    # Python expression / ``def interpret(x):`` applied to the global priority vector.
+    interpreter: str = ""
+    # Legacy: polarity used to live on the child network. Kept for load migration only.
     is_inverted: bool = False
 
     def cluster(self, cluster_id: str) -> Cluster:
@@ -241,7 +277,7 @@ class Network:
             "connections": [c.to_dict() for c in self.connections],
             "comparison_methods": dict(self.comparison_methods),
             "judgments": dict(self.judgments),
-            "is_inverted": bool(self.is_inverted),
+            "interpreter": self.interpreter,
         }
 
     @classmethod
@@ -253,6 +289,8 @@ class Network:
             connections=[Connection.from_dict(c) for c in data.get("connections", [])],
             comparison_methods={str(k): str(v) for k, v in data.get("comparison_methods", {}).items()},
             judgments=dict(data.get("judgments", {})),
+            interpreter=str(data.get("interpreter", "")),
+            # Read for migration onto host nodes; no longer written.
             is_inverted=bool(data.get("is_inverted", False)),
         )
 

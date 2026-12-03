@@ -161,7 +161,7 @@ def cmd_create_subnet(args: argparse.Namespace) -> int:
         network_id=args.network,
     )
     api.save()
-    _print({"id": net.id, "name": net.name, "is_inverted": net.is_inverted})
+    _print({"id": net.id, "name": net.name})
     return 0
 
 
@@ -178,7 +178,78 @@ def cmd_set_subnet_inverted(args: argparse.Namespace) -> int:
         connection_id=args.connection,
     )
     api.save()
-    _print({"id": net.id, "name": net.name, "is_inverted": net.is_inverted})
+    host_inverted = False
+    if args.parent_node:
+        for n in api.decision.networks.values():
+            try:
+                _, node = n.find_node(args.parent_node)
+                host_inverted = bool(node.is_inverted)
+                break
+            except KeyError:
+                continue
+    _print({"id": net.id, "name": net.name, "host_is_inverted": host_inverted})
+    return 0
+
+
+def _parse_bool(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value).lower() in ("1", "true", "yes")
+
+
+def cmd_set_node_inverted(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    node = api.set_node_inverted(
+        args.node,
+        _parse_bool(args.inverted),
+        network_id=args.network,
+    )
+    api.save()
+    _print({"id": node.id, "name": node.name, "is_inverted": node.is_inverted})
+    return 0
+
+
+def cmd_set_node_interpreter(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    node = api.set_node_interpreter(
+        args.node,
+        args.interpreter,
+        network_id=args.network,
+    )
+    api.save()
+    _print({"id": node.id, "name": node.name, "interpreter": node.interpreter})
+    return 0
+
+
+def cmd_set_node_combiner(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    node = api.set_node_combiner(
+        args.node,
+        args.kind,
+        expr=args.expr or "",
+        binding=args.binding,
+        invert_mode=args.invert_mode,
+        network_id=args.network,
+    )
+    api.save()
+    _print(
+        {
+            "id": node.id,
+            "name": node.name,
+            "combiner": node.combiner,
+            "combiner_expr": node.combiner_expr,
+            "formula_binding": node.formula_binding,
+            "formula_invert_mode": node.formula_invert_mode,
+        }
+    )
+    return 0
+
+
+def cmd_set_network_interpreter(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    net = api.set_network_interpreter(args.interpreter, network_id=args.network)
+    api.save()
+    _print({"id": net.id, "name": net.name, "interpreter": net.interpreter})
     return 0
 
 
@@ -487,6 +558,7 @@ def cmd_add_synthesizer(args: argparse.Namespace) -> int:
         formula_expr=args.formula_expr or "",
         formula_binding=args.formula_binding,
         formula_invert_mode=args.formula_invert_mode,
+        use_structures=_parse_bool(args.use_structures),
     )
     api.save()
     _print(syn.to_dict())
@@ -510,6 +582,8 @@ def cmd_update_synthesizer(args: argparse.Namespace) -> int:
         kwargs["formula_binding"] = args.formula_binding
     if args.formula_invert_mode is not None:
         kwargs["formula_invert_mode"] = args.formula_invert_mode
+    if getattr(args, "use_structures", None) is not None:
+        kwargs["use_structures"] = _parse_bool(args.use_structures)
     if args.view_points is not None:
         resolved: list[str] = []
         for token in args.view_points:
@@ -742,11 +816,41 @@ def build_parser() -> argparse.ArgumentParser:
     inv.add_argument(
         "inverted",
         choices=["true", "false"],
-        help="Whether the child subnetwork is inverted in v1 formulas",
+        help="Whether the host node is inverted (legacy alias for set-node-inverted)",
     )
     inv.add_argument("--parent-node")
     inv.add_argument("--connection")
     inv.set_defaults(func=cmd_set_subnet_inverted)
+
+    ninv = sub.add_parser("set-node-inverted")
+    ninv.add_argument("path")
+    ninv.add_argument("node", help="Node id")
+    ninv.add_argument("inverted", choices=["true", "false"])
+    ninv.add_argument("--network")
+    ninv.set_defaults(func=cmd_set_node_inverted)
+
+    nint = sub.add_parser("set-node-interpreter")
+    nint.add_argument("path")
+    nint.add_argument("node", help="Node id")
+    nint.add_argument("interpreter", help="Python expression or def interpret(x): block")
+    nint.add_argument("--network")
+    nint.set_defaults(func=cmd_set_node_interpreter)
+
+    ncomb = sub.add_parser("set-node-combiner")
+    ncomb.add_argument("path")
+    ncomb.add_argument("node", help="Node id")
+    ncomb.add_argument("kind", choices=["trivial", "multiplicative", "custom"])
+    ncomb.add_argument("--expr", default="", help="Custom combiner expression or def combine(...)")
+    ncomb.add_argument("--binding", choices=["multiply", "power", "raw"])
+    ncomb.add_argument("--invert-mode", choices=["normal", "probabilistic"])
+    ncomb.add_argument("--network")
+    ncomb.set_defaults(func=cmd_set_node_combiner)
+
+    neti = sub.add_parser("set-network-interpreter")
+    neti.add_argument("path")
+    neti.add_argument("interpreter", help="Python expression or def interpret(x): block")
+    neti.add_argument("--network")
+    neti.set_defaults(func=cmd_set_network_interpreter)
 
     sm = sub.add_parser("set-method")
     sm.add_argument("path")
@@ -857,6 +961,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["normal", "probabilistic"],
         help="How inverted host subnets transform scores before weighting",
     )
+    asyn.add_argument(
+        "--use-structures",
+        default="true",
+        choices=["true", "false"],
+        help="Whether interpreters and combiners affect this synthesizer",
+    )
     asyn.set_defaults(func=cmd_add_synthesizer)
 
     usyn = sub.add_parser("update-synthesizer")
@@ -886,6 +996,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--formula-invert-mode",
         choices=["normal", "probabilistic"],
         help="How inverted host subnets transform scores before weighting",
+    )
+    usyn.add_argument(
+        "--use-structures",
+        choices=["true", "false"],
+        help="Whether interpreters and combiners affect this synthesizer",
     )
     usyn.set_defaults(func=cmd_update_synthesizer)
 

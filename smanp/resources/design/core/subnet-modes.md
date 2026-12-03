@@ -5,7 +5,7 @@
 | Familiarity | Classic SuperDecisions / literature; Car Purchase BCR | Newer SMAnp default for new models; less published pedagogy |
 | Attachment | Child under a **host node** | Child on a **node→cluster connection** |
 | Alternatives | Leaf-only on v1 control nets | Per-connection semantics |
-| Formulas / invert | Host invert + formula synthesizer | Document limits; formula path is v1-oriented today |
+| Formulas / invert | Host invert + formula synthesizer | Inversion in the limit matrix; interpreters and combiners; child feeds replace connection locals |
 | Generality | Cannot express some nested feedback | **More general** — e.g. **feedback of subnetworks** v1 cannot represent |
 
 ## Defaults

@@ -29,13 +29,19 @@ Named perspectives for judgments. Synthesizers can weight or select them.
 ## Subnetworks
 
 - **v1:** child network under a **host node**; host may be inverted (red) for formulas.
-- **v2:** child network on a **node→cluster connection**; more general (e.g. feedback among subnets). Product feature; classic SuperDecisions pedagogy is node-hosted.
+- **v2:** child network on a **node→cluster connection**; more general (e.g. feedback among subnets). Child globals replace that connection's local priorities. Inversion participates in the limit-matrix step.
 
-See `subnet-modes.md` and `docs/v1-formula-synthesis.md`.
+See `subnet-modes.md`, `docs/v1-formula-synthesis.md`, and `docs/new_anp_structures.md`.
+
+## Interpreters and combiners
+
+- **Interpreter:** Python activation on a node's column, or on the network's global priority vector (with matrix context).
+- **Combiner:** how a node combines its inputs (trivial matrix multiply, multiplicative, or custom).
+- Defined on the model; each synthesizer can set `use_structures=false` to ignore them.
 
 ## Synthesizers
 
-Named synthesis recipes (combine view points, limit method, optional v1 formula). Standard is locked.
+Named synthesis recipes (combine view points, limit method, optional v1 formula, `use_structures`). Standard is locked.
 
 ## Judgments / local priority
 

@@ -213,8 +213,11 @@ def test_is_inverted_and_invert_mode_round_trip(tmp_path: Path) -> None:
     api.save(path)
     api2 = DecisionAPI()
     api2.open(path)
+    _, loaded_host = api2.decision.root.find_node(host.id)
+    assert loaded_host.is_inverted is True
+    # Legacy Network.is_inverted is no longer written.
     loaded_child = api2.decision.network(child.id)
-    assert loaded_child.is_inverted is True
+    assert loaded_child.is_inverted is False
     loaded = api2.decision.synthesizer(syn.id)
     assert loaded.formula_invert_mode == INVERT_PROBABILISTIC
     assert loaded.formula_binding == BINDING_MULTIPLY

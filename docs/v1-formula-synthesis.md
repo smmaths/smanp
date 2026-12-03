@@ -6,7 +6,7 @@ How Saint Martin ANP combines leaf subnetwork alternative scores under **v1** mo
 
 | Concept | Where it lives | Default |
 | --- | --- | --- |
-| Subnetwork polarity | Child `Network.is_inverted` | `false` |
+| Host polarity | Host `Node.is_inverted` (migrated from legacy child `Network.is_inverted`) | `false` |
 | Invert style | Synthesizer `formula_invert_mode` | `normal` |
 | Weight application | Synthesizer `formula_binding` | `multiply` |
 | Combine shape | Synthesizer `formula_kind` | `none` |
@@ -38,13 +38,14 @@ For each host, start from the leaf alternative `score` and host weight `w` (norm
 - **multiplicative:** `Π` bound host values, then normalize.
 - **custom:** evaluate `formula_expr` over bound host identifiers, then shift-normalize if needed.
 
-Additive / multiplicative always use multiply / power binding semantics respectively for the weight step; custom uses `formula_binding`. Invert mode applies whenever a host’s child network has `is_inverted`.
+Additive / multiplicative always use multiply / power binding semantics respectively for the weight step; custom uses `formula_binding`. Invert mode applies whenever a host node has `is_inverted`.
 
 ## Structure UX
 
 - Filled green badge: subnet present, not inverted.
 - Filled red badge: subnet present, inverted (cost/risk-like in formulas).
 - Empty badge: no subnet.
+- Subtle red outline: inverted node with no subnetwork.
 - Toggle via host context menu: **Mark inverted** / **Mark not inverted**.
 
 ## Synthesis UX
@@ -52,3 +53,7 @@ Additive / multiplicative always use multiply / power binding semantics respecti
 - **Invert mode** (`Normal` / `Probabilistic`) on non-Standard synthesizers in v1.
 - Custom expression field only when kind is custom.
 - Weight binding control for custom (and implied for additive/multiplicative).
+
+## Interpreters and combiners
+
+See `docs/new_anp_structures.md`. Node interpreters, combiners, and network interpreters are available in any network; inversion inside the limit matrix applies in **v2**. Each synthesizer has `use_structures` to turn them off for Compare baselines.

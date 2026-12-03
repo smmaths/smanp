@@ -48,7 +48,14 @@ from smanp.reports.templates import (
     template_by_id,
 )
 from smanp.model.ids import new_id
-from smanp.model.network import ALTERNATIVES_CLUSTER, Cluster, Connection, Network, Node
+from smanp.model.network import (
+    ALTERNATIVES_CLUSTER,
+    COMBINER_KINDS,
+    Cluster,
+    Connection,
+    Network,
+    Node,
+)
 from smanp.storage.package import load_package, save_package
 from smanp.synthesis import compare_synthesizers, run_synthesizer
 from smanp.synthesis.formula import FormulaError, combine_subnet_scores
@@ -70,10 +77,20 @@ class PreparedSynthesisSession:
 
     key: tuple[Any, ...] = ()
     prepared_by_net: dict[str, PreparedNetwork] = field(default_factory=dict)
+    # Cache: (child_net_id, view_point_id) -> globals by name (for v2 feed).
+    v2_child_globals: dict[tuple[str, str], dict[str, float]] = field(default_factory=dict)
+    # Scratch overrides while resolving v2 feedback fixed points.
+    v2_feed_overrides: dict[tuple[str, str], dict[str, float]] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    resolving_v2_feeds: bool = False
 
     def clear(self) -> None:
         self.key = ()
         self.prepared_by_net.clear()
+        self.v2_child_globals.clear()
+        self.v2_feed_overrides.clear()
+        self.warnings.clear()
+        self.resolving_v2_feeds = False
 
 
 class DecisionAPI:
@@ -747,12 +764,92 @@ class DecisionAPI:
         parent_node_id: str | None = None,
         connection_id: str | None = None,
     ) -> Network:
-        """Set is_inverted on the child network of a v1 host (or v2 connection)."""
-        child = self.open_subnetwork(parent_node_id=parent_node_id, connection_id=connection_id)
-        if child is None:
-            raise ValueError("No subnetwork found for the given host/connection")
-        child.is_inverted = bool(inverted)
-        return child
+        """Set inversion on the host node of a v1/v2 subnetwork (legacy wrapper)."""
+        if parent_node_id:
+            self.set_node_inverted(parent_node_id, inverted)
+            child = self.open_subnetwork(parent_node_id=parent_node_id, connection_id=connection_id)
+            if child is None:
+                raise ValueError("No subnetwork found for the given host/connection")
+            return child
+        if connection_id:
+            # Invert the source node of the connection.
+            for net in self.decision.networks.values():
+                try:
+                    conn = net.connection(connection_id)
+                except KeyError:
+                    continue
+                self.set_node_inverted(conn.source_node_id, inverted, network_id=net.id)
+                child = self.open_subnetwork(connection_id=connection_id)
+                if child is None:
+                    raise ValueError("No subnetwork found for the given host/connection")
+                return child
+        raise ValueError("No subnetwork found for the given host/connection")
+
+    def set_node_inverted(
+        self,
+        node_id: str,
+        inverted: bool,
+        *,
+        network_id: str | None = None,
+    ) -> Node:
+        net = self._net(network_id)
+        _, node = net.find_node(node_id)
+        node.is_inverted = bool(inverted)
+        self._touch_model()
+        return node
+
+    def set_node_interpreter(
+        self,
+        node_id: str,
+        interpreter: str,
+        *,
+        network_id: str | None = None,
+    ) -> Node:
+        net = self._net(network_id)
+        _, node = net.find_node(node_id)
+        node.interpreter = str(interpreter or "")
+        self._touch_model()
+        return node
+
+    def set_node_combiner(
+        self,
+        node_id: str,
+        kind: str,
+        *,
+        expr: str = "",
+        binding: str | None = None,
+        invert_mode: str | None = None,
+        network_id: str | None = None,
+    ) -> Node:
+        if kind not in COMBINER_KINDS:
+            raise ValueError(f"Unknown combiner kind: {kind}")
+        if binding is not None and binding not in FORMULA_BINDINGS:
+            raise ValueError(f"Unknown formula binding: {binding}")
+        if invert_mode is not None and invert_mode not in FORMULA_INVERT_MODES:
+            raise ValueError(f"Unknown formula invert mode: {invert_mode}")
+        net = self._net(network_id)
+        _, node = net.find_node(node_id)
+        node.combiner = kind
+        node.combiner_expr = str(expr or "")
+        node.formula_binding = binding
+        node.formula_invert_mode = invert_mode
+        self._touch_model()
+        return node
+
+    def set_network_interpreter(
+        self,
+        interpreter: str,
+        *,
+        network_id: str | None = None,
+    ) -> Network:
+        net = self._net(network_id)
+        net.interpreter = str(interpreter or "")
+        self._touch_model()
+        return net
+
+    def set_helper_code(self, code: str) -> None:
+        self.decision.helper_code = str(code or "")
+        self._touch_model()
 
     # --- documents / attachments ---
 
@@ -1033,6 +1130,7 @@ class DecisionAPI:
         formula_expr: str = "",
         formula_binding: str = BINDING_MULTIPLY,
         formula_invert_mode: str = INVERT_NORMAL,
+        use_structures: bool = True,
     ) -> Synthesizer:
         self.decision.ensure_unique_synthesizer_name(name)
         if combine not in COMBINE_ORDERS:
@@ -1067,6 +1165,7 @@ class DecisionAPI:
             formula_expr=formula_expr,
             formula_binding=formula_binding,
             formula_invert_mode=formula_invert_mode,
+            use_structures=bool(use_structures),
         )
         self.decision.synthesizers.append(syn)
         self._touch_model()
@@ -1085,6 +1184,7 @@ class DecisionAPI:
         formula_expr: str | None = None,
         formula_binding: str | None = None,
         formula_invert_mode: str | None = None,
+        use_structures: bool | None = None,
     ) -> Synthesizer:
         syn = self._resolve_synthesizer(synthesizer_id)
         if name is not None:
@@ -1138,6 +1238,8 @@ class DecisionAPI:
             if formula_invert_mode not in FORMULA_INVERT_MODES:
                 raise ValueError(f"Unknown formula invert mode: {formula_invert_mode}")
             syn.formula_invert_mode = formula_invert_mode
+        if use_structures is not None:
+            syn.use_structures = bool(use_structures)
         self._touch_model()
         return syn
 
@@ -1195,6 +1297,7 @@ class DecisionAPI:
         return (
             self.decision.model_changed_at,
             self.decision.subnetwork_mode,
+            self.decision.helper_code,
             syn.id,
             syn.combine,
             syn.limit_method,
@@ -1202,6 +1305,7 @@ class DecisionAPI:
             syn.formula_expr,
             syn.formula_binding,
             syn.formula_invert_mode,
+            syn.use_structures,
             tuple(vps),
         )
 
@@ -1232,16 +1336,283 @@ class DecisionAPI:
             existing is not None
             and existing.view_point_ids == vps
             and existing.limit_method == syn.limit_method
+            and existing.use_structures == syn.use_structures
+            and existing.v2_mode == (self.decision.subnetwork_mode == "v2")
+            and existing.network_interpreter == (
+                net.interpreter if syn.use_structures else ""
+            )
+            and existing.helper_code == self.decision.helper_code
         ):
             return existing
+        # Resolve v2 child feeds before building matrices.
+        if (
+            self.decision.subnetwork_mode == "v2"
+            and self.decision.v2_subnetworks
+            and not session.resolving_v2_feeds
+        ):
+            self._resolve_v2_feeds(session, syn, vps)
         prepared = prepare_network_synthesis(
             net=net,
             view_point_ids=vps,
-            local_priority=self._local_priority_fn(net.id),
+            local_priority=self._local_priority_fn(net.id, session=session, syn=syn),
             limit_method=syn.limit_method,
+            network_interpreter=net.interpreter if syn.use_structures else "",
+            helper_code=self.decision.helper_code,
+            v2_mode=self.decision.subnetwork_mode == "v2",
+            use_structures=bool(syn.use_structures),
+            default_binding=syn.formula_binding,
+            default_invert_mode=syn.formula_invert_mode,
         )
+        for w in prepared.warnings:
+            if w not in session.warnings:
+                session.warnings.append(w)
         session.prepared_by_net[net.id] = prepared
         return prepared
+
+    def _v2_parent_of_child(self) -> dict[str, tuple[str, str]]:
+        """child_net_id -> (parent_net_id, connection_id)."""
+        out: dict[str, tuple[str, str]] = {}
+        for parent in self.decision.networks.values():
+            for conn in parent.connections:
+                child_id = self.decision.v2_subnetworks.get(conn.id)
+                if child_id:
+                    out[child_id] = (parent.id, conn.id)
+        return out
+
+    def _v2_adjacency(self) -> dict[str, set[str]]:
+        """Directed edges parent_net -> child_net via v2 attachments."""
+        edges: dict[str, set[str]] = {nid: set() for nid in self.decision.networks}
+        for parent in self.decision.networks.values():
+            for conn in parent.connections:
+                child_id = self.decision.v2_subnetworks.get(conn.id)
+                if child_id and child_id in edges:
+                    edges[parent.id].add(child_id)
+        return edges
+
+    def _strongly_connected_components(self, edges: dict[str, set[str]]) -> list[list[str]]:
+        """Tarjan SCC; returns components in reverse topological order of the condensation."""
+        index = 0
+        stack: list[str] = []
+        on_stack: set[str] = set()
+        indices: dict[str, int] = {}
+        lowlink: dict[str, int] = {}
+        components: list[list[str]] = []
+
+        def strongconnect(v: str) -> None:
+            nonlocal index
+            indices[v] = index
+            lowlink[v] = index
+            index += 1
+            stack.append(v)
+            on_stack.add(v)
+            for w in edges.get(v, ()):
+                if w not in indices:
+                    strongconnect(w)
+                    lowlink[v] = min(lowlink[v], lowlink[w])
+                elif w in on_stack:
+                    lowlink[v] = min(lowlink[v], indices[w])
+            if lowlink[v] == indices[v]:
+                comp: list[str] = []
+                while True:
+                    w = stack.pop()
+                    on_stack.discard(w)
+                    comp.append(w)
+                    if w == v:
+                        break
+                components.append(comp)
+
+        for v in edges:
+            if v not in indices:
+                strongconnect(v)
+        return components
+
+    def _child_globals_for_connection(
+        self,
+        parent: Network,
+        conn: Connection,
+        child: Network,
+        syn: Synthesizer,
+        vp: str,
+        session: PreparedSynthesisSession,
+    ) -> dict[str, float]:
+        """Globals of child nodes matching the destination cluster, renormalized."""
+        cache_key = (child.id, vp)
+        if cache_key in session.v2_feed_overrides:
+            globals_by_name = session.v2_feed_overrides[cache_key]
+        elif cache_key in session.v2_child_globals:
+            globals_by_name = session.v2_child_globals[cache_key]
+        else:
+            # Synthesize the child for this single view point (no nested resolve).
+            solo = replace(syn, view_point_ids=[vp], locked=False)
+            session.prepared_by_net.pop(child.id, None)
+            prepared = prepare_network_synthesis(
+                net=child,
+                view_point_ids=[vp],
+                local_priority=self._local_priority_fn(
+                    child.id, session=session, syn=syn
+                ),
+                limit_method=syn.limit_method,
+                network_interpreter=child.interpreter if syn.use_structures else "",
+                helper_code=self.decision.helper_code,
+                v2_mode=self.decision.subnetwork_mode == "v2",
+                use_structures=bool(syn.use_structures),
+                default_binding=syn.formula_binding,
+                default_invert_mode=syn.formula_invert_mode,
+            )
+            weight_map = {vp: 1.0}
+            globals_by_name = evaluate_globals(
+                prepared, weight_map, self._combine_order(solo)
+            )
+            session.v2_child_globals[cache_key] = globals_by_name
+
+        dest = parent.cluster(conn.dest_cluster_id)
+        scores = {
+            node.name: float(globals_by_name.get(node.name, 0.0))
+            for node in dest.nodes
+            if node.id in conn.dest_node_ids
+        }
+        total = sum(max(0.0, v) for v in scores.values())
+        if total <= 0:
+            n = len(scores)
+            return {k: (1.0 / n if n else 0.0) for k in scores}
+        return {k: max(0.0, v) / total for k, v in scores.items()}
+
+    def _resolve_v2_feeds(
+        self,
+        session: PreparedSynthesisSession,
+        syn: Synthesizer,
+        vps: list[str],
+        *,
+        tol: float = 1e-9,
+        max_rounds: int = 50,
+    ) -> None:
+        """Bottom-up / fixed-point resolution of v2 child globals per view point."""
+        if session.resolving_v2_feeds:
+            return
+        session.resolving_v2_feeds = True
+        try:
+            self._resolve_v2_feeds_inner(
+                session, syn, vps, tol=tol, max_rounds=max_rounds
+            )
+        finally:
+            session.resolving_v2_feeds = False
+
+    def _resolve_v2_feeds_inner(
+        self,
+        session: PreparedSynthesisSession,
+        syn: Synthesizer,
+        vps: list[str],
+        *,
+        tol: float = 1e-9,
+        max_rounds: int = 50,
+    ) -> None:
+        edges = self._v2_adjacency()
+        components = self._strongly_connected_components(edges)
+        # Components come in reverse topo of condensation; reverse so leaves first.
+        for comp in reversed(components):
+            child_nets = [
+                nid
+                for nid in comp
+                if any(
+                    self.decision.v2_subnetworks.get(c.id) == nid
+                    for p in self.decision.networks.values()
+                    for c in p.connections
+                )
+            ]
+            if not child_nets:
+                continue
+            if len(comp) == 1 and not any(
+                self.decision.v2_subnetworks.get(c.id) in edges.get(comp[0], set())
+                for p in self.decision.networks.values()
+                for c in p.connections
+                if p.id == comp[0]
+            ):
+                # Acyclic singleton: synthesize once per vp.
+                for nid in child_nets:
+                    child = self.decision.network(nid)
+                    for vp in vps:
+                        key = (nid, vp)
+                        if key in session.v2_child_globals:
+                            continue
+                        solo = replace(syn, view_point_ids=[vp], locked=False)
+                        # Clear prepared cache for this child so feeds from deeper
+                        # children are picked up.
+                        session.prepared_by_net.pop(nid, None)
+                        prepared = prepare_network_synthesis(
+                            net=child,
+                            view_point_ids=[vp],
+                            local_priority=self._local_priority_fn(
+                                nid, session=session, syn=syn
+                            ),
+                            limit_method=syn.limit_method,
+                            network_interpreter=(
+                                child.interpreter if syn.use_structures else ""
+                            ),
+                            helper_code=self.decision.helper_code,
+                            v2_mode=True,
+                            use_structures=bool(syn.use_structures),
+                            default_binding=syn.formula_binding,
+                            default_invert_mode=syn.formula_invert_mode,
+                        )
+                        session.v2_child_globals[key] = evaluate_globals(
+                            prepared, {vp: 1.0}, self._combine_order(solo)
+                        )
+                continue
+
+            # Feedback cycle: fixed-point iteration.
+            for vp in vps:
+                for nid in child_nets:
+                    session.v2_feed_overrides.pop((nid, vp), None)
+                    session.v2_child_globals.pop((nid, vp), None)
+                converged = False
+                for _round in range(max_rounds):
+                    new_globals: dict[str, dict[str, float]] = {}
+                    for nid in child_nets:
+                        child = self.decision.network(nid)
+                        session.prepared_by_net.pop(nid, None)
+                        solo = replace(syn, view_point_ids=[vp], locked=False)
+                        prepared = prepare_network_synthesis(
+                            net=child,
+                            view_point_ids=[vp],
+                            local_priority=self._local_priority_fn(
+                                nid, session=session, syn=syn
+                            ),
+                            limit_method=syn.limit_method,
+                            network_interpreter=(
+                                child.interpreter if syn.use_structures else ""
+                            ),
+                            helper_code=self.decision.helper_code,
+                            v2_mode=True,
+                            use_structures=bool(syn.use_structures),
+                            default_binding=syn.formula_binding,
+                            default_invert_mode=syn.formula_invert_mode,
+                        )
+                        new_globals[nid] = evaluate_globals(
+                            prepared, {vp: 1.0}, self._combine_order(solo)
+                        )
+                    # Check convergence.
+                    max_delta = 0.0
+                    for nid, g in new_globals.items():
+                        prev = session.v2_feed_overrides.get((nid, vp), {})
+                        keys = set(prev) | set(g)
+                        for k in keys:
+                            max_delta = max(
+                                max_delta, abs(float(g.get(k, 0.0)) - float(prev.get(k, 0.0)))
+                            )
+                        session.v2_feed_overrides[(nid, vp)] = g
+                        session.v2_child_globals[(nid, vp)] = g
+                    if max_delta <= tol:
+                        converged = True
+                        break
+                if not converged:
+                    msg = (
+                        "v2 subnetwork feedback did not converge within "
+                        f"{max_rounds} rounds."
+                    )
+                    if msg not in session.warnings:
+                        session.warnings.append(msg)
+                for nid in child_nets:
+                    session.v2_feed_overrides.pop((nid, vp), None)
 
     def _combine_order(self, syn: Synthesizer) -> str:
         if syn.combine in (COMBINE_AVERAGE_THEN_LIMIT, COMBINE_LIMIT_THEN_AVERAGE):
@@ -1272,20 +1643,82 @@ class DecisionAPI:
             )
 
         prepared = self._prepared_for_network(session, self.decision.root, syn, vp_ids)
-        return run_synthesizer(
+        result = run_synthesizer(
             net=self.decision.root,
             synthesizer=syn,
             view_point_ids=vp_ids,
-            local_priority=self._local_priority_fn(self.decision.root.id),
+            local_priority=self._local_priority_fn(
+                self.decision.root.id, session=session, syn=syn
+            ),
             include_networks=include_networks,
             prepared=prepared,
         )
+        for w in session.warnings:
+            if w not in result.get("warnings", []):
+                result.setdefault("warnings", []).append(w)
+        return result
 
-    def _local_priority_fn(self, network_id: str):
+    def _local_priority_fn(
+        self,
+        network_id: str,
+        *,
+        session: PreparedSynthesisSession | None = None,
+        syn: Synthesizer | None = None,
+    ):
         def _local(comparison_key: str, view_point_id: str | None) -> dict[str, float]:
+            if (
+                session is not None
+                and syn is not None
+                and self.decision.subnetwork_mode == "v2"
+                and comparison_key.startswith("nc:")
+                and view_point_id
+            ):
+                fed = self._v2_feed_for_key(
+                    network_id, comparison_key, view_point_id, session, syn
+                )
+                if fed is not None:
+                    return fed
             return self.local_priority(comparison_key, view_point_id, network_id=network_id)
 
         return _local
+
+    def _v2_feed_for_key(
+        self,
+        network_id: str,
+        comparison_key: str,
+        view_point_id: str,
+        session: PreparedSynthesisSession,
+        syn: Synthesizer,
+    ) -> dict[str, float] | None:
+        """If this nc: key has a v2 child, return dest-cluster globals from the child."""
+        net = self.decision.network(network_id)
+        # comparison_key = nc:{source_node_id}->{dest_cluster_id}
+        try:
+            body = comparison_key[3:]
+            source_node_id, dest_cluster_id = body.split("->", 1)
+        except ValueError:
+            return None
+        conn = net.connection_for(source_node_id, dest_cluster_id)
+        if conn is None:
+            return None
+        child_id = self.decision.v2_subnetworks.get(conn.id)
+        if not child_id:
+            return None
+        child = self.decision.network(child_id)
+        # Map destination node names -> ids for local_priority return shape.
+        name_scores = self._child_globals_for_connection(
+            net, conn, child, syn, view_point_id, session
+        )
+        # local_priority returns id -> weight for dest nodes.
+        out: dict[str, float] = {}
+        dest = net.cluster(dest_cluster_id)
+        for node in dest.nodes:
+            if node.id in conn.dest_node_ids and node.name in name_scores:
+                out[node.id] = name_scores[node.name]
+        total = sum(out.values())
+        if total > 0:
+            out = {k: v / total for k, v in out.items()}
+        return out
 
     def _network_global_by_name(
         self,
@@ -1419,7 +1852,7 @@ class DecisionAPI:
                 child, syn, vp_ids, session=session
             )
             alt_scores[host.name] = scores
-            host_inverted[host.name] = bool(child.is_inverted)
+            host_inverted[host.name] = bool(host.is_inverted)
             if not alt_names:
                 alt_names = list(scores.keys())
             else:
