@@ -1,5 +1,6 @@
-# Build a portable Windows zip with bundled CPython, UI .bat, CLI .cmd wrappers, and examples.
-# Requires: Windows, PowerShell 5+, curl (or Invoke-WebRequest), tar.
+# Build a portable Windows zip and unsigned MSI with bundled CPython, UI .bat,
+# CLI .cmd wrappers, and examples.
+# Requires: Windows, PowerShell 5+, tar; WiX v5 (`wix`) for the MSI step.
 $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -64,15 +65,19 @@ $Url = "$BaseUrl/$Tag/$Name"
 
 $OutDir = Join-Path $Root "dist"
 $Cache = if ($env:SMANP_PBS_CACHE) { $env:SMANP_PBS_CACHE } else { Join-Path $OutDir "cache/python-standalone" }
-$Stage = Join-Path ([System.IO.Path]::GetTempPath()) ("smanp-win-" + [guid]::NewGuid().ToString("N"))
 $FolderName = "Saint-Martin-ANP-$Version-windows-x64"
-$StageRoot = Join-Path $Stage $FolderName
+$StageParent = Join-Path $OutDir "stage"
+$StageRoot = Join-Path $StageParent $FolderName
 $Runtime = Join-Path $StageRoot "runtime"
 $ZipName = "smanp-$Version-windows-x64.zip"
 $Archive = Join-Path $Cache $Name
 $IconSrc = Get-SmanpIconSrc
+$KeepStage = -not [string]::IsNullOrWhiteSpace($env:SMANP_KEEP_STAGE)
 
 try {
+    if (Test-Path $StageRoot) {
+        Remove-Item -Recurse -Force $StageRoot
+    }
     New-Item -ItemType Directory -Force -Path $Cache, $Runtime, (Join-Path $StageRoot "bin"), (Join-Path $StageRoot "examples"), $OutDir | Out-Null
 
     if (-not (Test-Path $Archive)) {
@@ -84,12 +89,16 @@ try {
         Write-Host "Using cached $Archive"
     }
 
-    $Extract = Join-Path $Stage "py-extract"
+    $Extract = Join-Path $StageParent "py-extract-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Force -Path $Extract | Out-Null
-    tar -xzf $Archive -C $Extract
-    $PyDir = Join-Path $Extract "python"
-    if (-not (Test-Path $PyDir)) { throw "Unexpected archive layout: missing python/" }
-    Copy-Item -Path (Join-Path $PyDir "*") -Destination $Runtime -Recurse -Force
+    try {
+        tar -xzf $Archive -C $Extract
+        $PyDir = Join-Path $Extract "python"
+        if (-not (Test-Path $PyDir)) { throw "Unexpected archive layout: missing python/" }
+        Copy-Item -Path (Join-Path $PyDir "*") -Destination $Runtime -Recurse -Force
+    } finally {
+        if (Test-Path $Extract) { Remove-Item -Recurse -Force $Extract -ErrorAction SilentlyContinue }
+    }
 
     $Python = Join-Path $Runtime "python.exe"
     if (-not (Test-Path $Python)) { throw "python.exe missing under runtime" }
@@ -107,10 +116,6 @@ try {
     # Drop caches (keep pip for rare repairs on portable trees — trim heavy ensurepip leftover only)
     Get-ChildItem -Path $Runtime -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue |
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-
-    $Pythonw = Join-Path $Runtime "pythonw.exe"
-    if (-not (Test-Path $Pythonw)) { $Pythonw = $Python }
-    $Scripts = Join-Path $Runtime "Scripts"
 
     # Double-click UI launcher (no console when pythonw exists)
     $Bat = Join-Path $StageRoot "Saint Martin ANP.bat"
@@ -158,7 +163,8 @@ Contents
 
 CLI on PATH
 -----------
-Add this folder's bin\ directory to PATH, then:
+The MSI installer adds bin\ to the system PATH automatically.
+For this portable zip, add this folder's bin\ directory to PATH, then:
   smanp --help
 
 This build is unsigned. Windows SmartScreen may warn on first run; choose More info → Run anyway if prompted.
@@ -173,7 +179,14 @@ This build is unsigned. Windows SmartScreen may warn on first run; choose More i
     # Smoke CLI via relocatable launcher
     & $Python -m smanp.cli.main --help | Out-Null
     Write-Host "Smoke: smanp --help OK"
+
+    # Unsigned MSI from the same stage
+    & (Join-Path $ScriptDir "build-windows-msi.ps1") -StageRoot $StageRoot -Version $Version -OutDir $OutDir
 }
 finally {
-    if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue }
+    if (-not $KeepStage -and (Test-Path $StageParent)) {
+        Remove-Item -Recurse -Force $StageParent -ErrorAction SilentlyContinue
+    } elseif ($KeepStage) {
+        Write-Host "Keeping stage (SMANP_KEEP_STAGE): $StageRoot"
+    }
 }

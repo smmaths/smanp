@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Unsigned WiX v5 installer for Saint Martin ANP.
+  Payload is harvested from bindpath Payload (the staged portable tree).
+  Assets (icon, license) come from bindpath Assets.
+  Version is injected as -d Version=x.y.z
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package
+      Name="Saint Martin ANP"
+      Manufacturer="Saint Martin Mathematics"
+      Version="$(var.Version)"
+      UpgradeCode="8f3a2c1d-5e6b-4a9f-b0c1-d2e3f4051627"
+      Scope="perMachine"
+      Language="1033">
+
+    <SummaryInformation
+        Description="Agentic Analytic Network Process — Saint Martin Mathematics"
+        Manufacturer="Saint Martin Mathematics" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="!(bindpath.Assets)\smanp.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://smmaths.com" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Saint Martin ANP" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Saint Martin ANP" />
+    </StandardDirectory>
+
+    <!-- Harvest the entire staged portable tree into INSTALLFOLDER. -->
+    <Feature Id="ProductFeature" Title="Saint Martin ANP" Level="1">
+      <Files Directory="INSTALLFOLDER" Include="!(bindpath.Payload)\**" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="BinPathEnv" />
+    </Feature>
+
+    <Component
+        Id="StartMenuShortcut"
+        Directory="ApplicationProgramsFolder"
+        Guid="b1c2d3e4-5f60-4789-a0b1-c2d3e4f50617">
+      <Shortcut
+          Id="AppStartMenuShortcut"
+          Name="Saint Martin ANP"
+          Description="Open Saint Martin ANP desktop UI"
+          Target="[INSTALLFOLDER]Saint Martin ANP.bat"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="AppIcon" />
+      <RemoveFolder Id="RemoveApplicationProgramsFolder" On="uninstall" />
+      <RegistryValue
+          Root="HKLM"
+          Key="Software\SaintMartinMathematics\SMAnp"
+          Name="StartMenuShortcut"
+          Type="integer"
+          Value="1"
+          KeyPath="yes" />
+    </Component>
+
+    <Component
+        Id="BinPathEnv"
+        Directory="INSTALLFOLDER"
+        Guid="c2d3e4f5-6071-489a-b0c1-d2e3f4051728">
+      <Environment
+          Id="SmanpBinPath"
+          Name="PATH"
+          Value="[INSTALLFOLDER]bin"
+          Permanent="no"
+          Part="last"
+          Action="set"
+          System="yes" />
+      <RegistryValue
+          Root="HKLM"
+          Key="Software\SaintMartinMathematics\SMAnp"
+          Name="BinPath"
+          Type="integer"
+          Value="1"
+          KeyPath="yes" />
+    </Component>
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="!(bindpath.Assets)\License.rtf" />
+  </Package>
+</Wix>

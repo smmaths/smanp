@@ -80,26 +80,57 @@ jobs:
   # Local: ./packaging/build-macos-app.sh on an Intel Mac.
 
   windows-x64:
-    name: Windows portable zip
+    name: Windows zip + MSI
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build zip
-        shell: pwsh
-        run: .\packaging\build-windows.ps1
+      - name: Setup .NET (WiX v5)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
 
-      - name: Smoke CLI
+      - name: Install WiX Toolset v5
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $env:Path = "$env:USERPROFILE\.dotnet\tools;$env:Path"
+          wix --version
+          wix extension add WixToolset.UI.wixext/5.0.2
+
+      - name: Build zip and MSI
+        shell: pwsh
+        run: |
+          $env:Path = "$env:USERPROFILE\.dotnet\tools;$env:Path"
+          .\packaging\build-windows.ps1
+
+      - name: Smoke portable zip CLI
         shell: pwsh
         run: |
           Expand-Archive -Path (Get-ChildItem dist\smanp-*-windows-x64.zip).FullName -DestinationPath smoke
           $root = Get-ChildItem smoke -Directory | Select-Object -First 1
           & "$($root.FullName)\bin\smanp.cmd" --help
 
+      - name: Smoke MSI silent install
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem dist\smanp-*-windows-x64.msi | Select-Object -First 1).FullName
+          if (-not $msi) { throw "No MSI artifact in dist/" }
+          Write-Host "Installing $msi"
+          $p = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/i", $msi, "/qn", "/norestart") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "msiexec install failed: $($p.ExitCode)" }
+          $cmd = Join-Path ${env:ProgramFiles} "Saint Martin ANP\bin\smanp.cmd"
+          if (-not (Test-Path $cmd)) { throw "Missing installed launcher: $cmd" }
+          & $cmd --help
+          $u = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", $msi, "/qn", "/norestart") -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "msiexec uninstall failed: $($u.ExitCode)" }
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: dist/smanp-*-windows-x64.zip
+          path: |
+            dist/smanp-*-windows-x64.zip
+            dist/smanp-*-windows-x64.msi
           if-no-files-found: error
 
   release:
@@ -133,7 +164,7 @@ jobs:
           fi
           # Prefer a single DMG for the release (first match).
           cp -v "${DMGS[0]}" release-assets/
-          find artifacts -type f \( -name '*.deb' -o -name '*.zip' \) -exec cp -v {} release-assets/ \;
+          find artifacts -type f \( -name '*.deb' -o -name '*.zip' -o -name '*.msi' \) -exec cp -v {} release-assets/ \;
           ls -la release-assets
 
       - name: Create GitHub Release
@@ -148,9 +179,10 @@ jobs:
             |---|---|
             | Linux | `smanp_*_*.deb` |
             | macOS Apple Silicon | `smanp-*-macos-arm64.dmg` |
-            | Windows | `smanp-*-windows-x64.zip` |
+            | Windows (recommended) | `smanp-*-windows-x64.msi` |
+            | Windows (portable) | `smanp-*-windows-x64.zip` |
 
-            macOS Intel CI builds are temporarily disabled (scarce `macos-13` runners). Build locally with `./packaging/build-macos-app.sh` on an Intel Mac.
+            macOS Intel CI builds are temporarily disabled. Build locally with `./packaging/build-macos-app.sh` on an Intel Mac.
 
             See the README **Install** section for Gatekeeper / SmartScreen notes and example model paths.
         env:

@@ -24,7 +24,8 @@ Release builds (GitHub Actions on tag `v*`) ship a **private bundled Python** wi
 |---|---|---|
 | Linux | `smanp_<ver>_<arch>.deb` | Examples at `/usr/share/smanp/examples/` |
 | macOS Apple Silicon | `smanp-<ver>-macos-arm64.dmg` | App + `examples/` + `bin/` |
-| Windows | `smanp-<ver>-windows-x64.zip` | Portable folder (no MSI) |
+| Windows | `smanp-<ver>-windows-x64.msi` | Recommended: Start Menu, system `PATH`, Apps & features uninstall |
+| Windows | `smanp-<ver>-windows-x64.zip` | Portable folder (no installer) |
 
 macOS Intel CI is temporarily disabled (GitHub `macos-13` runners stay queued). On an Intel Mac: `./packaging/build-macos-app.sh`.
 
@@ -55,13 +56,33 @@ conda deactivate 2>/dev/null || true
 
 Examples sit **next to** the `.app`, not inside the bundle. Local rebuild on a Mac: `./packaging/build-macos-app.sh`.
 
+### Windows (`.msi`, recommended)
+
+1. Run `smanp-<ver>-windows-x64.msi` (per-machine install under `Program Files\Saint Martin ANP`).
+2. Open **Saint Martin ANP** from the Start Menu, or run `smanp-ui` / `smanp --help` in a new terminal (`bin` is on the system `PATH`).
+3. Uninstall from **Settings → Apps**.
+
+This build is **unsigned** — SmartScreen may warn once; choose **More info → Run anyway** if prompted.
+
+Examples install under `Program Files\Saint Martin ANP\examples\`.
+
 ### Windows (portable zip)
 
 1. Unzip `smanp-<ver>-windows-x64.zip`.
 2. Double-click `Saint Martin ANP.bat` for the UI (SmartScreen may warn once on unsigned builds).
 3. Optional PATH for agents: add the folder’s `bin\` directory, then `smanp --help`.
 
-Examples are under `examples\` beside `runtime\`. Local rebuild: `powershell -File packaging\build-windows.ps1`.
+Examples are under `examples\` beside `runtime\`.
+
+Local rebuild (zip + MSI; requires [WiX Toolset v5](https://wixtoolset.org/) on `PATH`):
+
+```powershell
+dotnet tool install --global wix --version 5.0.2
+wix extension add WixToolset.UI.wixext/5.0.2
+powershell -File packaging\build-windows.ps1
+```
+
+Set `SMANP_KEEP_STAGE=1` to leave `dist\stage\` for debugging the MSI payload.
 
 CI workflow: [`.github/workflows/release.yml`](.github/workflows/release.yml) (`workflow_dispatch` or push tag `v*`). Push the GitHub remote when ready; the workflow is already in-tree.
 
