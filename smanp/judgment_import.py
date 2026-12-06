@@ -32,6 +32,50 @@ def _normalize_positive(weights: dict[str, float]) -> dict[str, float]:
     return {k: max(0.0, float(v)) / total for k, v in weights.items()}
 
 
+def merge_partial_vectors(vectors: list[dict[str, float]], keys: list[str]) -> dict[str, float]:
+    """One priority vector over ``keys`` from vectors that each cover a subset.
+
+    Each input is a vector renormalized over the keys it covers (e.g. one supermatrix
+    column's cluster weights, or one node's old per-node cluster weights). For every
+    pair of keys we average the log-ratio over the inputs that contain both, then
+    solve the resulting (possibly incomplete) ratio matrix. Exact when the inputs are
+    restrictions of one vector; a least-squares-style compromise otherwise.
+    Falls back to the plain average if the inputs do not link all ``keys``.
+    """
+    from smanp.methods.builtins import PairwiseMethod
+
+    clean = [
+        {k: float(v) for k, v in vec.items() if k in keys and float(v) > 0} for vec in vectors
+    ]
+    clean = [vec for vec in clean if vec]
+    if not clean:
+        return {}
+    covered = [k for k in keys if any(k in vec for vec in clean)]
+    if len(covered) == 1:
+        return {covered[0]: 1.0}
+    payload: dict[str, float] = {}
+    for i, a in enumerate(covered):
+        for b in covered[i + 1 :]:
+            logs = [np.log(vec[a] / vec[b]) for vec in clean if a in vec and b in vec]
+            if logs:
+                payload[f"{a}|{b}"] = float(np.exp(np.mean(logs)))
+    parent = {k: k for k in covered}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for pair in payload:
+        a, b = pair.split("|", 1)
+        parent[find(a)] = find(b)
+    if len({find(k) for k in covered}) > 1:
+        summed = {k: sum(vec.get(k, 0.0) for vec in clean) / len(clean) for k in covered}
+        return _normalize_positive(summed)
+    return PairwiseMethod().local_priority(payload, covered)
+
+
 def cluster_row_ranges(cluster_sizes: list[int]) -> list[range]:
     ranges: list[range] = []
     offset = 0
@@ -119,17 +163,22 @@ def extract_comparison_weights_from_supermatrix(
                 continue
             out[key] = _normalize_positive(weights)
         elif kind == "clusters":
-            source_node_id = cmp_["source_node_id"]
-            col = index[source_node_id]
-            # Per-node cluster weights = column block sums (scaled SM) / local masses.
-            dest_cluster_ids = cmp_.get("dest_cluster_ids") or []
-            raw: dict[str, float] = {}
-            for cid in dest_cluster_ids:
-                ci = cluster_index.get(cid)
-                if ci is None:
-                    continue
-                raw[cid] = float(abs(mat[list(ranges[ci]), col].sum()))
-            if sum(raw.values()) <= 0:
-                continue
-            out[key] = _normalize_positive(raw)
+            # One vector per source cluster: each node's column gives that cluster's
+            # weights renormalized over the clusters the node links into.
+            source_cluster_id = cmp_["source_cluster_id"]
+            dest_cluster_ids = [
+                cid for cid in (cmp_.get("dest_cluster_ids") or []) if cid in cluster_index
+            ]
+            source_rows = ranges[cluster_index[source_cluster_id]]
+            columns: list[dict[str, float]] = []
+            for col in source_rows:
+                raw = {
+                    cid: float(abs(mat[list(ranges[cluster_index[cid]]), col].sum()))
+                    for cid in dest_cluster_ids
+                }
+                if sum(raw.values()) > 0:
+                    columns.append(_normalize_positive(raw))
+            merged = merge_partial_vectors(columns, dest_cluster_ids)
+            if merged:
+                out[key] = merged
     return out

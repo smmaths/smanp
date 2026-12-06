@@ -56,17 +56,18 @@ def cmd_init(args: argparse.Namespace) -> int:
 def cmd_info(args: argparse.Namespace) -> int:
     api = _api(args.path)
     d = api.decision
-    _print(
-        {
-            "name": d.name,
-            "path": str(api.path),
-            "subnetwork_mode": d.subnetwork_mode,
-            "view_points": [vp.to_dict() for vp in d.view_points],
-            "clusters": [c.name for c in d.root.clusters],
-            "documents": [doc.to_dict() for doc in d.documents],
-            "attachments": [a.to_dict() for a in d.attachments],
-        }
-    )
+    out = {
+        "name": d.name,
+        "path": str(api.path),
+        "subnetwork_mode": d.subnetwork_mode,
+        "view_points": [vp.to_dict() for vp in d.view_points],
+        "clusters": [c.name for c in d.root.clusters],
+        "documents": [doc.to_dict() for doc in d.documents],
+        "attachments": [a.to_dict() for a in d.attachments],
+    }
+    if d.migration_notes:
+        out["migration_notes"] = list(d.migration_notes)
+    _print(out)
     return 0
 
 
@@ -721,6 +722,80 @@ def cmd_uninstall_agent_skill(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_set_survey(args: argparse.Namespace) -> int:
+    api = _api(args.path)
+    ask = False if args.exclude else True if args.include else None
+    entry = api.set_comparison_survey(
+        args.comparison,
+        prompt=args.prompt,
+        instructions=args.instructions,
+        help=args.help_text,
+        pair_question=args.pair_question,
+        pair_mode="" if args.pair_mode == "default" else args.pair_mode,
+        reference=args.reference,
+        ask=ask,
+        network_id=args.network,
+    )
+    api.save()
+    _print({"comparison": args.comparison, "survey": entry})
+    return 0
+
+
+def cmd_export_survey(args: argparse.Namespace) -> int:
+    from smanp.survey.html import render_html
+
+    api = _api(args.path)
+    intro = Path(args.intro_file).read_text(encoding="utf-8") if args.intro_file else args.intro
+    spec = api.build_survey(title=args.title, intro=intro, network_id=args.network)
+    html_path = Path(args.html) if args.html else None
+    spec_path = Path(args.spec) if args.spec else None
+    if html_path is None and spec_path is None:
+        html_path = Path(args.path).with_name(f"{Path(args.path).stem}-questionnaire.html")
+    written = []
+    if html_path is not None:
+        html_path.write_text(render_html(spec), encoding="utf-8")
+        written.append(str(html_path))
+    if spec_path is not None:
+        spec_path.write_text(json.dumps(spec, indent=2, ensure_ascii=False), encoding="utf-8")
+        written.append(str(spec_path))
+    _print(
+        {
+            "written": written,
+            "questions": len(spec["items"]),
+            "skipped": spec["skipped"],
+            "fingerprint": spec["model"]["fingerprint"],
+        }
+    )
+    return 0
+
+
+def cmd_import_responses(args: argparse.Namespace) -> int:
+    from smanp.survey import load_response
+
+    api = _api(args.path)
+    results = []
+    failures = 0
+    for file in args.responses:
+        try:
+            response = load_response(file)
+            result = api.import_survey_response(
+                response,
+                source=str(file),
+                on_conflict=args.on_conflict,
+                force=args.force,
+                dry_run=args.dry_run,
+                network_id=args.network,
+            )
+            results.append(result.to_dict())
+        except Exception as exc:  # noqa: BLE001 - report per file, keep going
+            failures += 1
+            results.append({"source": str(file), "error": str(exc)})
+    if not args.dry_run and any("error" not in r for r in results):
+        api.save()
+    _print(results)
+    return 1 if failures else 0
+
+
 def cmd_compare_synthesizers(args: argparse.Namespace) -> int:
     api = _api(args.path)
     ids = args.synthesizer or None
@@ -921,6 +996,77 @@ def build_parser() -> argparse.ArgumentParser:
     aa.add_argument("--title")
     aa.add_argument("--owner", default="model")
     aa.set_defaults(func=cmd_add_attachment)
+
+    ss = sub.add_parser(
+        "set-survey",
+        help="Override questionnaire wording or inclusion for one comparison",
+    )
+    ss.add_argument("path")
+    ss.add_argument("comparison", help="Comparison key from list-comparisons")
+    ss.add_argument(
+        "--prompt",
+        help="Question text; may use {source}, {dest}, {model}. Empty string clears.",
+    )
+    ss.add_argument("--instructions", help="How-to text under the question. Empty clears.")
+    ss.add_argument("--help-text", dest="help_text", help="Context shown above the question. Empty clears.")
+    ss.add_argument(
+        "--pair-question",
+        dest="pair_question",
+        help="Per-pair question for pairwise comparisons. Empty clears.",
+    )
+    ss.add_argument(
+        "--pair-mode",
+        dest="pair_mode",
+        choices=["full", "spanning_first", "default"],
+        help=(
+            "Pairwise comparisons: show every pair, or start with a spanning set. "
+            "'default' clears the override (spanning_first when there are more than 4 options)"
+        ),
+    )
+    ss.add_argument(
+        "--reference",
+        help="Default reference option (name or id) for a spanning set. Empty string clears.",
+    )
+    grp = ss.add_mutually_exclusive_group()
+    grp.add_argument("--exclude", action="store_true", help="Leave out of the questionnaire")
+    grp.add_argument("--include", action="store_true", help="Put back into the questionnaire")
+    ss.add_argument("--network")
+    ss.set_defaults(func=cmd_set_survey)
+
+    es = sub.add_parser(
+        "export-survey",
+        help="Write an offline HTML questionnaire (and/or JSON spec) for participants",
+    )
+    es.add_argument("path")
+    es.add_argument("--html", help="Output .html (default: <model>-questionnaire.html)")
+    es.add_argument("--spec", help="Also/instead write the renderer-neutral survey JSON")
+    es.add_argument("--title")
+    es.add_argument("--intro", help="Intro text shown on the first page")
+    es.add_argument("--intro-file", dest="intro_file", help="Read intro text from a file")
+    es.add_argument("--network")
+    es.set_defaults(func=cmd_export_survey)
+
+    ir = sub.add_parser(
+        "import-responses",
+        help="Import participant response files as viewpoints",
+    )
+    ir.add_argument("path")
+    ir.add_argument("responses", nargs="+", help="Response .json files from the questionnaire")
+    ir.add_argument(
+        "--on-conflict",
+        dest="on_conflict",
+        default="error",
+        choices=["error", "rename", "replace"],
+        help="When a viewpoint with the participant's name exists (default: error)",
+    )
+    ir.add_argument(
+        "--force",
+        action="store_true",
+        help="Import even if the model changed since the questionnaire was exported",
+    )
+    ir.add_argument("--dry-run", dest="dry_run", action="store_true")
+    ir.add_argument("--network")
+    ir.set_defaults(func=cmd_import_responses)
 
     methods = sub.add_parser("methods")
     methods.set_defaults(func=cmd_methods)

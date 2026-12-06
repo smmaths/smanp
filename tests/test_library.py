@@ -171,38 +171,86 @@ def test_local_priority_methods(method_id, payload_builder) -> None:
     assert method_id in {m.id for m in registry.list_methods()}
 
 
-def test_per_source_node_cluster_comparison_keys() -> None:
+def test_cluster_comparisons_are_with_respect_to_a_source_cluster() -> None:
     api = DecisionAPI()
     api.new("X")
     costs = api.add_cluster("Costs")
     benefits = api.add_cluster("Benefits")
     price = api.add_node(costs.id, "Price")
+    upkeep = api.add_node(costs.id, "Upkeep")
     quality = api.add_node(benefits.id, "Quality")
     a = api.add_alternative("Electric")
     b = api.add_alternative("Hybrid")
-    # Price → Alternatives and Benefits (needs cluster weights w.r.t. Price)
+    # Costs nodes link into Alternatives and Benefits (Upkeep only into Alternatives):
+    # one cluster comparison w.r.t. Costs over the union {Alternatives, Benefits}.
     api.connect(price.id, a.id)
     api.connect(price.id, b.id)
-    api.connect(quality.id, a.id)
     api.connect(price.id, quality.id)
+    api.connect(upkeep.id, a.id)
+    api.connect(quality.id, a.id)
 
     root = api.decision.root
     cluster_comps = [c for c in root.list_comparisons() if c["kind"] == "clusters"]
-    # Only Price has 2+ dest clusters; Quality has only Alternatives
-    assert {c["source_node_id"] for c in cluster_comps} == {price.id}
+    # Only Costs has 2+ destination clusters; Benefits feeds Alternatives only.
+    assert [c["source_cluster_id"] for c in cluster_comps] == [costs.id]
+    assert cluster_comps[0]["label"] == "Clusters w.r.t. Costs"
 
-    price_key = root.comparison_key_clusters(price.id)
-    assert price_key == f"clusters:{root.id}:{price.id}"
+    costs_key = root.comparison_key_clusters(costs.id)
+    assert costs_key == f"clusters:{root.id}:{costs.id}"
+    assert set(api.comparison_options(root.id, costs_key)) == {
+        root.alternatives_cluster().id,
+        benefits.id,
+    }
 
-    price_opts = api.comparison_options(root.id, price_key)
-    # Price links into Alternatives and Benefits (Costs has no self-links here)
-    assert set(price_opts) == {root.alternatives_cluster().id, benefits.id}
-
-    api.set_comparison_method(price_key, "simplified")
-    assert root.comparison_methods[price_key] == "simplified"
+    api.set_comparison_method(costs_key, "simplified")
+    assert root.comparison_methods[costs_key] == "simplified"
 
     with pytest.raises(KeyError):
         api.comparison_options(root.id, f"clusters:{root.id}")
+    with pytest.raises(KeyError):
+        api.comparison_options(root.id, f"clusters:{root.id}:{price.id}")  # a node, not a cluster
+
+
+def test_cluster_weights_renormalize_for_nodes_with_fewer_links() -> None:
+    from smanp.synthesis.engine import _column_cluster_weights, _scale_supermatrix, _build_unscaled, node_order
+
+    api = DecisionAPI()
+    api.new("X")
+    costs = api.add_cluster("Costs")
+    benefits = api.add_cluster("Benefits")
+    price = api.add_node(costs.id, "Price")
+    upkeep = api.add_node(costs.id, "Upkeep")
+    quality = api.add_node(benefits.id, "Quality")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    for src in (price.id, upkeep.id):
+        api.connect(src, a.id)
+        api.connect(src, b.id)
+    api.connect(price.id, quality.id)  # Upkeep does not link into Benefits
+    api.connect(quality.id, a.id)
+    api.connect(quality.id, b.id)
+    root = api.decision.root
+    alts = root.alternatives_cluster().id
+    vp = api.decision.view_points[0].id
+    key = root.comparison_key_clusters(costs.id)
+    api.set_comparison_method(key, "direct")
+    api.set_judgment(key, vp, {alts: 0.75, benefits.id: 0.25})
+
+    lp = lambda k, v: api.local_priority(k, v)  # noqa: E731
+    cols = _column_cluster_weights(root, lp, vp)
+    order = [n.id for _, n in node_order(root)]
+    assert cols[order.index(price.id)] == cols[order.index(upkeep.id)]  # one vector per cluster
+
+    scaled = _scale_supermatrix(root, _build_unscaled(root, lp, vp), lp, vp)
+    alt_rows = [order.index(a.id), order.index(b.id)]
+    benefit_rows = [order.index(quality.id)]
+    price_col, upkeep_col = order.index(price.id), order.index(upkeep.id)
+    assert scaled[alt_rows, price_col].sum() == pytest.approx(0.75)
+    assert scaled[benefit_rows, price_col].sum() == pytest.approx(0.25)
+    # Upkeep only reaches Alternatives: the vector renormalizes to 1 there.
+    assert scaled[alt_rows, upkeep_col].sum() == pytest.approx(1.0)
+    assert scaled[benefit_rows, upkeep_col].sum() == pytest.approx(0.0)
+
 
 
 def test_rating_scale_api() -> None:

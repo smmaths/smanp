@@ -99,14 +99,14 @@ def set_direct(
 
 def set_cluster_weights(
     api: DecisionAPI,
-    source_id: str,
+    source_cluster_id: str,
     weights: dict[str, float],
     *,
     network_id: str | None = None,
     view_point_id: str | None = None,
 ) -> None:
     net = _net(api, network_id)
-    key = net.comparison_key_clusters(source_id)
+    key = net.comparison_key_clusters(source_cluster_id)
     api.set_comparison_method(key, "direct", network_id=network_id)
     api.set_judgment(key, view_point_id or _vp(api), weights, network_id=network_id)
 
@@ -626,7 +626,7 @@ def build_neighborhood_grocery() -> DecisionAPI:
         # Cluster weights: 20% self-loop Alternatives, 80% Criteria
         set_cluster_weights(
             api,
-            anode.id,
+            alts_cid,
             {alts_cid: 0.2, ccl.id: 0.8},
         )
         set_direct(
@@ -640,7 +640,7 @@ def build_neighborhood_grocery() -> DecisionAPI:
     # Criteria self-loops
     for cnode in (service, demand):
         api.connect(cnode.id, cnode.id)
-        set_cluster_weights(api, cnode.id, {ccl.id: 0.2, alts_cid: 0.8})
+        set_cluster_weights(api, ccl.id, {ccl.id: 0.2, alts_cid: 0.8})
         set_direct(api, cnode.id, ccl.id, {cnode.id: 1.0})
     api.set_node_interpreter(demand.id, "x ** 1.15")
     add_baseline(api)
@@ -1012,7 +1012,7 @@ def build_district_reuse_hub() -> DecisionAPI:
             )
             set_cluster_weights(
                 api,
-                cnode.id,
+                ccl.id,
                 {ccl.id: 0.2, alts_cid: 0.8},
                 view_point_id=vp_id,
             )
@@ -1030,7 +1030,7 @@ def build_district_reuse_hub() -> DecisionAPI:
         for vp_id in (ops.id, community.id):
             set_cluster_weights(
                 api,
-                anode.id,
+                alts_cid,
                 {alts_cid: 0.2, ccl.id: 0.8},
                 view_point_id=vp_id,
             )

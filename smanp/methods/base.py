@@ -29,6 +29,34 @@ class JudgmentMethod(ABC):
     def widget_factory(self) -> Callable | None:
         return None
 
+    def elicitation(
+        self,
+        *,
+        prefer: float = 3.0,
+        strongly_prefer: float = 7.0,
+        rating_scale: dict[str, float] | None = None,
+    ) -> dict[str, Any] | None:
+        """Describe how to ask a participant for this method's payload.
+
+        Returns an input descriptor built from a small set of renderer-neutral
+        primitives, or ``None`` when the method cannot be elicited outside the
+        desktop app. The participant's answer is exactly this method's payload,
+        so importing a response is just ``set_judgment``.
+
+        Primitives (``type``):
+
+        * ``pairwise``   -- one choice per pair, from ordered ``steps``;
+                            payload ``{"a|b": step.value}``
+        * ``numbers``    -- one number per option; payload ``{option: float}``
+        * ``categories`` -- one ``choices`` entry per option; payload ``{option: value}``
+        * ``order``      -- drag/arrange options best-first; payload ``[option, ...]``
+        * ``levels``     -- integer level per option (1 = top); payload ``{option: int}``
+
+        ``instructions`` is the method's default how-to text; a model may
+        override it per comparison.
+        """
+        return None
+
 
 def normalize(scores: dict[str, float]) -> dict[str, float]:
     total = float(sum(max(0.0, v) for v in scores.values()))

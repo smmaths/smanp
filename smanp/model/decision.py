@@ -341,6 +341,8 @@ class Decision:
     strongly_prefer: float = 7.0
     # Shared Python helpers for interpreters and combiners (trusted files only).
     helper_code: str = ""
+    # Messages from load-time migrations (not saved).
+    migration_notes: list[str] = field(default_factory=list)
     # In-memory document bodies and attachment bytes (not in model.json alone)
     document_bodies: dict[str, str] = field(default_factory=dict)
     attachment_bytes: dict[str, bytes] = field(default_factory=dict)
@@ -524,6 +526,9 @@ class Decision:
                     continue
                 host.is_inverted = True
                 break
+        from smanp.model.migrate import migrate_node_cluster_weights
+
+        decision.migration_notes = migrate_node_cluster_weights(decision)
         return decision
 
     @classmethod

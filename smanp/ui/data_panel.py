@@ -204,20 +204,16 @@ class DataPanel(QWidget):
             ids.append(conn.dest_cluster_id)
         return ids
 
-    def _source_nodes_for_cluster_weights(self) -> list[str]:
-        """Nodes that need a cluster-weight comparison (2+ destination clusters)."""
+    def _source_clusters_for_cluster_weights(self) -> list[str]:
+        """Clusters that need a cluster-weight comparison (2+ destination clusters)."""
         net = self.api.decision.network(self.network_id)
-        return [
-            nid
-            for nid in self._source_node_ids()
-            if len(net.node_cluster_destinations(nid)) >= 2
-        ]
+        return [c.id for c in net.clusters if len(net.cluster_destinations(c.id)) >= 2]
 
     def _refresh_sources_and_dests(self) -> None:
         self._cmp_type = self.type_combo.currentData() or "node"
         is_node = self._cmp_type == "node"
         self.dest_combo.setVisible(is_node)
-        self.source_combo.set_label("Source node")
+        self.source_combo.set_label("Source node" if is_node else "Source cluster")
 
         prev_source = self.source_combo.currentData()
         prev_dest = self.dest_combo.currentData()
@@ -245,9 +241,8 @@ class DataPanel(QWidget):
                     if idx >= 0:
                         self.dest_combo.setCurrentIndex(idx)
         else:
-            for nid in self._source_nodes_for_cluster_weights():
-                _, node = net.find_node(nid)
-                self.source_combo.addItem(node.name, nid)
+            for cid in self._source_clusters_for_cluster_weights():
+                self.source_combo.addItem(net.cluster(cid).name, cid)
             if prev_source:
                 idx = self.source_combo.findData(prev_source)
                 if idx >= 0:
@@ -270,8 +265,7 @@ class DataPanel(QWidget):
         if not source:
             return None, "Select a comparison path."
         key = net.comparison_key_clusters(source)
-        _, node = net.find_node(source)
-        return key, f"Clusters w.r.t. {node.name}"
+        return key, f"Clusters w.r.t. {net.cluster(source).name}"
 
     def _on_network_combo(self) -> None:
         if self._loading:

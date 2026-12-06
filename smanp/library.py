@@ -170,13 +170,16 @@ class DecisionAPI:
     def comparison_options(self, network_id: str | None, comparison_key: str) -> list[str]:
         net = self._net(network_id)
         if comparison_key.startswith("clusters:"):
-            # clusters:{network_id}:{source_node_id}
-            # Legacy keys clusters:{network_id} with no source are unused.
+            # clusters:{network_id}:{source_cluster_id}
             parts = comparison_key.split(":", 2)
             if len(parts) < 3 or not parts[2]:
-                raise KeyError(f"Cluster comparison requires a source node: {comparison_key}")
-            source_node_id = parts[2]
-            return net.node_cluster_destinations(source_node_id)
+                raise KeyError(f"Cluster comparison requires a source cluster: {comparison_key}")
+            source_cluster_id = parts[2]
+            try:
+                net.cluster(source_cluster_id)
+            except KeyError as exc:
+                raise KeyError(f"Unknown source cluster in {comparison_key}") from exc
+            return net.cluster_destinations(source_cluster_id)
         if comparison_key.startswith("nc:"):
             # nc:<source>-><dest_cluster>
             body = comparison_key[3:]
@@ -992,6 +995,112 @@ class DecisionAPI:
         net.judgments.setdefault(comparison_key, {})[view_point_id] = payload
         self._touch_model()
 
+    # --- participant surveys ---
+
+    def set_comparison_survey(
+        self,
+        comparison_key: str,
+        *,
+        prompt: str | None = None,
+        instructions: str | None = None,
+        help: str | None = None,
+        pair_question: str | None = None,
+        pair_mode: str | None = None,
+        reference: str | None = None,
+        ask: bool | None = None,
+        network_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Override questionnaire wording or inclusion for one comparison.
+
+        Text fields may use ``{source}``, ``{dest}``, ``{cluster}`` and ``{model}``.
+        An empty string clears that override. ``ask=False`` leaves the comparison
+        out of the questionnaire; ``ask=True`` clears the exclusion.
+
+        ``pair_mode`` is ``"full"`` (show every pair) or ``"spanning_first"`` (start
+        with n-1 comparisons against a reference, then offer the rest). Without an
+        override, more than 4 options means ``spanning_first``. ``reference`` names
+        (or gives the id of) the default reference option.
+        """
+        from smanp.survey.spec import PAIR_MODES, _option_records, resolve_reference
+
+        net = self._net(network_id)
+        option_ids = self.comparison_options(network_id, comparison_key)  # validates the key
+        entry = dict(net.comparison_survey.get(comparison_key, {}))
+        if pair_mode is not None:
+            if not pair_mode.strip():
+                entry.pop("pair_mode", None)
+            elif pair_mode in PAIR_MODES:
+                entry["pair_mode"] = pair_mode
+            else:
+                raise ValueError(f"pair_mode must be one of {PAIR_MODES}")
+        if reference is not None:
+            if not reference.strip():
+                entry.pop("reference", None)
+            else:
+                comp = next(c for c in net.list_comparisons() if c["key"] == comparison_key)
+                found = resolve_reference(_option_records(net, comp, option_ids), reference)
+                if found is None:
+                    raise ValueError(f"No unique option matches reference: {reference}")
+                entry["reference"] = found
+        for name, value in (
+            ("prompt", prompt),
+            ("instructions", instructions),
+            ("help", help),
+            ("pair_question", pair_question),
+        ):
+            if value is None:
+                continue
+            if value.strip():
+                entry[name] = value
+            else:
+                entry.pop(name, None)
+        if ask is not None:
+            if ask:
+                entry.pop("ask", None)
+            else:
+                entry["ask"] = False
+        if entry:
+            net.comparison_survey[comparison_key] = entry
+        else:
+            net.comparison_survey.pop(comparison_key, None)
+        self._touch_model()
+        return dict(entry)
+
+    def build_survey(
+        self,
+        *,
+        title: str | None = None,
+        intro: str | None = None,
+        network_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Participant questionnaire spec (see ``smanp.survey``)."""
+        from smanp.survey import build_survey
+
+        return build_survey(self, title=title, intro=intro, network_id=network_id)
+
+    def import_survey_response(
+        self,
+        response: dict[str, Any],
+        *,
+        source: str = "",
+        on_conflict: str = "error",
+        force: bool = False,
+        dry_run: bool = False,
+        network_id: str | None = None,
+    ):
+        """Import one participant response as a new (or replaced) viewpoint."""
+        from smanp.survey import import_response
+
+        return import_response(
+            self,
+            response,
+            source=source,
+            on_conflict=on_conflict,
+            force=force,
+            dry_run=dry_run,
+            network_id=network_id,
+        )
+
     def backfill_pairwise_from_supermatrix(
         self,
         matrix: Any,
@@ -1024,7 +1133,7 @@ class DecisionAPI:
         for cmp_ in comparisons:
             row = dict(cmp_)
             if row["kind"] == "clusters":
-                row["dest_cluster_ids"] = net.node_cluster_destinations(row["source_node_id"])
+                row["dest_cluster_ids"] = net.cluster_destinations(row["source_cluster_id"])
             enriched.append(row)
 
         connection_dests: dict[tuple[str, str], list[str]] = {}
@@ -1099,6 +1208,7 @@ class DecisionAPI:
         valid = {c["key"] for c in net.list_comparisons()}
         net.comparison_methods = {k: v for k, v in net.comparison_methods.items() if k in valid}
         net.judgments = {k: v for k, v in net.judgments.items() if k in valid}
+        net.comparison_survey = {k: v for k, v in net.comparison_survey.items() if k in valid}
 
     # --- synthesizers ---
 

@@ -43,6 +43,7 @@ smanp = [
   "resources/*.png",
   "resources/report_templates/*",
   "resources/plans/*",
+  "resources/survey/*",
   "resources/design/**/*",
   "resources/agent_skills/**/*",
 ]

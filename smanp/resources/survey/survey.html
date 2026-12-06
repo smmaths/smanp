@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root {
+    --fg: #1d2330; --muted: #5d6677; --line: #d9dde5; --bg: #f5f6f9; --card: #fff;
+    --accent: #2456a6; --first: #2f6fd1; --second: #d9822b; --equal: #7b8494; --ok: #1f7a46; --warn: #a15c00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 16px; }
+  header.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 0; }
+  header.top h1 { font-size: 1.15rem; margin: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .meta { color: var(--muted); font-size: .9rem; }
+  h2 { margin: 0 0 4px; font-size: 1.25rem; }
+  .section { text-transform: uppercase; letter-spacing: .05em; font-size: .75rem; color: var(--muted); margin-bottom: 4px; }
+  .instructions { color: var(--muted); margin: 8px 0 16px; }
+  .help { background: #eef2fa; border-left: 3px solid var(--accent); padding: 8px 12px; margin: 8px 0 12px; white-space: pre-wrap; }
+  label.field { display: block; font-weight: 600; margin: 14px 0 4px; }
+  input[type=text], input[type=number], select { font: inherit; padding: 8px 10px; border: 1px solid #b9c0cd; border-radius: 6px; background: #fff; }
+  input[type=text] { width: 100%; max-width: 420px; }
+  button, .btn { font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary, .btn.secondary { background: #fff; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  .nav { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 12px; }
+  .nav .spacer { flex: 1; }
+  .status { font-size: .9rem; margin-top: 12px; }
+  .status.ok { color: var(--ok); } .status.todo { color: var(--warn); }
+  .desc { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+  .pair { padding: 14px 0; border-top: 1px solid var(--line); }
+  .pair:first-of-type { border-top: 0; }
+  .pair .names { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+  .pair .names .a { color: var(--first); } .pair .names .b { color: var(--second); text-align: right; }
+  .pair .names .desc { max-width: 40%; }
+  .steps { display: flex; justify-content: space-between; align-items: flex-end; gap: 2px; margin: 8px 0 4px; }
+  .step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; flex: 1 1 0; min-width: 0; }
+  .step input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .step .dot { border-radius: 50%; border: 2px solid var(--equal); background: #fff; }
+  .step.first .dot { border-color: var(--first); } .step.second .dot { border-color: var(--second); }
+  .step input:checked + .dot { background: var(--equal); }
+  .step.first input:checked + .dot { background: var(--first); } .step.second input:checked + .dot { background: var(--second); }
+  .step input:focus-visible + .dot { outline: 3px solid #9bb8e8; outline-offset: 2px; }
+  .step .short { font-size: .7rem; color: var(--muted); text-align: center; }
+  .choice { font-size: .9rem; color: var(--muted); min-height: 1.4em; }
+  .choice b { color: var(--fg); }
+  table.opts { width: 100%; border-collapse: collapse; }
+  table.opts td { padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+  table.opts tr:first-child td { border-top: 0; }
+  table.opts td.name { font-weight: 600; width: 55%; }
+  table.opts td.ctl { text-align: right; }
+  .order-row { display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-top: 1px solid var(--line); }
+  .order-row:first-child { border-top: 0; }
+  .order-row .n { width: 1.6em; color: var(--muted); }
+  .order-row .grow { flex: 1; font-weight: 600; }
+  .order-row button { padding: 4px 10px; }
+  .review li { margin: 4px 0; }
+  .review a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+  textarea.out { width: 100%; height: 160px; font: .8rem/1.3 ui-monospace, monospace; margin-top: 8px; }
+  .hidden { display: none; }
+  @media (max-width: 560px) { .step .short { font-size: .6rem; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1 id="title"></h1>
+    <span class="meta" id="where"></span>
+  </header>
+  <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+  <div id="content" style="margin-top:16px"></div>
+</main>
+
+<script id="survey-data" type="application/json">__SURVEY_JSON__</script>
+<script>
+(function () {
+  "use strict";
+  var SURVEY = JSON.parse(document.getElementById("survey-data").textContent);
+  var ITEMS = SURVEY.items;
+  var STORE_KEY = "smanp-survey:" + SURVEY.model.fingerprint;
+  var content = document.getElementById("content");
+  var state = loadState() || { participant: { name: "", viewpoint: "" }, drafts: {}, page: 0 };
+
+  document.getElementById("title").textContent = SURVEY.title;
+
+  // ---------- helpers ----------
+  function el(tag, props, kids) {
+    var node = document.createElement(tag);
+    props = props || {};
+    Object.keys(props).forEach(function (k) {
+      if (k === "class") node.className = props[k];
+      else if (k === "text") node.textContent = props[k];
+      else if (k.slice(0, 2) === "on") node.addEventListener(k.slice(2), props[k]);
+      else if (props[k] !== false && props[k] != null) node.setAttribute(k, props[k] === true ? "" : props[k]);
+    });
+    (kids || []).forEach(function (kid) {
+      if (kid == null) return;
+      node.appendChild(typeof kid === "string" ? document.createTextNode(kid) : kid);
+    });
+    return node;
+  }
+  function loadState() {
+    try { var raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* private mode etc. */ }
+  }
+  function pairs(item) {
+    var out = [], o = item.options;
+    for (var i = 0; i < o.length; i++) for (var j = i + 1; j < o.length; j++) out.push([o[i], o[j]]);
+    return out;
+  }
+  function pairKey(a, b) { return a.id + "|" + b.id; }
+  function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "response"; }
+
+  // Number of answered pairs that join separate groups of options (a spanning forest).
+  // It equals options-1 exactly when the answered pairs connect all options.
+  function spanningEdges(item, payload) {
+    var parent = {};
+    item.options.forEach(function (o) { parent[o.id] = o.id; });
+    function find(x) { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+    var edges = 0;
+    Object.keys(payload).forEach(function (k) {
+      var ab = k.split("|"), ra = find(ab[0]), rb = find(ab[1]);
+      if (ra !== rb) { parent[ra] = rb; edges++; }
+    });
+    return edges;
+  }
+
+  // ---------- evaluate a draft into a payload ----------
+  // Returns {payload, done, total}; payload is null unless the item is complete.
+  function evaluate(item) {
+    var d = state.drafts[item.key] || {};
+    var t = item.input.type, o = item.options, n;
+    if (t === "pairwise") {
+      var ps = pairs(item), payload = {}, done = 0;
+      ps.forEach(function (p) {
+        var idx = d[pairKey(p[0], p[1])];
+        if (idx != null) { payload[pairKey(p[0], p[1])] = item.input.steps[idx].value; done++; }
+      });
+      if (item.input.pair_mode === "spanning_first") {
+        // Complete once the answered pairs connect every option (any spanning set will do).
+        var edges = spanningEdges(item, payload);
+        return { payload: edges === o.length - 1 ? payload : null, done: edges, total: o.length - 1 };
+      }
+      return { payload: done === ps.length ? payload : null, done: done, total: ps.length };
+    }
+    if (t === "numbers") {
+      var nums = {}; n = 0; var sum = 0;
+      o.forEach(function (opt) {
+        var v = d[opt.id];
+        if (v !== undefined && v !== "" && isFinite(Number(v)) && Number(v) >= 0) { nums[opt.id] = Number(v); sum += Number(v); n++; }
+      });
+      return { payload: n === o.length && sum > 0 ? nums : null, done: n, total: o.length };
+    }
+    if (t === "categories" || t === "levels") {
+      var out = {}; n = 0;
+      o.forEach(function (opt) {
+        var v = d[opt.id];
+        if (v !== undefined && v !== "") { out[opt.id] = t === "levels" ? parseInt(v, 10) : v; n++; }
+      });
+      return { payload: n === o.length ? out : null, done: n, total: o.length };
+    }
+    if (t === "order") {
+      var ok = d.confirmed && d.order && d.order.length === o.length;
+      return { payload: ok ? d.order.slice() : null, done: ok ? o.length : 0, total: o.length };
+    }
+    return { payload: null, done: 0, total: 1 };
+  }
+  function answeredCount() {
+    return ITEMS.filter(function (it) { return evaluate(it).payload !== null; }).length;
+  }
+  function buildResponse() {
+    var answers = {};
+    ITEMS.forEach(function (it) { var r = evaluate(it); if (r.payload !== null) answers[it.key] = r.payload; });
+    var name = state.participant.name.trim();
+    return {
+      format: "smanp-response", version: 1,
+      model: SURVEY.model,
+      survey_title: SURVEY.title,
+      participant: { name: name, viewpoint: state.participant.viewpoint.trim() || name },
+      submitted_at: new Date().toISOString(),
+      answers: answers
+    };
+  }
+
+  // ---------- page chrome ----------
+  var LAST = ITEMS.length + 1; // 0 intro, 1..N items, N+1 review
+  function go(page) {
+    state.page = Math.max(0, Math.min(LAST, page));
+    saveState();
+    render();
+    window.scrollTo(0, 0);
+  }
+  function updateBar() {
+    document.getElementById("bar").style.width = (ITEMS.length ? (answeredCount() / ITEMS.length) * 100 : 0) + "%";
+    document.getElementById("where").textContent =
+      state.page === 0 ? "" : state.page === LAST ? "Review" : "Question " + state.page + " of " + ITEMS.length;
+  }
+  function render() {
+    content.textContent = "";
+    if (state.page === 0) renderIntro();
+    else if (state.page === LAST) renderReview();
+    else renderItem(ITEMS[state.page - 1]);
+    updateBar();
+  }
+
+  // ---------- intro ----------
+  function renderIntro() {
+    var nameIn = el("input", { type: "text", id: "pname", autocomplete: "name", value: state.participant.name });
+    var vpIn = el("input", { type: "text", id: "pvp", value: state.participant.viewpoint, placeholder: "e.g. Operations manager (optional)" });
+    var start = el("button", { text: state.page === 0 && answeredCount() > 0 ? "Continue" : "Start", disabled: !state.participant.name.trim() });
+    nameIn.addEventListener("input", function () { state.participant.name = nameIn.value; start.disabled = !nameIn.value.trim(); saveState(); });
+    vpIn.addEventListener("input", function () { state.participant.viewpoint = vpIn.value; saveState(); });
+    start.addEventListener("click", function () { go(1); });
+    var resume = el("input", { type: "file", accept: ".json,application/json" });
+    resume.addEventListener("change", function () { if (resume.files[0]) resumeFromFile(resume.files[0]); });
+    var card = el("div", { class: "card" }, [
+      el("h2", { text: SURVEY.title }),
+      el("p", { text: SURVEY.intro, style: "white-space:pre-wrap" }),
+      el("p", { class: "meta", text: ITEMS.length + " question" + (ITEMS.length === 1 ? "" : "s") + ". Your progress is saved in this browser as you go." }),
+      el("label", { class: "field", for: "pname", text: "Your name" }), nameIn,
+      el("label", { class: "field", for: "pvp" }, ["Viewpoint name ", el("span", { class: "desc", text: "A short label for the perspective you are answering from. Leave blank to use your name." })]), vpIn,
+      el("div", { class: "nav" }, [start]),
+      el("hr"),
+      el("p", { class: "meta" }, ["Already saved a response file and want to continue? Load it here: ", resume])
+    ]);
+    content.appendChild(card);
+  }
+  function resumeFromFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        if (data.format !== "smanp-response") throw new Error("This is not a saved response file.");
+        if (!data.model || data.model.fingerprint !== SURVEY.model.fingerprint) throw new Error("This response was made for a different version of the questionnaire.");
+        state.participant = { name: (data.participant && data.participant.name) || "", viewpoint: (data.participant && data.participant.viewpoint) || "" };
+        state.drafts = {};
+        ITEMS.forEach(function (it) { if (data.answers && it.key in data.answers) state.drafts[it.key] = draftFromPayload(it, data.answers[it.key]); });
+        saveState(); render();
+      } catch (e) { alert("Could not load that file: " + e.message); }
+    };
+    reader.readAsText(file);
+  }
+  function draftFromPayload(item, payload) {
+    var t = item.input.type;
+    if (t === "pairwise") {
+      var d = {};
+      Object.keys(payload).forEach(function (k) {
+        var best = -1, bd = Infinity;
+        item.input.steps.forEach(function (s, i) { var diff = Math.abs(s.value - payload[k]); if (diff < bd) { bd = diff; best = i; } });
+        d[k] = best;
+      });
+      return d;
+    }
+    if (t === "order") return { order: payload.slice(), confirmed: true };
+    var out = {};
+    Object.keys(payload).forEach(function (k) { out[k] = String(payload[k]); });
+    return out;
+  }
+
+  // ---------- items ----------
+  function renderItem(item) {
+    var card = el("div", { class: "card" });
+    card.appendChild(el("div", { class: "section", text: item.section }));
+    card.appendChild(el("h2", { text: item.prompt }));
+    if (item.help) card.appendChild(el("div", { class: "help", text: item.help }));
+    if (item.instructions) card.appendChild(el("p", { class: "instructions", text: item.instructions }));
+    var body = el("div");
+    card.appendChild(body);
+    var status = el("div", { class: "status" });
+    card.appendChild(status);
+    function refresh() {
+      var r = evaluate(item);
+      status.className = "status " + (r.payload !== null ? "ok" : "todo");
+      status.textContent = r.payload !== null ? "\u2713 Answered" : "Not complete yet (" + r.done + " of " + r.total + ")";
+      updateBar(); saveState();
+    }
+    var t = item.input.type;
+    if (t === "pairwise") renderPairwise(item, body, refresh);
+    else if (t === "numbers") renderNumbers(item, body, refresh);
+    else if (t === "categories") renderCategories(item, body, refresh);
+    else if (t === "levels") renderLevels(item, body, refresh);
+    else if (t === "order") renderOrder(item, body, refresh);
+    else body.appendChild(el("p", { text: "This question type is not supported by this questionnaire file." }));
+    refresh();
+
+    var jump = el("select", { "aria-label": "Jump to question" });
+    jump.appendChild(el("option", { value: "0", text: "Jump to\u2026" }));
+    ITEMS.forEach(function (it, i) {
+      jump.appendChild(el("option", { value: String(i + 1), text: (evaluate(it).payload !== null ? "\u2713 " : "\u2022 ") + (i + 1) + ". " + it.section + (it.kind === "clusters" ? " (groups)" : "") }));
+    });
+    jump.addEventListener("change", function () { var v = parseInt(jump.value, 10); if (v) go(v); });
+    card.appendChild(el("div", { class: "nav" }, [
+      el("button", { class: "secondary", text: "Back", onclick: function () { go(state.page - 1); } }),
+      jump,
+      el("span", { class: "spacer" }),
+      el("button", { text: state.page === ITEMS.length ? "Review" : "Next", onclick: function () { go(state.page + 1); } })
+    ]));
+    content.appendChild(card);
+  }
+
+  function nameWithDesc(opt) {
+    var s = el("span", { text: opt.name });
+    if (opt.description) s.appendChild(el("span", { class: "desc", text: opt.description }));
+    return s;
+  }
+
+  function pairRow(item, p, d, refresh, refId) {
+    var steps = item.input.steps, mid = (steps.length - 1) / 2;
+    var key = pairKey(p[0], p[1]);
+    var group = "pw-" + item.key + "-" + key;
+    var choice = el("div", { class: "choice" });
+    function showChoice() {
+      choice.textContent = "";
+      var idx = d[key];
+      if (idx == null) return;
+      var s = steps[idx];
+      var label = s.short !== s.label && /^\d+$/.test(s.short) ? s.label + " (" + s.short + ")" : s.label;
+      if (s.side === "equal") { choice.appendChild(el("b", { text: "Equal" })); return; }
+      choice.appendChild(document.createTextNode((s.side === "first" ? p[0].name : p[1].name) + " \u2014 "));
+      choice.appendChild(el("b", { text: label }));
+    }
+    var row = el("div", { class: "steps", role: "radiogroup", "aria-label": p[0].name + " versus " + p[1].name });
+    steps.forEach(function (s, i) {
+      var size = 14 + Math.abs(i - mid) * (steps.length > 7 ? 2.6 : 5);
+      var input = el("input", { type: "radio", name: group, value: String(i), "aria-label": s.side === "equal" ? "Equal" : (s.side === "first" ? p[0].name : p[1].name) + ": " + s.label });
+      if (d[key] === i) input.checked = true;
+      input.addEventListener("change", function () { d[key] = i; showChoice(); refresh(); });
+      var dot = el("span", { class: "dot", style: "width:" + size + "px;height:" + size + "px" });
+      row.appendChild(el("label", { class: "step " + s.side, title: s.label }, [input, dot, el("span", { class: "short", text: s.short })]));
+    });
+    function side(opt, cls) {
+      var n = nameWithDesc(opt);
+      var wrap = el("span", { class: cls }, [n]);
+      if (refId && opt.id === refId) wrap.appendChild(el("span", { class: "desc", text: "(reference)" }));
+      return wrap;
+    }
+    showChoice();
+    return el("div", { class: "pair" }, [el("div", { class: "names" }, [side(p[0], "a"), side(p[1], "b")]), row, choice]);
+  }
+
+  function renderPairwise(item, body, refresh) {
+    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    var spanning = item.input.pair_mode === "spanning_first";
+    if (item.input.pair_question) body.appendChild(el("p", { class: "instructions", style: "margin-top:0", text: item.input.pair_question }));
+    var wrap = el("div");
+    body.appendChild(wrap);
+    var all = pairs(item);
+    if (!spanning) {
+      all.forEach(function (p) { wrap.appendChild(pairRow(item, p, d, refresh, null)); });
+      return;
+    }
+    function draw() {
+      wrap.textContent = "";
+      var refId = d.__ref || item.input.reference || item.options[0].id;
+      var refName = item.options.filter(function (o) { return o.id === refId; })[0].name;
+      var picker = el("select", { id: "ref-" + item.key, "aria-label": "Reference item" });
+      item.options.forEach(function (o) { picker.appendChild(el("option", { value: o.id, text: o.name })); });
+      picker.value = refId;
+      picker.addEventListener("change", function () { d.__ref = picker.value; saveState(); draw(); refresh(); });
+      wrap.appendChild(el("div", { class: "help" }, [
+        "Start with the " + (item.options.length - 1) + " comparisons below, each against one reference item. That is enough to work out your priorities; you can add more afterwards. Reference: ",
+        picker
+      ]));
+      var involves = function (p) { return p[0].id === refId || p[1].id === refId; };
+      var required = all.filter(involves), extra = all.filter(function (p) { return !involves(p); });
+      required.forEach(function (p) { wrap.appendChild(pairRow(item, p, d, refresh, refId)); });
+      if (!extra.length) return;
+      var anyExtra = extra.some(function (p) { return d[pairKey(p[0], p[1])] != null; });
+      if (d.__more || anyExtra) {
+        wrap.appendChild(el("h3", { text: "More comparisons (optional)", style: "margin:20px 0 0;font-size:1rem" }));
+        wrap.appendChild(el("p", { class: "instructions", style: "margin:4px 0 0", text: "These cross-check your answers above and make your result more reliable." }));
+        extra.forEach(function (p) { wrap.appendChild(pairRow(item, p, d, refresh, null)); });
+      } else {
+        wrap.appendChild(el("div", { class: "nav" }, [el("button", { class: "secondary", text: "Compare more pairs (" + extra.length + " more)", onclick: function () { d.__more = true; saveState(); draw(); } })]));
+      }
+    }
+    draw();
+  }
+
+  function optionTable(item, makeControl) {
+    var table = el("table", { class: "opts" });
+    item.options.forEach(function (opt) {
+      table.appendChild(el("tr", {}, [el("td", { class: "name" }, [nameWithDesc(opt)]), el("td", { class: "ctl" }, [makeControl(opt)])]));
+    });
+    return table;
+  }
+  function renderNumbers(item, body, refresh) {
+    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    body.appendChild(optionTable(item, function (opt) {
+      var input = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": opt.name, value: d[opt.id] != null ? d[opt.id] : "" });
+      input.addEventListener("input", function () { d[opt.id] = input.value; refresh(); });
+      return input;
+    }));
+  }
+  function renderCategories(item, body, refresh) {
+    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    body.appendChild(optionTable(item, function (opt) {
+      var sel = el("select", { "aria-label": opt.name });
+      sel.appendChild(el("option", { value: "", text: "Choose\u2026" }));
+      item.input.choices.forEach(function (c) { sel.appendChild(el("option", { value: c.value, text: c.label })); });
+      sel.value = d[opt.id] != null ? d[opt.id] : "";
+      sel.addEventListener("change", function () { d[opt.id] = sel.value; refresh(); });
+      return sel;
+    }));
+  }
+  function renderLevels(item, body, refresh) {
+    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    body.appendChild(optionTable(item, function (opt) {
+      var sel = el("select", { "aria-label": opt.name });
+      sel.appendChild(el("option", { value: "", text: "Level\u2026" }));
+      for (var i = 1; i <= item.options.length; i++) sel.appendChild(el("option", { value: String(i), text: String(i) }));
+      sel.value = d[opt.id] != null ? d[opt.id] : "";
+      sel.addEventListener("change", function () { d[opt.id] = sel.value; refresh(); });
+      return sel;
+    }));
+  }
+  function renderOrder(item, body, refresh) {
+    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    if (!d.order) d.order = item.options.map(function (o) { return o.id; });
+    var byId = {}; item.options.forEach(function (o) { byId[o.id] = o; });
+    var list = el("div");
+    var confirm = el("button", { class: "secondary", text: "Keep this order" });
+    confirm.addEventListener("click", function () { d.confirmed = true; draw(); refresh(); });
+    function move(i, delta) {
+      var j = i + delta; if (j < 0 || j >= d.order.length) return;
+      var tmp = d.order[i]; d.order[i] = d.order[j]; d.order[j] = tmp;
+      d.confirmed = true; draw(); refresh();
+    }
+    function draw() {
+      list.textContent = "";
+      d.order.forEach(function (id, i) {
+        list.appendChild(el("div", { class: "order-row" }, [
+          el("span", { class: "n", text: String(i + 1) + "." }),
+          el("span", { class: "grow" }, [nameWithDesc(byId[id])]),
+          el("button", { class: "secondary", text: "\u2191", "aria-label": "Move " + byId[id].name + " up", disabled: i === 0, onclick: function () { move(i, -1); } }),
+          el("button", { class: "secondary", text: "\u2193", "aria-label": "Move " + byId[id].name + " down", disabled: i === d.order.length - 1, onclick: function () { move(i, 1); } })
+        ]));
+      });
+      confirm.disabled = !!d.confirmed;
+      confirm.textContent = d.confirmed ? "Order saved" : "Keep this order";
+    }
+    body.appendChild(list); body.appendChild(el("div", { class: "nav" }, [confirm]));
+    draw();
+  }
+
+  // ---------- review / export ----------
+  function renderReview() {
+    var done = answeredCount();
+    var card = el("div", { class: "card review" });
+    card.appendChild(el("h2", { text: "Review and save" }));
+    card.appendChild(el("p", { text: "You answered " + done + " of " + ITEMS.length + " questions." + (done < ITEMS.length ? " Unanswered questions are left out of your response." : "") }));
+    var ul = el("ul");
+    ITEMS.forEach(function (it, i) {
+      var ok = evaluate(it).payload !== null;
+      ul.appendChild(el("li", {}, [(ok ? "\u2713 " : "\u2022 "), el("a", { text: (i + 1) + ". " + it.section + " \u2014 " + it.prompt, onclick: function () { go(i + 1); } })]));
+    });
+    card.appendChild(ul);
+    var name = state.participant.name.trim();
+    var out = el("textarea", { class: "out hidden", readonly: true, "aria-label": "Response text" });
+    function responseText() { return JSON.stringify(buildResponse(), null, 2); }
+    var download = el("button", { text: "Save response file", disabled: !name || done === 0 });
+    download.addEventListener("click", function () {
+      var blob = new Blob([responseText()], { type: "application/json" });
+      var a = el("a", { href: URL.createObjectURL(blob), download: "response-" + slug(state.participant.viewpoint || name) + "-" + new Date().toISOString().slice(0, 10) + ".json" });
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+    var copy = el("button", { class: "secondary", text: "Show response text to copy", disabled: !name || done === 0 });
+    copy.addEventListener("click", function () {
+      out.value = responseText(); out.classList.remove("hidden"); out.focus(); out.select();
+      try { if (navigator.clipboard) navigator.clipboard.writeText(out.value); } catch (e) { /* manual copy */ }
+    });
+    card.appendChild(el("p", { class: "meta", text: name ? "Responding as \u201c" + (state.participant.viewpoint.trim() || name) + "\u201d." : "Go back to the start and enter your name before saving." }));
+    card.appendChild(el("div", { class: "nav" }, [el("button", { class: "secondary", text: "Back", onclick: function () { go(state.page - 1); } }), el("span", { class: "spacer" }), copy, download]));
+    card.appendChild(el("p", { class: "meta", text: "Send the saved file back to the person who shared this questionnaire. If attachments are blocked, copy the response text into an email instead and paste it into a file ending in .json." }));
+    card.appendChild(out);
+    content.appendChild(card);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

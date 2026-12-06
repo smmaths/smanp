@@ -173,16 +173,17 @@ def _build_structural(
 
 def _cluster_weights(
     net: Network,
-    source_node_id: str,
+    source_cluster_id: str,
     local_priority: LocalPriorityFn,
     view_point_id: str | None,
 ) -> dict[str, float]:
-    dests = net.node_cluster_destinations(source_node_id)
+    """Cluster weights with respect to a source cluster (one vector per cluster)."""
+    dests = net.cluster_destinations(source_cluster_id)
     if not dests:
         return {c.id: 1.0 for c in net.clusters}
     if len(dests) == 1:
         return {dests[0]: 1.0}
-    key = net.comparison_key_clusters(source_node_id)
+    key = net.comparison_key_clusters(source_cluster_id)
     return {str(k): float(v) for k, v in local_priority(key, view_point_id).items()}
 
 
@@ -201,10 +202,18 @@ def _column_cluster_weights(
     local_priority: LocalPriorityFn,
     view_point_id: str | None,
 ) -> list[dict[str, float]]:
-    return [
-        _cluster_weights(net, source.id, local_priority, view_point_id)
-        for _, source in _node_order(net)
-    ]
+    """Per supermatrix column, the weights of the source node's cluster.
+
+    Columns are renormalized after scaling, so a node that links into only some of
+    its cluster's destination clusters gets the cluster vector restricted to those.
+    """
+    by_cluster: dict[str, dict[str, float]] = {}
+    out: list[dict[str, float]] = []
+    for cluster_id, _ in _node_order(net):
+        if cluster_id not in by_cluster:
+            by_cluster[cluster_id] = _cluster_weights(net, cluster_id, local_priority, view_point_id)
+        out.append(by_cluster[cluster_id])
+    return out
 
 
 def _scale_with_cluster_weights(

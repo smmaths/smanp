@@ -8,7 +8,9 @@ from pathlib import Path
 
 from smanp.model.decision import Decision
 
-SCHEMA_VERSION = 1
+# 2: cluster comparisons are keyed by source cluster (was: source node).
+SCHEMA_VERSION = 2
+READABLE_VERSIONS = (1, 2)
 MODEL_JSON = "model.json"
 
 
@@ -62,7 +64,7 @@ def load_package(path: str | Path) -> Decision:
         if MODEL_JSON not in names:
             raise ValueError("Package missing model.json")
         data = json.loads(zf.read(MODEL_JSON).decode("utf-8"))
-        if int(data.get("version", 0)) != SCHEMA_VERSION:
+        if int(data.get("version", 0)) not in READABLE_VERSIONS:
             raise ValueError(f"Unsupported package version: {data.get('version')}")
         decision = Decision.from_dict(data)
 

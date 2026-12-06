@@ -1,0 +1,134 @@
+# Participant questionnaires
+
+Collect local priorities from people who do not have SMAnp installed.
+
+```bash
+# 1. (optional) tune wording / leave questions out
+smanp list-comparisons model.smanp
+smanp set-survey model.smanp <comparison-key> --prompt "With respect to {source}, which matters more?"
+smanp set-survey model.smanp <comparison-key> --exclude
+
+# 2. one offline HTML file to email around
+smanp export-survey model.smanp --html questionnaire.html
+
+# 3. participants send back response-*.json; each becomes a viewpoint
+smanp import-responses model.smanp response-*.json
+```
+
+Scope today: plain (single-network) models. Models with subnetworks are
+rejected with a clear error.
+
+## What participants do
+
+Open the HTML file in any browser (no install, no network, no account). They
+enter **their name** and, optionally, a **viewpoint name** (blank means use their
+name), answer one question per page, then **Save response file** and send it back.
+Progress is kept in the browser; a saved response file can also be loaded to
+continue later. If attachments are blocked, **Show response text** lets them paste
+the JSON into an email.
+
+Only complete answers are exported; unanswered questions are left out and
+import as "no judgment" (equal weights).
+
+## Importing
+
+* Each response file becomes a viewpoint named after the participant's viewpoint
+  name. Existing name: `--on-conflict error` (default), `rename` (adds ` (2)`),
+  or `replace` (clears that viewpoint's judgments first).
+* Every answer is validated first (unknown options, non-positive ratios,
+  unknown rating words, non-finite numbers); a bad file changes nothing.
+* A response is tied to the model's **structure fingerprint** (comparison keys,
+  methods, option ids). If the model changed after export, import refuses unless
+  `--force`. Wording, `ask` flags and names do not affect the fingerprint.
+* `--dry-run` reports what would be imported.
+
+## Wording
+
+Each comparison gets a derived prompt, for example *"With respect to “Price”,
+how do the alternatives compare?"*, plus method instructions and the source
+node's description as context. A model can override per comparison
+(`Network.comparison_survey[key]`, saved in the `.smanp`):
+
+| Field | Meaning |
+|---|---|
+| `prompt` | Question text |
+| `instructions` | How-to text under the question |
+| `help` | Context box above the question (defaults to the source node description) |
+| `pair_question` | Per-pair question for pairwise methods |
+| `ask` | `false` leaves the comparison out |
+| `pair_mode` | Pairwise only: `full` or `spanning_first` (see below) |
+| `reference` | Pairwise only: default reference option (id; the CLI also accepts a name) |
+
+Text may use `{source}`, `{dest}` (alias `{cluster}`) and `{model}`.
+
+## Formats
+
+`smanp export-survey --spec survey.json` writes the renderer-neutral spec
+(`format: smanp-survey`): `items[]` with `key`, `method`, `section`, `prompt`,
+`instructions`, `help`, `options[]` and an `input` descriptor. A response
+(`format: smanp-response`, `version: 1`) is:
+
+```json
+{
+  "format": "smanp-response", "version": 1,
+  "model": {"fingerprint": "..."},
+  "participant": {"name": "Ada Lovelace", "viewpoint": "Fleet analyst"},
+  "submitted_at": "...",
+  "answers": {"<comparison key>": <the method's own payload>}
+}
+```
+
+Because answers are the methods' existing payloads, import is `set_judgment`
+per key; nothing is special-cased per method.
+
+## Pairwise variants
+
+`pairwise` and `simplified` share the `pairwise` primitive; they differ only in
+the ordered `steps` they declare, each step carrying the payload value to store
+for `a|b`:
+
+| Method | Steps (first dominates, equal, second dominates) | Stored value |
+|---|---|---|
+| `pairwise` | 17 steps, 9 to 1 to 9 | Saaty ratio (`9`, `1`, `1/9`, ...) |
+| `simplified` | 5 steps: Strongly, Moderately, Equal, Moderately, Strongly | Code `2, 1, 0, -1, -2` (positive = first over second); the model's `prefer` / `strongly_prefer` turn codes into ratios |
+
+## Spanning set first (wide pairwise comparisons)
+
+With more than 4 options, a pairwise question starts with only the `n-1`
+comparisons of every option against one **reference** option (5 options: 4
+pairs instead of 10; 8 options: 7 instead of 28). Participants can change the
+reference, then press **Compare more pairs** to add the rest; those extra pairs
+cross-check the first set. Control it per comparison:
+
+```bash
+smanp set-survey model.smanp <key> --pair-mode full                    # always show every pair
+smanp set-survey model.smanp <key> --pair-mode spanning_first --reference "Baseline"
+smanp set-survey model.smanp <key> --pair-mode default --reference ""  # back to the >4 rule
+```
+
+Why a star and not a chain: in a simulation with noisy judgments a star around
+one reference had a lower average error than a chain (no two options are more than
+two comparisons apart, so errors do not accumulate along the chain). Pick a
+reference that participants know well and that is not an extreme item, so no
+comparison needs a ratio beyond 9.
+
+A question counts as answered once its answered pairs **connect every option**,
+whichever pairs they are. Incomplete matrices are solved with Harker's method,
+which reproduces the exact weights for consistent judgments. With no redundant
+pairs there is no consistency check, so recommend the extra pairs where accuracy
+matters. The importer rejects pair sets that leave options unconnected (e.g.
+`a|b` and `c|d` only), because they say nothing about how the groups compare.
+
+## Adding a judgment method
+
+Implement `JudgmentMethod.elicitation()` and return one of the input
+primitives (`pairwise`, `numbers`, `categories`, `order`, `levels`) with the
+payload shape the method already uses. Renderers only know the primitives, so a
+method that reuses one needs no renderer changes. Methods that return `None`
+(or ratings with no rating scale) are listed under `skipped` in the spec.
+
+## Adding a renderer
+
+Read the spec, render each `input.type`, and emit the response format above.
+HTML is `smanp/survey/html.py` + `smanp/resources/survey/survey.html`. A
+spreadsheet or form renderer would be another module over the same spec.

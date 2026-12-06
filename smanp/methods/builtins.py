@@ -40,9 +40,48 @@ def pairwise_consistency(mat: np.ndarray) -> dict[str, float]:
     }
 
 
+_SAATY_LABELS = {
+    1: "Equal",
+    2: "Equal to moderate",
+    3: "Moderate",
+    4: "Moderate to strong",
+    5: "Strong",
+    6: "Strong to very strong",
+    7: "Very strong",
+    8: "Very strong to extreme",
+    9: "Extreme",
+}
+
+
+def pairwise_elicitation_steps() -> list[dict[str, Any]]:
+    """Saaty 1-9 ratio steps; ``value`` is the ratio ``a/b`` stored for ``a|b``."""
+    steps: list[dict[str, Any]] = []
+    for m in range(9, 1, -1):
+        steps.append(
+            {"value": float(m), "side": "first", "short": str(m), "label": _SAATY_LABELS[m]}
+        )
+    steps.append({"value": 1.0, "side": "equal", "short": "1", "label": _SAATY_LABELS[1]})
+    for m in range(2, 10):
+        steps.append(
+            {"value": 1.0 / m, "side": "second", "short": str(m), "label": _SAATY_LABELS[m]}
+        )
+    return steps
+
+
 class PairwiseMethod(JudgmentMethod):
     id = "pairwise"
     label = "Pairwise"
+
+    def elicitation(self, *, prefer=3.0, strongly_prefer=7.0, rating_scale=None):
+        return {
+            "type": "pairwise",
+            "steps": pairwise_elicitation_steps(),
+            "instructions": (
+                "For each pair, choose which item matters more and how strongly. "
+                "Pick the middle circle if they matter equally. "
+                "1 = equal, 3 = moderate, 5 = strong, 7 = very strong, 9 = extreme."
+            ),
+        }
 
     def validate(self, payload: Any, option_ids: list[str]) -> None:
         if payload is None:
@@ -94,6 +133,22 @@ class SimplifiedPairwiseMethod(JudgmentMethod):
     id = "simplified"
     label = "Simplified pairwise"
 
+    def elicitation(self, *, prefer=3.0, strongly_prefer=7.0, rating_scale=None):
+        return {
+            "type": "pairwise",
+            "steps": [
+                {"value": 2, "side": "first", "short": "Strongly", "label": "Strongly"},
+                {"value": 1, "side": "first", "short": "Moderately", "label": "Moderately"},
+                {"value": 0, "side": "equal", "short": "Equal", "label": "Equal"},
+                {"value": -1, "side": "second", "short": "Moderately", "label": "Moderately"},
+                {"value": -2, "side": "second", "short": "Strongly", "label": "Strongly"},
+            ],
+            "instructions": (
+                "For each pair, choose which item matters more and whether strongly "
+                "or moderately. Pick the middle circle if they matter equally."
+            ),
+        }
+
     # -2 strongly prefer left, -1 prefer left, 0 neutral, 1 prefer right, 2 strongly prefer right
     # Stored as pairs with signed preference relative to (a,b): positive means a over b
 
@@ -135,6 +190,16 @@ class DirectMethod(JudgmentMethod):
     id = "direct"
     label = "Direct"
 
+    def elicitation(self, *, prefer=3.0, strongly_prefer=7.0, rating_scale=None):
+        return {
+            "type": "numbers",
+            "min": 0,
+            "instructions": (
+                "Enter a number for each item. Larger numbers mean more important; "
+                "only the ratios between your numbers matter."
+            ),
+        }
+
     def validate(self, payload: Any, option_ids: list[str]) -> None:
         if payload is None:
             return
@@ -164,6 +229,18 @@ class DirectMethod(JudgmentMethod):
 class RatingsMethod(JudgmentMethod):
     id = "ratings"
     label = "Ratings"
+
+    def elicitation(self, *, prefer=3.0, strongly_prefer=7.0, rating_scale=None):
+        if not rating_scale:
+            return None
+        ordered = sorted(rating_scale.items(), key=lambda kv: (-kv[1], kv[0]))
+        return {
+            "type": "categories",
+            "choices": [
+                {"value": word, "label": word[:1].upper() + word[1:]} for word, _ in ordered
+            ],
+            "instructions": "Rate each item using the choices provided.",
+        }
 
     def validate(self, payload: Any, option_ids: list[str]) -> None:
         if payload is None:
@@ -204,6 +281,15 @@ class RankingMethod(JudgmentMethod):
     id = "ranking"
     label = "Ranking"
 
+    def elicitation(self, *, prefer=3.0, strongly_prefer=7.0, rating_scale=None):
+        return {
+            "type": "order",
+            "instructions": (
+                "Arrange the items from most important (top) to least important (bottom), "
+                "then confirm."
+            ),
+        }
+
     def validate(self, payload: Any, option_ids: list[str]) -> None:
         if payload is None:
             return
@@ -234,6 +320,15 @@ class RankingMethod(JudgmentMethod):
 class RankingWithTiesMethod(JudgmentMethod):
     id = "ranking-ties"
     label = "Ranking with ties"
+
+    def elicitation(self, *, prefer=3.0, strongly_prefer=7.0, rating_scale=None):
+        return {
+            "type": "levels",
+            "instructions": (
+                "Give each item a level: 1 is most important, 2 next, and so on. "
+                "Items that matter equally can share a level."
+            ),
+        }
 
     def validate(self, payload: Any, option_ids: list[str]) -> None:
         if payload is None:

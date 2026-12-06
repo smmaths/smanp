@@ -144,6 +144,9 @@ class Network:
     comparison_methods: dict[str, str] = field(default_factory=dict)
     # Judgments: {comparison_key: {viewpoint_id: payload}}
     judgments: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Participant-survey overrides by comparison key. Each entry may set
+    # ``prompt``, ``instructions``, ``help`` (strings) and ``ask`` (bool).
+    comparison_survey: dict[str, dict[str, Any]] = field(default_factory=dict)
     # Python expression / ``def interpret(x):`` applied to the global priority vector.
     interpreter: str = ""
     # Legacy: polarity used to live on the child network. Kept for load migration only.
@@ -200,9 +203,14 @@ class Network:
     def comparison_key_node_cluster(self, source_node_id: str, dest_cluster_id: str) -> str:
         return f"nc:{source_node_id}->{dest_cluster_id}"
 
-    def comparison_key_clusters(self, source_node_id: str) -> str:
-        """Cluster-weight comparison with respect to a source node (standard ANP)."""
-        return f"clusters:{self.id}:{source_node_id}"
+    def comparison_key_clusters(self, source_cluster_id: str) -> str:
+        """Cluster-weight comparison with respect to a source cluster (standard ANP).
+
+        One vector per source cluster. A node in that cluster that links into only
+        some of the destination clusters uses the same vector renormalized over
+        those clusters (done when the supermatrix columns are normalized).
+        """
+        return f"clusters:{self.id}:{source_cluster_id}"
 
     def node_cluster_destinations(self, source_node_id: str) -> list[str]:
         """Cluster ids that ``source_node_id`` connects into (includes own cluster if linked)."""
@@ -251,26 +259,24 @@ class Network:
                 }
             )
         for cluster in self.clusters:
-            for node in cluster.nodes:
-                dests = self.node_cluster_destinations(node.id)
-                if len(dests) < 2:
-                    # Single (or no) destination cluster: weight is trivially 1.
-                    continue
-                key = self.comparison_key_clusters(node.id)
-                items.append(
-                    {
-                        "key": key,
-                        "kind": "clusters",
-                        "label": f"Clusters w.r.t. {node.name}",
-                        "method": self.comparison_methods.get(key, "pairwise"),
-                        "source_node_id": node.id,
-                        "source_cluster_id": cluster.id,
-                    }
-                )
+            dests = self.cluster_destinations(cluster.id)
+            if len(dests) < 2:
+                # Single (or no) destination cluster: weight is trivially 1.
+                continue
+            key = self.comparison_key_clusters(cluster.id)
+            items.append(
+                {
+                    "key": key,
+                    "kind": "clusters",
+                    "label": f"Clusters w.r.t. {cluster.name}",
+                    "method": self.comparison_methods.get(key, "pairwise"),
+                    "source_cluster_id": cluster.id,
+                }
+            )
         return items
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "id": self.id,
             "name": self.name,
             "clusters": [c.to_dict() for c in self.clusters],
@@ -279,6 +285,9 @@ class Network:
             "judgments": dict(self.judgments),
             "interpreter": self.interpreter,
         }
+        if self.comparison_survey:
+            out["comparison_survey"] = {k: dict(v) for k, v in self.comparison_survey.items()}
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Network:
@@ -289,6 +298,9 @@ class Network:
             connections=[Connection.from_dict(c) for c in data.get("connections", [])],
             comparison_methods={str(k): str(v) for k, v in data.get("comparison_methods", {}).items()},
             judgments=dict(data.get("judgments", {})),
+            comparison_survey={
+                str(k): dict(v) for k, v in (data.get("comparison_survey") or {}).items()
+            },
             interpreter=str(data.get("interpreter", "")),
             # Read for migration onto host nodes; no longer written.
             is_inverted=bool(data.get("is_inverted", False)),
