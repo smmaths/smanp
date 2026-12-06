@@ -694,6 +694,10 @@ class MainWindow(QMainWindow):
                 f"Imported with {len(warnings)} warning(s):\n\n{preview}{extra}",
             )
 
+    def open_path(self, path: str) -> None:
+        """Open a ``.smanp`` file at launch (file association or command line)."""
+        self._open_path(path, confirm=False)
+
     def _open_path(self, path: str, *, confirm: bool = True) -> None:
         target = Path(path)
         if not target.exists():

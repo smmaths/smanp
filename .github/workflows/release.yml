@@ -122,8 +122,22 @@ jobs:
           $cmd = Join-Path ${env:ProgramFiles} "Saint Martin ANP\bin\smanp.cmd"
           if (-not (Test-Path $cmd)) { throw "Missing installed launcher: $cmd" }
           & $cmd --help
+
+          # .smanp file association: registered, points at an existing pythonw,
+          # and that interpreter (no .bat PATH setup) can import the UI entry point.
+          $ext = (Get-ItemProperty "Registry::HKEY_LOCAL_MACHINE\Software\Classes\.smanp")."(default)"
+          if ($ext -ne "SaintMartinANP.Decision") { throw ".smanp not associated (got '$ext')" }
+          $open = (Get-ItemProperty "Registry::HKEY_LOCAL_MACHINE\Software\Classes\SaintMartinANP.Decision\shell\open\command")."(default)"
+          Write-Host "open command: $open"
+          if ($open -notmatch '^"(?<exe>[^"]+pythonw\.exe)" -m smanp\.ui\.app "%1"$') { throw "Unexpected open command: $open" }
+          if (-not (Test-Path $Matches.exe)) { throw "Association target missing: $($Matches.exe)" }
+          $env:QT_QPA_PLATFORM = "offscreen"
+          & (Join-Path ${env:ProgramFiles} "Saint Martin ANP\runtime\python.exe") -c "import smanp.ui.app as a; assert a.startup_model_path(['x.smanp']) == 'x.smanp'"
+          if ($LASTEXITCODE -ne 0) { throw "smanp.ui.app import failed under installed runtime" }
+
           $u = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", $msi, "/qn", "/norestart") -Wait -PassThru
           if ($u.ExitCode -ne 0) { throw "msiexec uninstall failed: $($u.ExitCode)" }
+          if (Test-Path "Registry::HKEY_LOCAL_MACHINE\Software\Classes\.smanp") { throw ".smanp association left behind after uninstall" }
 
       - uses: actions/upload-artifact@v4
         with:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -9,6 +10,20 @@ from smanp.branding import PRODUCT_NAME
 from smanp.resources import APP_ICON_PATH
 from smanp.ui.main_window import MainWindow
 from smanp.ui.preferences import apply_appearance
+
+
+def startup_model_path(args: list[str]) -> str | None:
+    """First ``.smanp`` path in launch arguments (file association / CLI).
+
+    ``args`` excludes the program name. Options (``-x``) and non-.smanp
+    arguments are ignored.
+    """
+    for arg in args:
+        if arg.startswith("-"):
+            continue
+        if arg.lower().endswith(".smanp"):
+            return arg
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +47,11 @@ def main(argv: list[str] | None = None) -> int:
     window = MainWindow()
     window.setWindowIcon(icon)
     window.show()
+    # Explorer "Open with" / double-click passes the file as an argument.
+    # app.arguments() has Qt's own options already stripped.
+    startup_path = startup_model_path(app.arguments()[1:])
+    if startup_path:
+        QTimer.singleShot(0, lambda: window.open_path(startup_path))
     return app.exec()
 
 

@@ -38,6 +38,7 @@
       <Files Directory="INSTALLFOLDER" Include="!(bindpath.Payload)\**" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="BinPathEnv" />
+      <ComponentRef Id="SmanpFileAssociation" />
     </Feature>
 
     <Component
@@ -80,6 +81,36 @@
           Type="integer"
           Value="1"
           KeyPath="yes" />
+    </Component>
+
+    <!--
+      .smanp file association (per-machine, HKLM\Software\Classes).
+      Written as plain registry values so the command line is exact:
+      pythonw.exe runs the UI directly (no console window, unlike the .bat
+      launcher) and Explorer passes the file as "%1" -> smanp.ui.app opens it.
+      smanp.ico is installed beside the app for the document icon.
+    -->
+    <Component
+        Id="SmanpFileAssociation"
+        Directory="INSTALLFOLDER"
+        Guid="d3e4f506-7182-49ab-8c1d-e2f305162839">
+      <File Id="SmanpIcoFile" Source="!(bindpath.Assets)\smanp.ico" KeyPath="yes" />
+      <RegistryKey Root="HKLM" Key="Software\Classes\.smanp">
+        <RegistryValue Type="string" Value="SaintMartinANP.Decision" />
+        <RegistryValue Type="string" Name="Content Type" Value="application/x-smanp" />
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="Software\Classes\SaintMartinANP.Decision">
+        <RegistryValue Type="string" Value="Saint Martin ANP decision" />
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="Software\Classes\SaintMartinANP.Decision\DefaultIcon">
+        <RegistryValue Type="string" Value="[INSTALLFOLDER]smanp.ico,0" />
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="Software\Classes\SaintMartinANP.Decision\shell\open">
+        <RegistryValue Type="string" Name="FriendlyAppName" Value="Saint Martin ANP" />
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="Software\Classes\SaintMartinANP.Decision\shell\open\command">
+        <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]runtime\pythonw.exe&quot; -m smanp.ui.app &quot;%1&quot;" />
+      </RegistryKey>
     </Component>
 
     <ui:WixUI Id="WixUI_Minimal" />
