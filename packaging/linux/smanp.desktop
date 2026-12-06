@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Saint Martin ANP
+Comment=Agentic Analytic Network Process — Saint Martin Mathematics
+Exec=/usr/bin/smanp-ui %f
+Icon=smanp
+Terminal=false
+Type=Application
+Categories=Science;Education;Office;
+Keywords=ANP;AHP;decision;priority;agentic;
+MimeType=application/x-smanp;
+StartupWMClass=smanp-ui

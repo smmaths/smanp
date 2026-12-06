@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from smanp.branding import PRODUCT_NAME
 from smanp.resources import APP_ICON_PATH
+from smanp.ui.file_open import FileOpenRouter
 from smanp.ui.main_window import MainWindow
 from smanp.ui.preferences import apply_appearance
 
@@ -41,17 +42,22 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName(PRODUCT_NAME)
     app.setApplicationDisplayName(PRODUCT_NAME)
     app.setDesktopFileName("smanp")
+    # macOS Finder "open document" arrives as a FileOpen event on the app.
+    # Install before the window so launch-time opens are queued, not lost.
+    router = FileOpenRouter(app)
+    app.installEventFilter(router)
     apply_appearance(app=app)
     icon = QIcon(str(APP_ICON_PATH))
     app.setWindowIcon(icon)
     window = MainWindow()
     window.setWindowIcon(icon)
     window.show()
-    # Explorer "Open with" / double-click passes the file as an argument.
+    router.bind(window.open_path)
+    # Windows and Linux pass the file as an argument ("%1" / "%f").
     # app.arguments() has Qt's own options already stripped.
     startup_path = startup_model_path(app.arguments()[1:])
     if startup_path:
-        QTimer.singleShot(0, lambda: window.open_path(startup_path))
+        QTimer.singleShot(0, lambda: router.request(startup_path))
     return app.exec()
 
 

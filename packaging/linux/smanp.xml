@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Installed to /usr/share/mime/packages/smanp.xml by the .deb.
+     A .smanp file is a zip package; this MIME type makes desktops
+     associate *.smanp with smanp.desktop. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-smanp">
+    <comment>Saint Martin ANP decision</comment>
+    <icon name="smanp"/>
+    <glob pattern="*.smanp"/>
+  </mime-type>
+</mime-info>

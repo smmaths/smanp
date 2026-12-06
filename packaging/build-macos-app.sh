@@ -101,40 +101,7 @@ chmod 755 "$DMG_ROOT/bin/smanp" "$DMG_ROOT/bin/smanp-ui"
 
 "$SCRIPT_DIR/copy-examples.sh" "$DMG_ROOT/examples"
 
-cat > "$CONTENTS/Info.plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key>
-  <string>en</string>
-  <key>CFBundleExecutable</key>
-  <string>Saint Martin ANP</string>
-  <key>CFBundleIconFile</key>
-  <string>AppIcon</string>
-  <key>CFBundleIdentifier</key>
-  <string>com.smmaths.smanp</string>
-  <key>CFBundleInfoDictionaryVersion</key>
-  <string>6.0</string>
-  <key>CFBundleName</key>
-  <string>Saint Martin ANP</string>
-  <key>CFBundleDisplayName</key>
-  <string>Saint Martin ANP</string>
-  <key>CFBundleGetInfoString</key>
-  <string>Saint Martin ANP — Agentic Analytic Network Process</string>
-  <key>CFBundlePackageType</key>
-  <string>APPL</string>
-  <key>CFBundleShortVersionString</key>
-  <string>${VERSION}</string>
-  <key>CFBundleVersion</key>
-  <string>${VERSION}</string>
-  <key>LSMinimumSystemVersion</key>
-  <string>12.0</string>
-  <key>NSHighResolutionCapable</key>
-  <true/>
-</dict>
-</plist>
-EOF
+sed "s/@VERSION@/${VERSION}/g" "$SCRIPT_DIR/macos/Info.plist.in" > "$CONTENTS/Info.plist"
 
 cat > "$DMG_ROOT/README.txt" <<EOF
 Saint Martin ANP ${VERSION} (${ARCH_LABEL})

@@ -58,18 +58,10 @@ EOF
 chmod 755 "$STAGE/usr/bin/smanp" "$STAGE/usr/bin/smanp-ui"
 
 cp -f "$ICON_SRC" "$STAGE/usr/share/icons/hicolor/256x256/apps/smanp.png"
-cat > "$STAGE/usr/share/applications/smanp.desktop" <<EOF
-[Desktop Entry]
-Name=Saint Martin ANP
-Comment=Agentic Analytic Network Process — Saint Martin Mathematics
-Exec=/usr/bin/smanp-ui
-Icon=smanp
-Terminal=false
-Type=Application
-Categories=Science;Education;Office;
-Keywords=ANP;AHP;decision;priority;agentic;
-StartupWMClass=smanp-ui
-EOF
+cp -f "$ROOT/packaging/linux/smanp.desktop" "$STAGE/usr/share/applications/smanp.desktop"
+# .smanp MIME type (application/x-smanp) so file managers offer smanp-ui
+mkdir -p "$STAGE/usr/share/mime/packages"
+cp -f "$ROOT/packaging/linux/smanp.xml" "$STAGE/usr/share/mime/packages/smanp.xml"
 
 "$SCRIPT_DIR/copy-examples.sh" "$STAGE/usr/share/smanp/examples"
 
@@ -100,7 +92,7 @@ Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
 Maintainer: Saint Martin Mathematics <support@smmaths.com>
-Depends: libc6, libxcb1, libxkbcommon0, libglib2.0-0, libgl1, libegl1, libfontconfig1, libdbus-1-3, libxcb-cursor0
+Depends: libc6, libxcb1, libxkbcommon0, libglib2.0-0, libgl1, libegl1, libfontconfig1, libdbus-1-3, libxcb-cursor0, shared-mime-info
 Recommends: libxcb-xinerama0, libxkbcommon-x11-0
 Description: Saint Martin ANP — Agentic Analytic Network Process
  Analytic Network Process desktop app, library, and CLI from
@@ -112,6 +104,9 @@ EOF
 cat > "$STAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
+if command -v update-mime-database >/dev/null 2>&1; then
+  update-mime-database /usr/share/mime || true
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database -q /usr/share/applications || true
 fi
