@@ -23,9 +23,25 @@ rejected with a clear error.
 Open the HTML file in any browser (no install, no network, no account). They
 enter **their name** and, optionally, a **viewpoint name** (blank means use their
 name), answer one question per page, then **Save response file** and send it back.
-Progress is kept in the browser; a saved response file can also be loaded to
-continue later. If attachments are blocked, **Show response text** lets them paste
-the JSON into an email.
+If attachments are blocked, **Show response text** lets them paste the JSON into
+an email.
+
+**Finding their way.** Each question page starts with cascading pickers that
+mirror the app: *Compare* (Groups or Elements), *With respect to* (a cluster, or
+a node grouped by its cluster), and *Compare elements of* (the destination
+cluster, only when the node has several). Each entry is marked ✓ done, ◐ started
+or • not started. **All questions** opens an outline grouped by cluster, with
+**Next unanswered question**. The bar counts *judgments* (pairs, ratings, ...),
+not questions, so a ten-pair question weighs more than a two-option one, and
+half-finished questions count.
+
+**Coming back later.** Every change is saved to the browser's `localStorage`
+(per questionnaire structure, so a re-sent questionnaire with new wording keeps
+the answers). The header shows when it last saved; if the browser blocks storage
+(private browsing), it warns and the intro page explains. **Save a copy** (any
+time) downloads the same file format as the final response, plus the
+half-answered pages, and **Your details** > *Load it here* restores it on any
+computer. **Clear my saved answers** is for shared machines.
 
 Only complete answers are exported; unanswered questions are left out and
 import as "no judgment" (equal weights).

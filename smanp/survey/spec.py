@@ -184,12 +184,14 @@ def build_survey(
             continue
 
         if comp["kind"] == "node_cluster":
-            _, source_node = net.find_node(comp["source_node_id"])
+            source_cluster, source_node = net.find_node(comp["source_node_id"])
             source_name, source_description = source_node.name, source_node.description
+            group_name = source_cluster.name
             dest_name = net.cluster(comp["dest_cluster_id"]).name
         else:
             source_name = net.cluster(comp["source_cluster_id"]).name
             source_description = ""
+            group_name = source_name
             dest_name = ""
         values = {
             "source": source_name,
@@ -223,6 +225,10 @@ def build_survey(
                 "kind": comp["kind"],
                 "method": method.id,
                 "section": source_name,
+                # Where the item sits in the model, for renderers that offer navigation:
+                # the source's cluster, and the destination cluster (empty for cluster weights).
+                "group": group_name,
+                "dest": dest_name,
                 "prompt": _fill(override.get("prompt") or default_prompt(net, comp), values),
                 "instructions": _fill(override.get("instructions") or instructions, values),
                 "help": _fill(override.get("help") or source_description, values),

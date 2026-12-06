@@ -97,7 +97,10 @@ def test_spec_covers_each_primitive_and_derives_wording() -> None:
     assert first["section"] == "Best fleet"
     assert first["help"] == "Pick the fleet to buy."
     assert first["prompt"] == "With respect to \u201cBest fleet\u201d, how important is each element of \u201cCriteria\u201d?"
+    # Navigation hints: the source's cluster and the destination cluster.
+    assert (first["group"], first["dest"]) == ("Goal", "Criteria")
     alt_item = next(i for i in spec["items"] if i["method"] == "direct")
+    assert (alt_item["group"], alt_item["dest"]) == ("Criteria", "Alternatives")
     assert alt_item["prompt"] == "With respect to \u201cPrice\u201d, how do the alternatives compare?"
     assert alt_item["options"][0]["name"] == "Electric"
     assert next(i for i in spec["items"] if i["method"] == "ratings")["input"]["choices"][0]["value"] == "good"

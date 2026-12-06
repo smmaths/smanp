@@ -62,6 +62,25 @@
   .review li { margin: 4px 0; }
   .review a { color: var(--accent); cursor: pointer; text-decoration: underline; }
   textarea.out { width: 100%; height: 160px; font: .8rem/1.3 ui-monospace, monospace; margin-top: 8px; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tools button { padding: 4px 12px; font-size: .9rem; }
+  .bar-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+  .saved.warn { color: var(--warn); font-weight: 600; }
+  .banner { background: #fff4e0; border: 1px solid #e8c27a; color: #6b4300; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+  .cascade { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .cascade label { display: flex; flex-direction: column; font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; gap: 2px; }
+  .cascade select { max-width: 260px; text-transform: none; letter-spacing: 0; font-size: .95rem; color: var(--fg); }
+  details.group { border-top: 1px solid var(--line); padding: 6px 0; }
+  details.group:first-of-type { border-top: 0; }
+  details.group > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+  details.group > summary .count { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  .rows { list-style: none; margin: 0 0 8px; padding: 0 0 0 18px; }
+  .rows li { margin: 3px 0; }
+  .rows .sub { list-style: none; padding-left: 22px; margin: 2px 0 4px; }
+  .rows a { color: var(--fg); cursor: pointer; text-decoration: none; border-bottom: 1px dotted var(--muted); }
+  .rows a:hover { color: var(--accent); }
+  .mark { display: inline-block; width: 1.3em; text-align: center; }
+  .mark.done { color: var(--ok); } .mark.part { color: var(--warn); } .mark.none { color: var(--muted); }
   .hidden { display: none; }
   @media (max-width: 560px) { .step .short { font-size: .6rem; } }
 </style>
@@ -70,9 +89,10 @@
 <main>
   <header class="top">
     <h1 id="title"></h1>
-    <span class="meta" id="where"></span>
+    <span class="tools" id="tools"></span>
   </header>
   <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+  <div class="bar-row"><span class="meta" id="progtext"></span><span class="meta saved" id="saved"></span></div>
   <div id="content" style="margin-top:16px"></div>
 </main>
 
@@ -85,6 +105,12 @@
   var STORE_KEY = "smanp-survey:" + SURVEY.model.fingerprint;
   var content = document.getElementById("content");
   var state = loadState() || { participant: { name: "", viewpoint: "" }, drafts: {}, page: 0 };
+  // Older saves lack these; page -1 is the outline, `last` is the last question visited.
+  if (typeof state.last !== "number") state.last = state.page > 0 ? state.page : 0;
+  var storageOk = storageWorks();
+  var savedAt = state.savedAt || null;
+  // Every item belongs to a source (a cluster for group weights, a node otherwise).
+  ITEMS.forEach(function (it, i) { it._i = i + 1; it._src = it.key.split("->")[0]; it._group = it.group || it.section; it._dest = it.dest || ""; });
 
   document.getElementById("title").textContent = SURVEY.title;
 
@@ -107,9 +133,26 @@
   function loadState() {
     try { var raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
   }
-  function saveState() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* private mode etc. */ }
+  function storageWorks() {
+    try { localStorage.setItem("smanp-survey:test", "1"); localStorage.removeItem("smanp-survey:test"); return true; } catch (e) { return false; }
   }
+  function saveState() {
+    state.savedAt = new Date().toISOString();
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); storageOk = true; savedAt = state.savedAt; }
+    catch (e) { storageOk = false; /* private mode, storage full or blocked */ }
+    showSaved();
+  }
+  function showSaved() {
+    var node = document.getElementById("saved");
+    if (!node) return;
+    node.className = "meta saved" + (storageOk ? "" : " warn");
+    node.textContent = storageOk
+      ? (savedAt ? "Progress saved in this browser at " + new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "")
+      : "\u26a0 This browser can\u2019t keep your progress. Use \u201cSave a copy\u201d before you close this page.";
+  }
+  // Last-chance save when the page is hidden or closed (answers are also saved on every change).
+  window.addEventListener("pagehide", saveState);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveState(); });
   function pairs(item) {
     var out = [], o = item.options;
     for (var i = 0; i < o.length; i++) for (var j = i + 1; j < o.length; j++) out.push([o[i], o[j]]);
@@ -175,6 +218,28 @@
   function answeredCount() {
     return ITEMS.filter(function (it) { return evaluate(it).payload !== null; }).length;
   }
+  // Progress counts judgments (pairs, ratings, ...), not questions, so a 10-pair question
+  // weighs more than a 2-option one. Partial work on a question counts too.
+  function progress() {
+    var done = 0, total = 0, answered = 0;
+    ITEMS.forEach(function (it) {
+      var r = evaluate(it);
+      total += r.total; done += r.payload !== null ? r.total : Math.min(r.done, r.total);
+      if (r.payload !== null) answered++;
+    });
+    return { done: done, total: total, answered: answered };
+  }
+  function itemStatus(it) {
+    var r = evaluate(it);
+    return r.payload !== null ? "done" : r.done > 0 ? "part" : "none";
+  }
+  function nextUnanswered(from) {
+    for (var k = 1; k <= ITEMS.length; k++) {
+      var idx = ((from - 1 + k) % ITEMS.length) + 1;
+      if (evaluate(ITEMS[idx - 1]).payload === null) return idx;
+    }
+    return 0;
+  }
   function buildResponse() {
     var answers = {};
     ITEMS.forEach(function (it) { var r = evaluate(it); if (r.payload !== null) answers[it.key] = r.payload; });
@@ -185,28 +250,51 @@
       survey_title: SURVEY.title,
       participant: { name: name, viewpoint: state.participant.viewpoint.trim() || name },
       submitted_at: new Date().toISOString(),
-      answers: answers
+      answers: answers,
+      // Unfinished questions, so "Load it here" can restore half-answered pages.
+      // SMAnp ignores this when importing.
+      progress: { drafts: state.drafts }
     };
+  }
+  function downloadResponse() {
+    var who = state.participant.viewpoint.trim() || state.participant.name.trim() || "participant";
+    var blob = new Blob([JSON.stringify(buildResponse(), null, 2)], { type: "application/json" });
+    var a = el("a", { href: URL.createObjectURL(blob), download: "response-" + slug(who) + "-" + new Date().toISOString().slice(0, 10) + ".json" });
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
   // ---------- page chrome ----------
-  var LAST = ITEMS.length + 1; // 0 intro, 1..N items, N+1 review
+  var LAST = ITEMS.length + 1; // 0 intro, 1..N items, N+1 review, -1 outline
   function go(page) {
-    state.page = Math.max(0, Math.min(LAST, page));
+    state.page = Math.max(-1, Math.min(LAST, page));
+    if (state.page >= 1 && state.page <= ITEMS.length) state.last = state.page;
     saveState();
     render();
     window.scrollTo(0, 0);
   }
   function updateBar() {
-    document.getElementById("bar").style.width = (ITEMS.length ? (answeredCount() / ITEMS.length) * 100 : 0) + "%";
-    document.getElementById("where").textContent =
-      state.page === 0 ? "" : state.page === LAST ? "Review" : "Question " + state.page + " of " + ITEMS.length;
+    var p = progress();
+    document.getElementById("bar").style.width = (p.total ? (p.done / p.total) * 100 : 0) + "%";
+    document.getElementById("progtext").textContent = state.page === 0 ? "" :
+      p.done + " of " + p.total + " judgments \u00b7 " + p.answered + " of " + ITEMS.length + " questions complete";
+    showSaved();
+  }
+  function renderTools() {
+    var tools = document.getElementById("tools");
+    tools.textContent = "";
+    if (state.page === 0) return;
+    tools.appendChild(el("button", { class: "secondary", text: "Your details", title: "Change your name or load a saved file", onclick: function () { go(0); } }));
+    tools.appendChild(el("button", { class: "secondary", text: "All questions", onclick: function () { go(-1); } }));
+    tools.appendChild(el("button", { class: "secondary", text: "Save a copy", title: "Download your answers so far as a file", onclick: downloadResponse }));
   }
   function render() {
     content.textContent = "";
     if (state.page === 0) renderIntro();
+    else if (state.page === -1) renderOutline();
     else if (state.page === LAST) renderReview();
     else renderItem(ITEMS[state.page - 1]);
+    renderTools();
     updateBar();
   }
 
@@ -214,19 +302,28 @@
   function renderIntro() {
     var nameIn = el("input", { type: "text", id: "pname", autocomplete: "name", value: state.participant.name });
     var vpIn = el("input", { type: "text", id: "pvp", value: state.participant.viewpoint, placeholder: "e.g. Operations manager (optional)" });
-    var start = el("button", { text: state.page === 0 && answeredCount() > 0 ? "Continue" : "Start", disabled: !state.participant.name.trim() });
+    var started = progress().done > 0;
+    var start = el("button", { text: started ? "Continue where I left off" : "Start", disabled: !state.participant.name.trim() });
     nameIn.addEventListener("input", function () { state.participant.name = nameIn.value; start.disabled = !nameIn.value.trim(); saveState(); });
     vpIn.addEventListener("input", function () { state.participant.viewpoint = vpIn.value; saveState(); });
-    start.addEventListener("click", function () { go(1); });
+    start.addEventListener("click", function () { go(started && state.last >= 1 ? state.last : 1); });
+    var clear = el("button", { class: "secondary", text: "Clear my saved answers", onclick: function () {
+      if (!confirm("Delete all answers saved in this browser and start again?")) return;
+      state.drafts = {}; state.page = 0; state.last = 0; saveState(); render();
+    } });
     var resume = el("input", { type: "file", accept: ".json,application/json" });
     resume.addEventListener("change", function () { if (resume.files[0]) resumeFromFile(resume.files[0]); });
     var card = el("div", { class: "card" }, [
       el("h2", { text: SURVEY.title }),
       el("p", { text: SURVEY.intro, style: "white-space:pre-wrap" }),
-      el("p", { class: "meta", text: ITEMS.length + " question" + (ITEMS.length === 1 ? "" : "s") + ". Your progress is saved in this browser as you go." }),
+      storageOk ? null : el("div", { class: "banner", text: "This browser is blocking saved progress (private browsing, or storage turned off). You can still answer, but nothing is kept if you close the page. Use \u201cSave a copy\u201d often, and load that file here later." }),
+      el("p", { class: "meta", text: ITEMS.length + " question" + (ITEMS.length === 1 ? "" : "s") + ". " + (storageOk
+        ? "Your answers are saved in this browser as you go, so you can close the page and come back later on this computer, in this browser."
+        : "") + " \u201cSave a copy\u201d (top right once you start) downloads a file that works on any computer." }),
+      started ? el("p", { class: "meta", text: "Saved answers found: " + progress().answered + " of " + ITEMS.length + " questions complete." }) : null,
       el("label", { class: "field", for: "pname", text: "Your name" }), nameIn,
       el("label", { class: "field", for: "pvp" }, ["Viewpoint name ", el("span", { class: "desc", text: "A short label for the perspective you are answering from. Leave blank to use your name." })]), vpIn,
-      el("div", { class: "nav" }, [start]),
+      el("div", { class: "nav" }, [start, el("span", { class: "spacer" }), started ? clear : null]),
       el("hr"),
       el("p", { class: "meta" }, ["Already saved a response file and want to continue? Load it here: ", resume])
     ]);
@@ -242,6 +339,12 @@
         state.participant = { name: (data.participant && data.participant.name) || "", viewpoint: (data.participant && data.participant.viewpoint) || "" };
         state.drafts = {};
         ITEMS.forEach(function (it) { if (data.answers && it.key in data.answers) state.drafts[it.key] = draftFromPayload(it, data.answers[it.key]); });
+        var saved = data.progress && data.progress.drafts;
+        if (saved && typeof saved === "object") {
+          ITEMS.forEach(function (it) {
+            if (saved[it.key] && !(it.key in state.drafts)) state.drafts[it.key] = saved[it.key]; // half-answered pages
+          });
+        }
         saveState(); render();
       } catch (e) { alert("Could not load that file: " + e.message); }
     };
@@ -267,7 +370,7 @@
   // ---------- items ----------
   function renderItem(item) {
     var card = el("div", { class: "card" });
-    card.appendChild(el("div", { class: "section", text: item.section }));
+    card.appendChild(renderCascade(item));
     card.appendChild(el("h2", { text: item.prompt }));
     if (item.help) card.appendChild(el("div", { class: "help", text: item.help }));
     if (item.instructions) card.appendChild(el("p", { class: "instructions", text: item.instructions }));
@@ -290,18 +393,121 @@
     else body.appendChild(el("p", { text: "This question type is not supported by this questionnaire file." }));
     refresh();
 
-    var jump = el("select", { "aria-label": "Jump to question" });
-    jump.appendChild(el("option", { value: "0", text: "Jump to\u2026" }));
-    ITEMS.forEach(function (it, i) {
-      jump.appendChild(el("option", { value: String(i + 1), text: (evaluate(it).payload !== null ? "\u2713 " : "\u2022 ") + (i + 1) + ". " + it.section + (it.kind === "clusters" ? " (groups)" : "") }));
-    });
-    jump.addEventListener("change", function () { var v = parseInt(jump.value, 10); if (v) go(v); });
     card.appendChild(el("div", { class: "nav" }, [
       el("button", { class: "secondary", text: "Back", onclick: function () { go(state.page - 1); } }),
-      jump,
       el("span", { class: "spacer" }),
+      el("button", { class: "secondary", text: "Next unanswered", onclick: function () {
+        var todo = nextUnanswered(item._i);
+        if (todo) go(todo); else go(LAST);
+      } }),
       el("button", { text: state.page === ITEMS.length ? "Review" : "Next", onclick: function () { go(state.page + 1); } })
     ]));
+    content.appendChild(card);
+  }
+
+
+  // ---------- navigation: breadcrumbs, cascading pickers, outline ----------
+  var MARK = { done: "\u2713", part: "\u25d0", none: "\u2022" };
+  function markEl(status) { return el("span", { class: "mark " + status, text: MARK[status] }); }
+  function statusOf(items) {
+    var st = items.map(itemStatus);
+    if (st.every(function (x) { return x === "done"; })) return "done";
+    return st.every(function (x) { return x === "none"; }) ? "none" : "part";
+  }
+  // Ordered sources: one per cluster (group weights) or node (element comparisons).
+  function sourceList() {
+    var out = [], byId = {};
+    ITEMS.forEach(function (it) {
+      var s = byId[it._src];
+      if (!s) { s = byId[it._src] = { id: it._src, kind: it.kind, name: it.section, group: it._group, items: [] }; out.push(s); }
+      s.items.push(it);
+    });
+    return out;
+  }
+  function firstOpen(items) {
+    for (var k = 0; k < items.length; k++) if (evaluate(items[k]).payload === null) return items[k]._i;
+    return items[0]._i;
+  }
+  function renderCascade(item) {
+    var all = sourceList();
+    var kinds = {}; all.forEach(function (s) { kinds[s.kind] = true; });
+    var row = el("div", { class: "cascade" });
+    if (kinds.clusters && kinds.node_cluster) {
+      var kindSel = el("select", { "aria-label": "Kind of comparison" });
+      kindSel.appendChild(el("option", { value: "clusters", text: "Groups (clusters)" }));
+      kindSel.appendChild(el("option", { value: "node_cluster", text: "Elements (nodes)" }));
+      kindSel.value = item.kind;
+      kindSel.addEventListener("change", function () {
+        var first = all.filter(function (s) { return s.kind === kindSel.value; });
+        var items = [].concat.apply([], first.map(function (s) { return s.items; }));
+        if (items.length) go(firstOpen(items));
+      });
+      row.appendChild(el("label", {}, ["Compare", kindSel]));
+    }
+    var srcSel = el("select", { "aria-label": "With respect to" });
+    var groups = {};
+    all.filter(function (s) { return s.kind === item.kind; }).forEach(function (s) {
+      var parent = srcSel;
+      if (item.kind === "node_cluster") {
+        parent = groups[s.group] = groups[s.group] || srcSel.appendChild(el("optgroup", { label: s.group }));
+      }
+      parent.appendChild(el("option", { value: s.id, text: MARK[statusOf(s.items)] + " " + s.name }));
+    });
+    srcSel.value = item._src;
+    srcSel.addEventListener("change", function () {
+      var s = all.filter(function (x) { return x.id === srcSel.value; })[0];
+      if (s) go(firstOpen(s.items));
+    });
+    row.appendChild(el("label", {}, [item.kind === "clusters" ? "With respect to group" : "With respect to", srcSel]));
+    var mine = all.filter(function (s) { return s.id === item._src; })[0];
+    if (mine && mine.items.length > 1) {
+      var destSel = el("select", { "aria-label": "Compare elements of" });
+      mine.items.forEach(function (it) { destSel.appendChild(el("option", { value: String(it._i), text: MARK[itemStatus(it)] + " " + (it._dest || it.prompt) })); });
+      destSel.value = String(item._i);
+      destSel.addEventListener("change", function () { go(parseInt(destSel.value, 10)); });
+      row.appendChild(el("label", {}, ["Compare elements of", destSel]));
+    }
+    return row;
+  }
+  function renderOutline() {
+    var p = progress();
+    var card = el("div", { class: "card" });
+    card.appendChild(el("h2", { text: "All questions" }));
+    card.appendChild(el("p", { class: "meta", text: p.done + " of " + p.total + " judgments made \u00b7 " + p.answered + " of " + ITEMS.length + " questions complete. \u2713 done, \u25d0 started, \u2022 not started." }));
+    var todo = nextUnanswered(0);
+    card.appendChild(el("div", { class: "nav", style: "justify-content:flex-start;margin:0 0 8px" }, [
+      todo ? el("button", { text: p.done > 0 ? "Next unanswered question" : "Start", onclick: function () { go(todo); } }) : null,
+      el("button", { class: "secondary", text: "Review and save", onclick: function () { go(LAST); } })
+    ]));
+    var all = sourceList(), order = [], byGroup = {};
+    all.forEach(function (s) {
+      var g = byGroup[s.group];
+      if (!g) { g = byGroup[s.group] = { name: s.group, sources: [] }; order.push(g); }
+      g.sources.push(s);
+    });
+    function link(it, text) { return el("a", { text: text, onclick: function () { go(it._i); } }); }
+    order.forEach(function (g) {
+      var items = [].concat.apply([], g.sources.map(function (s) { return s.items; }));
+      var doneN = items.filter(function (it) { return itemStatus(it) === "done"; }).length;
+      var det = el("details", { class: "group" });
+      if (doneN < items.length) det.setAttribute("open", "");
+      det.appendChild(el("summary", {}, [markEl(statusOf(items)), g.name, el("span", { class: "count", text: doneN + " of " + items.length })]));
+      var ul = el("ul", { class: "rows" });
+      g.sources.forEach(function (s) {
+        if (s.kind === "clusters") {
+          ul.appendChild(el("li", {}, [markEl(itemStatus(s.items[0])), link(s.items[0], "How important is each group, with respect to " + s.name + "?")]));
+        } else if (s.items.length === 1) {
+          var it = s.items[0];
+          ul.appendChild(el("li", {}, [markEl(itemStatus(it)), link(it, s.name + (it._dest ? " \u2192 " + it._dest : ""))]));
+        } else {
+          var sub = el("ul", { class: "sub" });
+          s.items.forEach(function (it) { sub.appendChild(el("li", {}, [markEl(itemStatus(it)), link(it, "\u2192 " + it._dest)])); });
+          ul.appendChild(el("li", {}, [markEl(statusOf(s.items)), s.name, sub]));
+        }
+      });
+      det.appendChild(ul);
+      card.appendChild(det);
+    });
     content.appendChild(card);
   }
 
@@ -466,12 +672,7 @@
     var out = el("textarea", { class: "out hidden", readonly: true, "aria-label": "Response text" });
     function responseText() { return JSON.stringify(buildResponse(), null, 2); }
     var download = el("button", { text: "Save response file", disabled: !name || done === 0 });
-    download.addEventListener("click", function () {
-      var blob = new Blob([responseText()], { type: "application/json" });
-      var a = el("a", { href: URL.createObjectURL(blob), download: "response-" + slug(state.participant.viewpoint || name) + "-" + new Date().toISOString().slice(0, 10) + ".json" });
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    });
+    download.addEventListener("click", downloadResponse);
     var copy = el("button", { class: "secondary", text: "Show response text to copy", disabled: !name || done === 0 });
     copy.addEventListener("click", function () {
       out.value = responseText(); out.classList.remove("hidden"); out.focus(); out.select();
