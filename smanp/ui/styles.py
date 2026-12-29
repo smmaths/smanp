@@ -230,7 +230,6 @@ QTableWidget#synthMatrix {
   border: 1px solid {line};
   border-radius: 12px;
   gridline-color: {line};
-  font-variant-numeric: tabular-nums;
 }
 QTableWidget#synthMatrix::item {
   padding: 4px 6px;

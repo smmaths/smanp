@@ -209,6 +209,7 @@ def test_synthesis_expand_hides_edit_keeps_list(window, qtbot) -> None:
     matrix = panel.result_wrap.findChild(QTableWidget, "synthMatrix")
     assert scores is not None and scores.isVisible()
     assert matrix is not None and matrix.isVisible()
+    assert matrix.font().isFeatureSet(QFont.Tag("tnum"))
     score_bottom = scores.mapTo(panel.result_wrap, scores.rect().bottomLeft()).y()
     matrix_top = matrix.mapTo(panel.result_wrap, matrix.rect().topLeft()).y()
     score_left = scores.mapTo(panel.result_wrap, scores.rect().topLeft()).x()

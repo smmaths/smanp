@@ -959,6 +959,11 @@ class SynthesisPanel(QWidget):
         n = len(labels)
         table = QTableWidget(n, n)
         table.setObjectName("synthMatrix")
+        # Qt stylesheets ignore CSS font-variant-numeric; set tabular figures here
+        # so matrix columns keep a constant digit width.
+        matrix_font = QFont(table.font())
+        matrix_font.setFeature(QFont.Tag("tnum"), 1)
+        table.setFont(matrix_font)
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
