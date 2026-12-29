@@ -83,8 +83,9 @@ def _sensitivity_chart(
     ax.grid(True, alpha=0.25)
     ax.legend(loc="best", fontsize=8)
     canvas = FigureCanvasQTAgg(fig)
-    canvas.setParent(parent)
-    canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+    canvas.setMinimumHeight(300)
+    canvas.setMinimumWidth(160)
+    canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.MinimumExpanding)
     return canvas
 
 
@@ -296,9 +297,10 @@ class NodeSensitivityAnalysis(AnalysisType):
     def result_widget(self, api, result, *, expanded, parent=None):
         del api
         wrap = QWidget(parent)
-        wrap.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        wrap.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         lay = QVBoxLayout(wrap)
         lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
         if not result:
             lay.addWidget(hint("Run the analysis to see sensitivity results."))
             return wrap

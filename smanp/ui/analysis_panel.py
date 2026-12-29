@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QMessageBox,
     QPushButton,
@@ -171,13 +172,20 @@ class AnalysisPanel(QWidget):
         self.result_scroll = QScrollArea()
         self.result_scroll.setWidgetResizable(True)
         self.result_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.result_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         result_inner = QWidget()
-        result_inner.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        result_inner.setMinimumWidth(0)
+        # Minimum vertically so tall results scroll instead of being squeezed
+        # under the chart or the scrollbar.
+        result_inner.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self.result_host = QVBoxLayout(result_inner)
-        self.result_host.setContentsMargins(0, 0, 0, 0)
+        self.result_host.setContentsMargins(0, 0, 10, 0)
+        # Keep the scroll widget at least as tall as its contents so charts
+        # are not squeezed on top of the labels below them.
+        self.result_host.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.result_scroll.setWidget(result_inner)
         result_outer.addWidget(self.result_scroll, stretch=1)
-        self.body_lay.addWidget(self.result_wrap)
+        self.body_lay.addWidget(self.result_wrap, stretch=1)
 
         esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
         esc.activated.connect(self._on_escape)
@@ -219,6 +227,11 @@ class AnalysisPanel(QWidget):
             item = lay.takeAt(0)
             w = item.widget()
             if w is not None:
+                # takeAt leaves the widget parented and visible until the event
+                # loop runs deleteLater, so stale configs/results paint on top
+                # of the newly selected analysis.
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
             child = item.layout()
             if child is not None:
@@ -336,6 +349,7 @@ class AnalysisPanel(QWidget):
         atype = get_analysis_type(item.type_id)
         head = QLabel(f"Results · {atype.name}")
         head.setObjectName("paneKicker")
+        head.setWordWrap(True)
         self.result_head_host.addWidget(head)
         self.refresh_btn.setEnabled(not self._running)
         self.expand_btn.setText("Collapse" if self._expanded else "Expand")
@@ -353,9 +367,17 @@ class AnalysisPanel(QWidget):
             self.result_host.addStretch(1)
             return
 
-        widget = atype.result_widget(
-            self.api, self._last_result, expanded=self._expanded, parent=self
-        )
+        try:
+            widget = atype.result_widget(
+                self.api, self._last_result, expanded=self._expanded, parent=self
+            )
+        except Exception as exc:  # noqa: BLE001
+            failed = QLabel(f"Could not show results: {exc}")
+            failed.setObjectName("hintLabel")
+            failed.setWordWrap(True)
+            self.result_host.addWidget(failed)
+            self.result_host.addStretch(1)
+            return
         self.result_host.addWidget(widget, stretch=1)
 
     def _apply_expand_layout(self) -> None:

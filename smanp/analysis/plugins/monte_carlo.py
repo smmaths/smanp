@@ -3,7 +3,14 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-from PySide6.QtWidgets import QDoubleSpinBox, QLabel, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QDoubleSpinBox,
+    QLabel,
+    QSizePolicy,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 from smanp.analysis.base import AnalysisType
 from smanp.analysis.context import (
@@ -140,6 +147,8 @@ class SupermatrixMonteCarlo(AnalysisType):
 
     def result_widget(self, api, result, *, expanded, parent=None):
         wrap = QWidget(parent)
+        wrap.setMinimumWidth(0)
+        wrap.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         lay = QVBoxLayout(wrap)
         lay.setContentsMargins(0, 0, 0, 0)
         if not result:

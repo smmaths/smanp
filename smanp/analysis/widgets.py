@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QFormLayout,
@@ -44,24 +44,92 @@ def lead(text: str, parent: QWidget | None = None) -> QLabel:
     return lbl
 
 
+class _StatFlow(QWidget):
+    """Stat cards in a row that wraps when the results pane is narrow."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._cards: list[QWidget] = []
+        self._gap = 8
+        policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def add_card(self, card: QWidget) -> None:
+        card.setParent(self)
+        self._cards.append(card)
+        self.updateGeometry()
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802
+        return self._place(max(width, 1), apply=False)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        if not self._cards:
+            return QSize(0, 0)
+        width = max(card.minimumSizeHint().width() for card in self._cards)
+        height = self._place(width, apply=False)
+        return QSize(width, height)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        if not self._cards:
+            return QSize(0, 0)
+        width = sum(card.sizeHint().width() for card in self._cards)
+        width += self._gap * (len(self._cards) - 1)
+        height = max(card.sizeHint().height() for card in self._cards)
+        return QSize(width, height)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        self._place(max(self.width(), 1), apply=True)
+        super().resizeEvent(event)
+        self.updateGeometry()
+
+    def _card_size(self, card: QWidget, width: int) -> tuple[int, int]:
+        hint = card.sizeHint()
+        min_hint = card.minimumSizeHint()
+        card_w = min(max(hint.width(), min_hint.width()), width)
+        if card.hasHeightForWidth():
+            card_h = max(card.heightForWidth(card_w), min_hint.height())
+        else:
+            card_h = max(hint.height(), min_hint.height())
+        return card_w, card_h
+
+    def _place(self, width: int, *, apply: bool) -> int:
+        x = 0
+        y = 0
+        row_h = 0
+        for card in self._cards:
+            card_w, card_h = self._card_size(card, width)
+            if x > 0 and x + card_w > width:
+                x = 0
+                y += row_h + self._gap
+                row_h = 0
+            if apply:
+                card.setGeometry(QRect(x, y, card_w, card_h))
+            x += card_w + self._gap
+            row_h = max(row_h, card_h)
+        return y + row_h
+
+
 def stat_row(items: list[tuple[str, str]], parent: QWidget | None = None) -> QWidget:
-    wrap = QWidget(parent)
-    lay = QHBoxLayout(wrap)
-    lay.setContentsMargins(0, 0, 0, 0)
-    lay.setSpacing(8)
+    wrap = _StatFlow(parent)
     for key, val in items:
         frame = QFrame()
         frame.setObjectName("compareCol")
+        frame.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         fl = QVBoxLayout(frame)
         fl.setContentsMargins(10, 10, 10, 10)
         k = QLabel(key)
         k.setObjectName("paneKicker")
+        k.setWordWrap(True)
         fl.addWidget(k)
         v = QLabel(val)
         v.setStyleSheet("font-size: 18px; font-weight: 700;")
+        v.setWordWrap(True)
         fl.addWidget(v)
-        lay.addWidget(frame)
-    lay.addStretch(1)
+        wrap.add_card(frame)
     return wrap
 
 
@@ -80,6 +148,9 @@ def simple_table(
         for c, cell in enumerate(row):
             table.setItem(r, c, QTableWidgetItem(cell))
     table.resizeColumnsToContents()
+    table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+    table.setMinimumWidth(120)
+    table.horizontalHeader().setStretchLastSection(True)
     return table
 
 
@@ -136,7 +207,9 @@ def sortable_table(
             table.setItem(r, c, item)
     table.setSortingEnabled(True)
     table.resizeColumnsToContents()
-    table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+    # Ignored: a wide column set must scroll inside the table, not widen the pane.
+    table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+    table.setMinimumWidth(120)
     table.horizontalHeader().setStretchLastSection(True)
     return table
 
@@ -170,19 +243,22 @@ class ScoreBarTrack(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         w = float(self.width())
         h = float(self.height())
-        track = QRectF(0, 0, w, h)
+        # Keep min/max caps inside the track so the results scrollbar cannot cover them.
+        inset = 5.0
+        track_w = max(1.0, w - 2.0 * inset)
+        track = QRectF(inset, 0, track_w, h)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor("#ece8e0"))
         painter.drawRoundedRect(track, h / 2, h / 2)
 
-        fill_w = max(0.0, min(1.0, self._score / self._scale)) * w
+        fill_w = max(0.0, min(1.0, self._score / self._scale)) * track_w
         if fill_w > 0:
             painter.setBrush(QColor(self._color))
-            painter.drawRoundedRect(QRectF(0, 0, fill_w, h), h / 2, h / 2)
+            painter.drawRoundedRect(QRectF(inset, 0, fill_w, h), h / 2, h / 2)
 
         if self._low is not None and self._high is not None:
-            lo = max(0.0, min(1.0, self._low / self._scale)) * w
-            hi = max(0.0, min(1.0, self._high / self._scale)) * w
+            lo = inset + max(0.0, min(1.0, self._low / self._scale)) * track_w
+            hi = inset + max(0.0, min(1.0, self._high / self._scale)) * track_w
             if hi < lo:
                 lo, hi = hi, lo
             cy = h / 2
@@ -198,6 +274,8 @@ class ScoreBarTrack(QWidget):
 
 def score_list(rows: list[dict[str, Any]], parent: QWidget | None = None) -> QWidget:
     wrap = QWidget(parent)
+    wrap.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+    wrap.setMinimumWidth(0)
     lay = QVBoxLayout(wrap)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.setSpacing(0)
@@ -221,6 +299,9 @@ def score_list(rows: list[dict[str, Any]], parent: QWidget | None = None) -> QWi
         top.addWidget(rank)
         name = QLabel(str(row.get("name", "")))
         name.setStyleSheet("font-weight: 650;")
+        name.setWordWrap(True)
+        name.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        name.setMinimumWidth(0)
         top.addWidget(name, stretch=1)
         score = float(row.get("score", 0.0))
         if row.get("new_score") is not None:
@@ -230,6 +311,7 @@ def score_list(rows: list[dict[str, Any]], parent: QWidget | None = None) -> QWi
         else:
             val = QLabel(f"{score:.2f}")
         val.setStyleSheet("font-weight: 700;")
+        val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         top.addWidget(val)
         grid.addLayout(top)
         if row.get("new_score") is not None:

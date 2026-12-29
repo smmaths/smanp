@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
-from PySide6.QtWidgets import QComboBox, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QLabel, QSizePolicy, QVBoxLayout, QWidget
 from sklearn.cluster import AgglomerativeClustering
 from sklearn.decomposition import PCA
 from sklearn.metrics import pairwise_distances, silhouette_score
@@ -79,17 +79,23 @@ def _choose_k(x: np.ndarray, requested: str | int) -> int:
 def _pca_scatter(points: list[dict[str, Any]], explained: list[float], parent=None) -> QWidget:
     fig = Figure(figsize=(4.2, 3.2), dpi=100, tight_layout=True)
     ax = fig.add_subplot(111)
+    seen: dict[int, str] = {}
     for p in points:
-        color = COHORT_COLORS[int(p["cohort_index"]) % len(COHORT_COLORS)]
-        ax.scatter(p["pc1"], p["pc2"], c=color, s=55, zorder=3)
-        ax.annotate(
-            p["name"],
-            (p["pc1"], p["pc2"]),
-            textcoords="offset points",
-            xytext=(5, 4),
-            fontsize=8,
-            color="#333333",
+        idx = int(p["cohort_index"])
+        color = COHORT_COLORS[idx % len(COHORT_COLORS)]
+        label = p.get("cohort_id") or chr(ord("A") + idx)
+        ax.scatter(
+            p["pc1"],
+            p["pc2"],
+            c=color,
+            s=55,
+            zorder=3,
+            label=label if idx not in seen else None,
         )
+        seen[idx] = label
+    if seen:
+        ax.legend(title="Cohort", fontsize=7, loc="best")
+    ax.margins(0.18)
     ev = explained + [0.0, 0.0]
     ax.set_xlabel(f"PC1 ({100 * ev[0]:.0f}%)")
     ax.set_ylabel(f"PC2 ({100 * ev[1]:.0f}%)")
@@ -98,7 +104,9 @@ def _pca_scatter(points: list[dict[str, Any]], explained: list[float], parent=No
     ax.axvline(0, color="#d0cbc2", linewidth=0.8)
     ax.grid(True, alpha=0.25)
     canvas = FigureCanvasQTAgg(fig)
-    canvas.setParent(parent)
+    canvas.setMinimumHeight(260)
+    canvas.setMinimumWidth(160)
+    canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.MinimumExpanding)
     return canvas
 
 

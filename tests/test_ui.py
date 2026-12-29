@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -420,6 +423,182 @@ def test_analysis_panel_create_run_expand(window, qtbot) -> None:
     assert not panel._stale
     assert panel._last_result is not None
     assert panel._last_result["insensitive_pct"] == 2.0
+
+
+def test_analysis_panel_switch_clears_stale_widgets(window, qtbot) -> None:
+    from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+    from PySide6.QtWidgets import QLabel
+
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    vp = api.decision.view_points[0].id
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 3})
+
+    structure = api.add_analysis("structure_summary", "Network health")
+    sensitivity = api.add_analysis(
+        "node_sensitivity",
+        "Price sweep",
+        options={"node": "Price", "p0_mode": "fixed", "p0_value": 0.5, "steps": 11},
+    )
+    window.show()
+    window.show_stage("analysis")
+    panel = window.analysis_panel
+
+    panel._select(structure.id)
+    qtbot.wait(10)
+    structure_titles = [
+        lab.text()
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.isVisible() and lab.objectName() == "sheetTitle"
+    ]
+    assert any("Structure" in text or "hierarchy" in text.lower() or "network" in text.lower() for text in structure_titles)
+
+    panel._select(sensitivity.id)
+    qtbot.wait(10)
+    visible_titles = [
+        lab.text()
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.isVisible() and lab.objectName() == "sheetTitle"
+    ]
+    assert visible_titles == ["Price sensitivity"]
+    canvases = [
+        canvas
+        for canvas in panel.result_wrap.findChildren(FigureCanvasQTAgg)
+        if canvas.isVisible()
+    ]
+    assert len(canvases) == 1
+    assert canvases[0].height() >= 200
+    leftover_structure = [
+        lab
+        for lab in panel.edit_scroll.findChildren(QLabel)
+        if lab.isVisible() and "Insensitive cutoff" in lab.text()
+    ]
+    assert leftover_structure == []
+
+
+def test_monte_carlo_results_fit_narrow_pane(window, qtbot) -> None:
+    from PySide6.QtWidgets import QLabel
+
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    vp = api.decision.view_points[0].id
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 3})
+
+    item = api.add_analysis(
+        "monte_carlo",
+        "Noise check",
+        options={"trials": 8, "noisePct": 10.0, "seed": 1},
+    )
+    window.resize(1280, 800)
+    window.show()
+    window.show_stage("analysis")
+    panel = window.analysis_panel
+    panel._select(item.id)
+    qtbot.wait(20)
+
+    panel.result_wrap.setFixedWidth(320)
+    qtbot.wait(20)
+    assert panel.result_scroll.horizontalScrollBar().maximum() == 0
+
+    viewport = panel.result_scroll.viewport()
+    scores = [
+        lab
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.isVisible() and "[" in lab.text() and "]" in lab.text()
+    ]
+    assert scores
+    for lab in scores:
+        right = lab.mapTo(viewport, lab.rect().topRight()).x()
+        assert right <= viewport.width()
+        assert lab.text().endswith("]")
+
+
+def test_chart_analyses_show_results(window, qtbot) -> None:
+    from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+    from PySide6.QtWidgets import QLabel
+
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    vp = api.decision.view_points[0].id
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 3})
+    api.add_view_point("Second")
+
+    sensitivity = api.add_analysis(
+        "node_sensitivity",
+        "Price sweep",
+        options={"node": "Price", "p0_mode": "fixed", "p0_value": 0.5, "steps": 11},
+    )
+    cohorts = api.add_analysis("cohort_perspectives", "Cohorts", options={"n_clusters": 2})
+    window.resize(1280, 800)
+    window.show()
+    window.show_stage("analysis")
+    panel = window.analysis_panel
+
+    panel._select(sensitivity.id)
+    qtbot.wait(20)
+    titles = [
+        lab.text()
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.isVisible() and lab.objectName() == "sheetTitle"
+    ]
+    assert titles == ["Price sensitivity"]
+    canvases = [
+        canvas
+        for canvas in panel.result_wrap.findChildren(FigureCanvasQTAgg)
+        if canvas.isVisible() and canvas.height() >= 200
+    ]
+    assert len(canvases) == 1
+
+    panel._select(cohorts.id)
+    qtbot.wait(20)
+    titles = [
+        lab.text()
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.isVisible() and lab.objectName() == "sheetTitle"
+    ]
+    assert titles and "cohort" in titles[0]
+    canvases = [
+        canvas
+        for canvas in panel.result_wrap.findChildren(FigureCanvasQTAgg)
+        if canvas.isVisible() and canvas.height() >= 200
+    ]
+    assert len(canvases) == 1
+
+
+def test_matplotlib_qt_canvas_uses_pyside6() -> None:
+    """Package import must select PySide6 before Matplotlib chooses a Qt binding."""
+    root = Path(__file__).resolve().parents[1]
+    code = """
+import smanp
+import matplotlib.backends.qt_compat as qc
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+assert qc.QT_API == "PySide6", qc.QT_API
+assert any(base.__module__.startswith("PySide6") for base in FigureCanvasQTAgg.__mro__)
+"""
+    subprocess.run(
+        [sys.executable, "-c", code],
+        check=True,
+        cwd=root,
+        env={**os.environ, "PYTHONPATH": str(root)},
+    )
 
 
 def test_standard_edit_cancel_keeps_standard(window, qtbot, monkeypatch) -> None:
