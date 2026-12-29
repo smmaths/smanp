@@ -165,21 +165,70 @@ def test_synthesis_expand_hides_edit_keeps_list(window, qtbot) -> None:
     )
     api.set_judgment(key, vp, {f"{a.id}|{b.id}": 4.0})
 
+    window.resize(1280, 800)
+    window.show()
     window.show_stage("synthesis")
     panel = window.synthesis_panel
     panel.refresh()
+    qtbot.wait(20)
     assert not panel.list_wrap.isHidden()
     assert not panel.edit_scroll.isHidden()
     assert panel.expand_btn.isEnabled()
     assert not panel._expanded
+    from PySide6.QtWidgets import QLabel
+
+    collapsed_titles = [
+        lab
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.isVisible() and lab.text() == "Supermatrices" and lab.objectName() == "sheetTitle"
+    ]
+    collapsed_notes = [
+        lab.text()
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.isVisible() and "Click Expand to view the unscaled supermatrix" in lab.text()
+    ]
+    assert collapsed_titles
+    assert collapsed_notes
+    result_title = panel.result_title
+    assert collapsed_titles[0].font().pointSizeF() == result_title.font().pointSizeF()
+    assert collapsed_titles[0].font().weight() == result_title.font().weight()
 
     panel._toggle_expand()
+    qtbot.wait(20)
     assert panel._expanded
     assert not panel.list_wrap.isHidden()
     assert panel.edit_scroll.isHidden()
     assert panel.expand_btn.text() == "Collapse"
     assert panel._last_result is not None
     assert panel._last_result.get("networks")
+
+    from PySide6.QtGui import QFont, QFontMetrics
+    from PySide6.QtWidgets import QLabel, QPushButton, QTableWidget, QWidget
+
+    scores = panel.result_wrap.findChild(QWidget, "scoreListRoot")
+    matrix = panel.result_wrap.findChild(QTableWidget, "synthMatrix")
+    assert scores is not None and scores.isVisible()
+    assert matrix is not None and matrix.isVisible()
+    score_bottom = scores.mapTo(panel.result_wrap, scores.rect().bottomLeft()).y()
+    matrix_top = matrix.mapTo(panel.result_wrap, matrix.rect().topLeft()).y()
+    score_left = scores.mapTo(panel.result_wrap, scores.rect().topLeft()).x()
+    matrix_left = matrix.mapTo(panel.result_wrap, matrix.rect().topLeft()).x()
+    assert matrix_top >= score_bottom
+    assert abs(matrix_left - score_left) <= 24
+    leftover_hint = [
+        lab
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.isVisible() and lab.text() == "Supermatrices"
+    ]
+    assert leftover_hint == []
+    limit_btn = next(
+        btn
+        for btn in panel.result_wrap.findChildren(QPushButton)
+        if btn.text() == "Limit matrix"
+    )
+    checked_font = QFont(limit_btn.font())
+    checked_font.setWeight(QFont.Weight.DemiBold)
+    assert limit_btn.width() >= QFontMetrics(checked_font).horizontalAdvance("Limit matrix") + 24
 
     panel._on_escape()
     assert not panel._expanded

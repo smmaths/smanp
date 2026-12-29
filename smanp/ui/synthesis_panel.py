@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QKeySequence, QShortcut
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -489,6 +489,10 @@ class SynthesisPanel(QWidget):
             item = layout.takeAt(0)
             w = item.widget()
             if w is not None:
+                # takeAt leaves the widget parented and visible until deleteLater
+                # runs, so the collapsed score hint can paint over the matrices.
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
             child = item.layout()
             if child is not None:
@@ -771,7 +775,7 @@ class SynthesisPanel(QWidget):
     def _score_list_widget(self, ranks: list[dict[str, Any]]) -> QWidget:
         wrap = QWidget()
         wrap.setObjectName("scoreListRoot")
-        # Hug content height so expanded view does not stretch rows to match the matrix.
+        # Hug content height so the score list stays compact above the matrix.
         wrap.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         lay = QVBoxLayout(wrap)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -1008,6 +1012,11 @@ class SynthesisPanel(QWidget):
             btn.setCheckable(True)
             btn.setChecked(key == self._matrix_kind)
             btn.setProperty("matrix_kind", key)
+            # Checked toggles use a heavier weight; size for that label so
+            # "Limit matrix" is not clipped on the left and right.
+            checked_font = QFont(btn.font())
+            checked_font.setWeight(QFont.Weight.DemiBold)
+            btn.setMinimumWidth(QFontMetrics(checked_font).horizontalAdvance(label) + 32)
             self.matrix_kind_group.addButton(btn)
             seg_lay.addWidget(btn)
         self.matrix_kind_group.buttonClicked.connect(self._on_matrix_kind_clicked)
@@ -1123,21 +1132,22 @@ class SynthesisPanel(QWidget):
 
         ranks = result.get("ranks") or []
         if self._expanded:
-            row = QWidget()
-            row_lay = QHBoxLayout(row)
-            row_lay.setContentsMargins(0, 0, 0, 0)
-            row_lay.setSpacing(16)
-            row_lay.setAlignment(Qt.AlignmentFlag.AlignTop)
+            stack = QWidget()
+            stack_lay = QVBoxLayout(stack)
+            stack_lay.setContentsMargins(0, 0, 0, 0)
+            stack_lay.setSpacing(16)
             scores = self._score_list_widget(ranks)
-            scores.setMaximumWidth(280)
-            row_lay.addWidget(scores, 0, Qt.AlignmentFlag.AlignTop)
-            row_lay.addWidget(self._build_expand_panel(), stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
-            self.score_host.addWidget(row, stretch=1)
+            stack_lay.addWidget(scores)
+            stack_lay.addWidget(self._build_expand_panel(), stretch=1)
+            self.score_host.addWidget(stack, stretch=1)
         else:
             self.score_host.addWidget(self._score_list_widget(ranks))
+            matrix_title = QLabel("Supermatrices")
+            matrix_title.setObjectName("sheetTitle")
+            self.score_host.addWidget(matrix_title)
             hint = QLabel(
-                "Expand hides Edit and widens Results so you can inspect "
-                "Limit / Scaled / Unscaled matrices. Esc collapses."
+                "Click Expand to view the unscaled supermatrix, "
+                "scaled supermatrix, and limit matrix."
             )
             hint.setObjectName("hintLabel")
             hint.setWordWrap(True)

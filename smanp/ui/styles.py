@@ -154,7 +154,7 @@ QPushButton#modeToggle {
   background: {surface_2};
   border: none;
   border-radius: 999px;
-  padding: 5px 12px;
+  padding: 5px 14px;
   color: {muted};
 }
 QPushButton#modeToggle:checked {
