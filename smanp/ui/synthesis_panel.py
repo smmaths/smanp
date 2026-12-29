@@ -211,6 +211,8 @@ class SynthesisPanel(QWidget):
         list_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         list_scroll.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         list_inner = QWidget()
+        list_inner.setMinimumWidth(0)
+        list_inner.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.list_host = QVBoxLayout(list_inner)
         self.list_host.setContentsMargins(0, 0, 0, 0)
         self.list_host.setSpacing(8)
@@ -511,7 +513,10 @@ class SynthesisPanel(QWidget):
             btn.setObjectName("synthCard")
             btn.setCheckable(True)
             btn.setChecked(syn.id == self._selected_id)
-            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            # Ignored width: long meta text must not widen the card past the list.
+            # Analysis cards sit in a fixed column and already shrink this way.
+            btn.setMinimumWidth(0)
+            btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             badge = "  · Default" if syn.locked else ""
             btn.setText(f"{syn.name}{badge}\n{_meta_for(self.api, syn)}")
             btn.setStyleSheet("text-align: left;")

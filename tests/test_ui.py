@@ -277,6 +277,37 @@ def test_synthesis_panel_lists_standard(window, qtbot) -> None:
     assert result["ranks"][0]["name"] in {"Electric", "Hybrid"}
 
 
+def test_synthesis_list_cards_fit_left_pane(window, qtbot) -> None:
+    from PySide6.QtWidgets import QPushButton
+
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    key = api.decision.root.list_comparisons()[0]["key"]
+    vp = api.decision.view_points[0].id
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 3})
+    window.resize(1280, 800)
+    window.show()
+    window.show_stage("synthesis")
+    panel = window.synthesis_panel
+    qtbot.wait(20)
+    cards = [
+        btn
+        for btn in panel.list_wrap.findChildren(QPushButton)
+        if btn.objectName() == "synthCard" and btn.isVisible()
+    ]
+    assert cards
+    pane_right = panel.list_wrap.rect().right()
+    for card in cards:
+        right = card.mapTo(panel.list_wrap, card.rect().topRight()).x()
+        assert right <= pane_right
+        assert card.width() < panel.list_wrap.width()
+
+
 def test_standard_edit_forks_new_synthesizer(window, qtbot, monkeypatch) -> None:
     from PySide6.QtWidgets import QMessageBox
 
