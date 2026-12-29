@@ -11,4 +11,4 @@ os.environ["QT_API"] = "PySide6"
 from smanp.library import DecisionAPI
 
 __all__ = ["DecisionAPI"]
-__version__ = "0.1.0"
+__version__ = "0.2.3"
