@@ -1366,10 +1366,13 @@ class DecisionAPI:
         synthesizer_id: str | None = None,
         *,
         include_networks: bool = True,
+        session: PreparedSynthesisSession | None = None,
     ) -> dict[str, Any]:
         """Synthesize alternative scores (root limit matrix, or v1 formula flow)."""
         syn = self._resolve_synthesizer(synthesizer_id)
-        return self._synthesize_with(syn, include_networks=include_networks)
+        return self._synthesize_with(
+            syn, include_networks=include_networks, session=session
+        )
 
     def synthesize_preview(
         self,

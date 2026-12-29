@@ -137,6 +137,8 @@ class SynthesisPanel(QWidget):
         self._matrix_kind = "limit"
         self._matrix_digits = 3
         self._matrix_network_id: str | None = None
+        self._matrix_table: QTableWidget | None = None
+        self._matrix_hint_label: QLabel | None = None
         self._vp_slider_dragging = False
         self._last_vp_weight_commit: tuple | None = None
         self._pending_live_weights: tuple[list[str], dict[str, float]] | None = None
@@ -769,13 +771,13 @@ class SynthesisPanel(QWidget):
             return
         self._expanded = not self._expanded
         self._apply_expand_layout()
-        self._refresh_results()
+        self._paint_cached_results()
 
     def _on_escape(self) -> None:
         if self._expanded:
             self._expanded = False
             self._apply_expand_layout()
-            self._refresh_results()
+            self._paint_cached_results()
 
     def _score_list_widget(self, ranks: list[dict[str, Any]]) -> QWidget:
         wrap = QWidget()
@@ -952,22 +954,19 @@ class SynthesisPanel(QWidget):
         self._matrix_network_id = nets[0].get("network_id")
         return nets[0]
 
-    def _build_matrix_table(self, pack: dict[str, Any]) -> QTableWidget:
+    def _fill_matrix_table(self, table: QTableWidget, pack: dict[str, Any]) -> None:
+        """Write the selected cached matrix into ``table`` without rebuilding synthesis."""
         labels = list(pack.get("labels") or [])
-        kind = self._matrix_kind
-        data = pack.get(kind) or []
+        data = pack.get(self._matrix_kind) or []
         n = len(labels)
-        table = QTableWidget(n, n)
-        table.setObjectName("synthMatrix")
-        # Qt stylesheets ignore CSS font-variant-numeric; set tabular figures here
-        # so matrix columns keep a constant digit width.
-        matrix_font = QFont(table.font())
-        matrix_font.setFeature(QFont.Tag("tnum"), 1)
-        table.setFont(matrix_font)
-        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        # ResizeToContents on a visible table relayouts after every cell write.
+        table.setUpdatesEnabled(False)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        if table.rowCount() != n or table.columnCount() != n:
+            table.clear()
+            table.setRowCount(n)
+            table.setColumnCount(n)
         table.setHorizontalHeaderLabels(labels)
         table.setVerticalHeaderLabels(labels)
         peak = 0.0
@@ -980,13 +979,45 @@ class SynthesisPanel(QWidget):
             for j in range(n):
                 raw = float(row[j]) if j < len(row) else 0.0
                 text = "·" if raw == 0.0 else f"{raw:.{digits}f}"
-                item = QTableWidgetItem(text)
-                item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                item = table.item(i, j)
+                if item is None:
+                    item = QTableWidgetItem()
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                    )
+                    table.setItem(i, j, item)
+                item.setText(text)
                 item.setBackground(QBrush(self._matrix_heat(raw, peak)))
                 item.setToolTip(f"{labels[i]} ← {labels[j]}: {raw}")
-                table.setItem(i, j, item)
+        table.resizeColumnsToContents()
+        table.resizeRowsToContents()
         table.setMinimumHeight(min(420, 48 + n * 28))
+        table.setUpdatesEnabled(True)
+
+    def _build_matrix_table(self, pack: dict[str, Any]) -> QTableWidget:
+        table = QTableWidget(0, 0)
+        table.setObjectName("synthMatrix")
+        # Qt stylesheets ignore CSS font-variant-numeric; set tabular figures here
+        # so matrix columns keep a constant digit width.
+        matrix_font = QFont(table.font())
+        matrix_font.setFeature(QFont.Tag("tnum"), 1)
+        table.setFont(matrix_font)
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self._fill_matrix_table(table, pack)
+        self._matrix_table = table
         return table
+
+    def _reload_matrix_view(self) -> None:
+        """Show another cached matrix. Synthesis already produced all three."""
+        if not self._expanded or self._matrix_table is None:
+            self._paint_cached_results()
+            return
+        if self._matrix_hint_label is not None:
+            self._matrix_hint_label.setText(self._matrix_hint_text())
+        pack = self._current_network_pack()
+        if pack is not None:
+            self._fill_matrix_table(self._matrix_table, pack)
 
     def _matrix_hint_text(self) -> str:
         if self._matrix_kind == "limit":
@@ -1071,6 +1102,7 @@ class SynthesisPanel(QWidget):
         hint = QLabel(self._matrix_hint_text())
         hint.setObjectName("hintLabel")
         hint.setWordWrap(True)
+        self._matrix_hint_label = hint
         lay.addWidget(hint)
 
         pack = self._current_network_pack()
@@ -1084,19 +1116,19 @@ class SynthesisPanel(QWidget):
         kind = btn.property("matrix_kind")
         if kind in ("limit", "scaled", "unscaled"):
             self._matrix_kind = str(kind)
-            self._refresh_results()
+            self._reload_matrix_view()
 
     def _on_matrix_net_changed(self, _index: int) -> None:
         nid = self.matrix_net_combo.currentData()
         if nid and nid != self._matrix_network_id:
             self._matrix_network_id = str(nid)
-            self._refresh_results()
+            self._reload_matrix_view()
 
     def _on_matrix_digits_changed(self, _index: int) -> None:
         data = self.matrix_digits_combo.currentData()
         if data is not None:
             self._matrix_digits = int(data)
-            self._refresh_results()
+            self._reload_matrix_view()
 
     def _copy_matrix_csv(self) -> None:
         pack = self._current_network_pack()
@@ -1115,24 +1147,49 @@ class SynthesisPanel(QWidget):
         QApplication.clipboard().setText("\n".join(lines))
 
     def _refresh_results(self) -> None:
-        self._clear_layout(self.score_host)
         syn = self._selected()
         if syn is None:
             self._last_result = None
             self.expand_btn.setEnabled(False)
+            self._paint_cached_results()
             return
+        self._computing_results = True
         try:
-            result = self.api.synthesize(syn.id)
+            # All three display matrices are produced together with the scores.
+            result = self.api.synthesize(
+                syn.id,
+                include_networks=True,
+                session=self._prep_session,
+            )
         except Exception as exc:  # noqa: BLE001
             self._last_result = None
             self.expand_btn.setEnabled(False)
+            self._clear_layout(self.score_host)
             err = QLabel(f"Could not synthesize: {exc}")
             err.setObjectName("hintLabel")
             err.setWordWrap(True)
             self.score_host.addWidget(err)
             return
+        finally:
+            self._computing_results = False
         self._last_result = result
         self.expand_btn.setEnabled(True)
+        self._paint_cached_results()
+
+    def _paint_cached_results(self) -> None:
+        """Rebuild the results pane from the last synthesis, without recalculating."""
+        self._matrix_table = None
+        self._matrix_hint_label = None
+        self._clear_layout(self.score_host)
+        syn = self._selected()
+        result = self._last_result
+        if syn is None or result is None:
+            return
+        if self._expanded and not result.get("networks"):
+            # A scores-only preview can drop the matrices; compute them once.
+            if not getattr(self, "_computing_results", False):
+                self._refresh_results()
+            return
         self.result_meta.setText(_meta_for(self.api, syn))
         warns = result.get("warnings") or []
         if hasattr(self, "warnings_label"):

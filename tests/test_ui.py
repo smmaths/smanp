@@ -265,6 +265,60 @@ def test_synthesis_expand_hides_edit_keeps_list(window, qtbot) -> None:
     assert not panel.edit_scroll.isHidden()
 
 
+def test_synthesis_matrix_toggle_uses_cached_matrices(window, qtbot, monkeypatch) -> None:
+    api = window.api
+    costs = api.add_cluster("Costs")
+    price = api.add_node(costs.id, "Price")
+    a = api.add_alternative("Electric")
+    b = api.add_alternative("Hybrid")
+    api.connect(price.id, a.id)
+    api.connect(price.id, b.id)
+    vp = api.decision.view_points[0].id
+    key = api.decision.root.comparison_key_node_cluster(
+        price.id, api.decision.root.alternatives_cluster().id
+    )
+    api.set_judgment(key, vp, {f"{a.id}|{b.id}": 4.0})
+
+    window.resize(1280, 800)
+    window.show()
+    window.show_stage("synthesis")
+    panel = window.synthesis_panel
+    panel.refresh()
+    qtbot.wait(20)
+    assert panel._last_result is not None
+    assert panel._last_result.get("networks")
+    pack = panel._last_result["networks"][0]
+    assert pack.get("limit") and pack.get("scaled") and pack.get("unscaled")
+
+    panel._toggle_expand()
+    qtbot.wait(20)
+    calls = {"n": 0}
+    original = panel.api.synthesize
+
+    def counted(*args, **kwargs):
+        calls["n"] += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(panel.api, "synthesize", counted)
+    from PySide6.QtWidgets import QPushButton, QTableWidget
+
+    scaled_btn = next(
+        btn for btn in panel.result_wrap.findChildren(QPushButton) if btn.text() == "Scaled"
+    )
+    scaled_btn.click()
+    qtbot.wait(20)
+    assert calls["n"] == 0
+    assert panel._matrix_kind == "scaled"
+    table = panel.result_wrap.findChild(QTableWidget, "synthMatrix")
+    assert table is not None
+    expected = float(pack["scaled"][0][0])
+    shown = table.item(0, 0).text()
+    if expected == 0.0:
+        assert shown == "·"
+    else:
+        assert shown == f"{expected:.{panel._matrix_digits}f}"
+
+
 def test_import_sdmod_loads_untitled(window, qtbot) -> None:
     src = Path(__file__).resolve().parents[1] / "examples" / "SuperDecisions" / "Car.sdmod"
     assert src.exists()
