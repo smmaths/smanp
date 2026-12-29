@@ -28,6 +28,7 @@ from smanp.ui.preferences import (
     SubnetworkMode,
     apply_appearance,
 )
+from smanp.ui.scroll import install_scroll_gutter
 from smanp.ui.widgets import enable_cross_links
 
 # Left-nav categories → stacked page index.
@@ -92,6 +93,7 @@ class ConfigurationPanel(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidget(page)
+        install_scroll_gutter(scroll)
         return scroll
 
     def _build_general_page(self) -> QWidget:

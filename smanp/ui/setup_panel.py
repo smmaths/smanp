@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from smanp.library import DecisionAPI
+from smanp.ui.scroll import install_scroll_gutter
 from smanp.ui.widgets import add_button, enable_cross_links
 
 ALT_MIME = "application/x-smanp-alt-id"
@@ -344,6 +345,7 @@ class SetupPanel(QWidget):
         self.alt_list_host.setSpacing(8)
         self.alt_list_host.addStretch(1)
         list_scroll.setWidget(list_inner)
+        install_scroll_gutter(list_scroll)
         list_lay.addWidget(list_scroll, stretch=1)
         self.alt_hint = QLabel(
             "Drag a card to reorder. Select one to edit its name, description, and files."
@@ -469,6 +471,7 @@ class SetupPanel(QWidget):
         self.alt_edit_lay.addWidget(self.alt_detail)
         self.alt_edit_lay.addStretch(1)
         edit_scroll.setWidget(edit_inner)
+        install_scroll_gutter(edit_scroll)
         self.alt_splitter.addWidget(edit_scroll)
         self.alt_splitter.setStretchFactor(0, 0)
         self.alt_splitter.setStretchFactor(1, 1)
@@ -784,6 +787,7 @@ class SetupPanel(QWidget):
         self.vp_list_host.setSpacing(8)
         self.vp_list_host.addStretch(1)
         list_scroll.setWidget(list_inner)
+        install_scroll_gutter(list_scroll)
         list_lay.addWidget(list_scroll, stretch=1)
         hint = QLabel(
             "A unique name for a judging perspective. Drag to reorder; select one to edit."
@@ -909,6 +913,7 @@ class SetupPanel(QWidget):
         self.vp_edit_lay.addWidget(self.vp_detail)
         self.vp_edit_lay.addStretch(1)
         edit_scroll.setWidget(edit_inner)
+        install_scroll_gutter(edit_scroll)
         self.vp_splitter.addWidget(edit_scroll)
         self.vp_splitter.setStretchFactor(0, 0)
         self.vp_splitter.setStretchFactor(1, 1)

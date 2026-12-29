@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from smanp.library import DecisionAPI, PreparedSynthesisSession
+from smanp.ui.scroll import install_scroll_gutter
 from smanp.ui.widgets import enable_cross_links
 from smanp.model.decision import (
     BINDING_MULTIPLY,
@@ -217,6 +218,7 @@ class SynthesisPanel(QWidget):
         self.list_host.setContentsMargins(0, 0, 0, 0)
         self.list_host.setSpacing(8)
         list_scroll.setWidget(list_inner)
+        install_scroll_gutter(list_scroll)
         list_lay.addWidget(list_scroll, stretch=1)
 
         self.list_note = QLabel("")
@@ -344,6 +346,7 @@ class SynthesisPanel(QWidget):
         self.edit_lay.addWidget(self.remove_btn, alignment=Qt.AlignmentFlag.AlignLeft)
         self.edit_lay.addStretch(1)
         self.edit_scroll.setWidget(edit_inner)
+        install_scroll_gutter(self.edit_scroll)
         lay.addWidget(self.edit_scroll, stretch=1)
 
         # Results pane: fixed width when collapsed so score/meta text changes
@@ -385,6 +388,7 @@ class SynthesisPanel(QWidget):
         self.score_host.setContentsMargins(0, 0, 0, 0)
         self.score_host.setSpacing(0)
         self.result_scroll.setWidget(result_inner)
+        install_scroll_gutter(self.result_scroll)
         result_lay.addWidget(self.result_scroll, stretch=1)
         lay.addWidget(self.result_wrap)
 
@@ -459,6 +463,7 @@ class SynthesisPanel(QWidget):
         self.compare_host.setSpacing(12)
         self.compare_host.setContentsMargins(0, 8, 0, 0)
         self.compare_scroll.setWidget(self.compare_inner)
+        install_scroll_gutter(self.compare_scroll)
         lay.addWidget(self.compare_scroll, stretch=1)
         return page
 

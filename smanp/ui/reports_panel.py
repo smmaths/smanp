@@ -29,6 +29,7 @@ from smanp.library import DecisionAPI
 from smanp.model.decision import Report
 from smanp.reports.status import ReportStatus, reason_line
 from smanp.reports.templates import ReportTemplate
+from smanp.ui.scroll import install_scroll_gutter
 
 
 def _fmt_clock(iso: str) -> str:
@@ -125,6 +126,7 @@ class NewReportDialog(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(list_wrap)
+        install_scroll_gutter(scroll)
         root.addWidget(scroll, stretch=1)
 
         buttons = QDialogButtonBox(
@@ -329,6 +331,7 @@ class ReportsPanel(QWidget):
         self.detail_lay.addLayout(actions)
 
         self.detail_scroll.setWidget(detail_inner)
+        install_scroll_gutter(self.detail_scroll)
         body.addWidget(self.detail_scroll, stretch=1)
 
         self.viewer_wrap = QWidget()
@@ -443,6 +446,7 @@ class ReportsPanel(QWidget):
         self.tpl_detail_lay.addLayout(tpl_actions)
 
         self.tpl_detail_scroll.setWidget(detail_inner)
+        install_scroll_gutter(self.tpl_detail_scroll)
         body.addWidget(self.tpl_detail_scroll, stretch=1)
 
     # --- public ---

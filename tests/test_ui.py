@@ -230,6 +230,35 @@ def test_synthesis_expand_hides_edit_keeps_list(window, qtbot) -> None:
     checked_font.setWeight(QFont.Weight.DemiBold)
     assert limit_btn.width() >= QFontMetrics(checked_font).horizontalAdvance("Limit matrix") + 24
 
+    from smanp.ui.scroll import SCROLL_EDGE_PAD
+
+    score_labels = [
+        lab
+        for lab in panel.result_wrap.findChildren(QLabel)
+        if lab.property("role") == "score" and lab.isVisible()
+    ]
+    score_bars = [
+        bar
+        for bar in panel.result_wrap.findChildren(QWidget)
+        if bar.objectName() == "scoreBarTrack" and bar.isVisible()
+    ]
+    assert score_labels and score_bars
+    viewport = panel.result_scroll.viewport()
+    for widget in (*score_labels, *score_bars):
+        right = widget.mapTo(viewport, widget.rect().topRight()).x()
+        assert right <= viewport.width() - SCROLL_EDGE_PAD
+
+    panel.result_scroll.setFixedHeight(220)
+    qtbot.wait(20)
+    bar = panel.result_scroll.verticalScrollBar()
+    assert bar.isVisible()
+    bar_left = bar.mapTo(viewport, bar.rect().topLeft()).x()
+    for widget in (*score_labels, *score_bars):
+        right = widget.mapTo(viewport, widget.rect().topRight()).x()
+        assert right <= viewport.width() - SCROLL_EDGE_PAD
+        if bar_left > 0:
+            assert right < bar_left
+
     panel._on_escape()
     assert not panel._expanded
     assert not panel.edit_scroll.isHidden()

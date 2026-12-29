@@ -25,6 +25,7 @@ from smanp.analysis import get as get_analysis_type
 from smanp.analysis import list_types
 from smanp.library import DecisionAPI
 from smanp.model.decision import AnalysisInstance
+from smanp.ui.scroll import install_scroll_gutter
 from smanp.ui.widgets import enable_cross_links
 
 
@@ -150,6 +151,7 @@ class AnalysisPanel(QWidget):
         self.edit_lay.addLayout(actions)
         self.edit_lay.addStretch(1)
         self.edit_scroll.setWidget(edit_inner)
+        install_scroll_gutter(self.edit_scroll)
         self.body_lay.addWidget(self.edit_scroll, stretch=1)
 
         # Results
@@ -179,11 +181,12 @@ class AnalysisPanel(QWidget):
         # under the chart or the scrollbar.
         result_inner.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self.result_host = QVBoxLayout(result_inner)
-        self.result_host.setContentsMargins(0, 0, 10, 0)
+        self.result_host.setContentsMargins(0, 0, 0, 0)
         # Keep the scroll widget at least as tall as its contents so charts
         # are not squeezed on top of the labels below them.
         self.result_host.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.result_scroll.setWidget(result_inner)
+        install_scroll_gutter(self.result_scroll)
         result_outer.addWidget(self.result_scroll, stretch=1)
         self.body_lay.addWidget(self.result_wrap, stretch=1)
 
@@ -535,6 +538,7 @@ class _TypePickerDialog(QDialog):
         self.list_host.setContentsMargins(0, 0, 0, 0)
         self.list_host.setSpacing(8)
         self.list_scroll.setWidget(list_inner)
+        install_scroll_gutter(self.list_scroll)
         lay.addWidget(self.list_scroll, stretch=1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
         buttons.rejected.connect(self.reject)

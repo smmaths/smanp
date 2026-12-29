@@ -23,6 +23,7 @@ from smanp.ui.comparison_editors import (
     RatingsEditor,
     SimplifiedEditor,
 )
+from smanp.ui.scroll import install_scroll_gutter
 from smanp.ui.widgets import PillChooser
 
 
@@ -108,6 +109,7 @@ class DataPanel(QWidget):
         self.editor_host = QVBoxLayout(self.editor_container)
         self.editor_host.setContentsMargins(0, 0, 0, 0)
         scroll.setWidget(self.editor_container)
+        install_scroll_gutter(scroll)
         left_lay.addWidget(scroll, 1)
         splitter.addWidget(left)
 
