@@ -351,6 +351,9 @@ QFrame#choiceCard {
   border: 1px solid {line};
   border-radius: 10px;
 }
+QFrame#choiceCard:hover {
+  border-color: {accent_border};
+}
 QFrame#choiceCard[selected="true"] {
   background: {accent_soft};
   border-color: {accent};

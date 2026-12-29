@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QCursor, QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtGui import QCursor, QGuiApplication, QKeyEvent, QKeySequence, QMouseEvent, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -469,6 +469,30 @@ class AnalysisPanel(QWidget):
         self._mark_stale()
 
 
+class _TypeChoiceCard(QFrame):
+    """Clickable analysis-type row. QPushButton cannot host a child layout."""
+
+    clicked = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("choiceCard")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            return
+        super().keyPressEvent(event)
+
+
 class _TypePickerDialog(QDialog):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -481,14 +505,21 @@ class _TypePickerDialog(QDialog):
         self.search.setPlaceholderText("Search analysis types…")
         self.search.textChanged.connect(self._on_search)
         lay.addWidget(self.search)
-        self.list_host = QVBoxLayout()
-        lay.addLayout(self.list_host)
+        self.list_scroll = QScrollArea()
+        self.list_scroll.setWidgetResizable(True)
+        self.list_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        list_inner = QWidget()
+        self.list_host = QVBoxLayout(list_inner)
+        self.list_host.setContentsMargins(0, 0, 0, 0)
+        self.list_host.setSpacing(8)
+        self.list_scroll.setWidget(list_inner)
+        lay.addWidget(self.list_scroll, stretch=1)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
         buttons.rejected.connect(self.reject)
         lay.addWidget(buttons)
         self._rebuild()
         self.search.setFocus()
-        self.resize(520, 480)
+        self.resize(520, 520)
 
     def _on_search(self, text: str) -> None:
         self._query = text.strip().lower()
@@ -499,6 +530,8 @@ class _TypePickerDialog(QDialog):
             item = self.list_host.takeAt(0)
             w = item.widget()
             if w is not None:
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
         matches = []
         for t in list_types():
@@ -510,24 +543,29 @@ class _TypePickerDialog(QDialog):
             empty = QLabel(f"No types match “{self._query}”.")
             empty.setObjectName("hintLabel")
             self.list_host.addWidget(empty)
+            self.list_host.addStretch(1)
             return
         for t in matches:
-            btn = QPushButton()
-            bl = QVBoxLayout(btn)
+            card = _TypeChoiceCard()
+            bl = QVBoxLayout(card)
+            bl.setContentsMargins(12, 10, 12, 10)
             top = QHBoxLayout()
             name = QLabel(t.name)
             name.setStyleSheet("font-weight: 700;")
+            name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             top.addWidget(name, stretch=1)
             meta = QLabel("Needs synthesizer" if t.requires_synthesizer else "Model only")
             meta.setObjectName("hintLabel")
+            meta.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             top.addWidget(meta)
             bl.addLayout(top)
             desc = QLabel(t.description)
             desc.setObjectName("hintLabel")
             desc.setWordWrap(True)
+            desc.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             bl.addWidget(desc)
-            btn.clicked.connect(lambda _=False, tid=t.id: self._pick(tid))
-            self.list_host.addWidget(btn)
+            card.clicked.connect(lambda tid=t.id: self._pick(tid))
+            self.list_host.addWidget(card)
         self.list_host.addStretch(1)
 
     def _pick(self, type_id: str) -> None:
