@@ -325,8 +325,22 @@ def cmd_backfill_from_supermatrix(args: argparse.Namespace) -> int:
 
 def cmd_priority(args: argparse.Namespace) -> int:
     api = _api(args.path)
-    result = api.local_priority(args.comparison, args.view_point, network_id=args.network)
-    _print(result)
+    result = api.local_priority(
+        args.comparison,
+        args.view_point,
+        network_id=args.network,
+        use_saved_priorities=args.use_saved_priorities,
+    )
+    if api._reused_rows:
+        _print(
+            {
+                "priorities": result,
+                "saved_priorities": list(api._reused_rows),
+                "provenance": "saved",
+            }
+        )
+    else:
+        _print(result)
     return 0
 
 
@@ -622,7 +636,7 @@ def cmd_remove_synthesizer(args: argparse.Namespace) -> int:
 
 def cmd_synthesize(args: argparse.Namespace) -> int:
     api = _api(args.path)
-    _print(api.synthesize(args.synthesizer))
+    _print(api.synthesize(args.synthesizer, use_saved_priorities=args.use_saved_priorities))
     return 0
 
 
@@ -1087,6 +1101,11 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("comparison")
     pr.add_argument("--view-point")
     pr.add_argument("--network")
+    pr.add_argument(
+        "--use-saved-priorities",
+        action="store_true",
+        help="Reuse matching saved priorities when the plugin cannot run",
+    )
     pr.set_defaults(func=cmd_priority)
 
     lc = sub.add_parser("list-comparisons")
@@ -1278,6 +1297,11 @@ def build_parser() -> argparse.ArgumentParser:
     syn.add_argument(
         "--synthesizer",
         help="Synthesizer id or name (default: Standard)",
+    )
+    syn.add_argument(
+        "--use-saved-priorities",
+        action="store_true",
+        help="Reuse matching saved priorities when a plugin cannot run",
     )
     syn.set_defaults(func=cmd_synthesize)
 

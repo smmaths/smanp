@@ -148,6 +148,8 @@ class DecisionAPI:
         self.approvals = ApprovalStore()
         self.decision = decision or Decision.new()
         self.path: Path | None = None
+        self.use_saved_priorities = False
+        self._reused_rows: list[dict] = []
 
     # --- persistence ---
 
@@ -1368,9 +1370,17 @@ class DecisionAPI:
         comparison_key: str,
         view_point_id: str | None = None,
         network_id: str | None = None,
+        *,
+        use_saved_priorities: bool | None = None,
     ) -> dict[str, float]:
         self.require_approved()
-        return self._local_priority(comparison_key, view_point_id, network_id)
+        previous = self.use_saved_priorities
+        if use_saved_priorities is not None:
+            self.use_saved_priorities = use_saved_priorities
+        try:
+            return self._local_priority(comparison_key, view_point_id, network_id)
+        finally:
+            self.use_saved_priorities = previous
 
     def _comparison(self, net, key, vp, ids):
         if key.startswith("clusters:"):
@@ -1412,17 +1422,104 @@ class DecisionAPI:
             result = PriorityResult(weights, "unanswered" if payload is None else "ready")
         return AnalysisContext(ctx, result)
 
+    def _priority_record(self, net, comparison_key, view_point_id, method_id, payload, options):
+        ctx = self._comparison(net, comparison_key, view_point_id, options)
+        release = None
+        if ":" in method_id:
+            try:
+                release = self.catalog.release(method_id.split(":", 1)[0])
+            except KeyError:
+                release = None
+        record = {
+            "capability": method_id,
+            "digest": None if release is None else release.digest,
+            "data_version": 1,
+            "payload": payload,
+            "network": net.id,
+            "comparison": comparison_key,
+            "view_point": view_point_id or "",
+            "options": [
+                {"id": item.id, "name": item.name, "description": item.description}
+                for item in ctx.options
+            ],
+            "source": None
+            if ctx.source is None
+            else {"id": ctx.source.id, "name": ctx.source.name},
+            "kind": ctx.kind,
+            "inverted": ctx.inverted,
+            "settings": {
+                "prefer": self.decision.prefer,
+                "strongly_prefer": self.decision.strongly_prefer,
+                "rating_scale": self._rating_scale_map(),
+            },
+            "subnetwork_mode": self.decision.subnetwork_mode,
+        }
+        snapshot = self.decision.package_snapshot
+        if snapshot is not None and release is not None:
+            for requirement in snapshot.plugins:
+                if requirement.lock["id"] == release.package:
+                    versions = requirement.lock.get("data_versions") or {}
+                    kind = "prioritizer" if method_id.split(":", 1)[1] else "prioritizer"
+                    record["data_version"] = versions.get(
+                        f"prioritizer:{method_id.split(':', 1)[1]}", 1
+                    )
+                    break
+        return record
+
+    def _remember_priority(self, record, priorities) -> None:
+        from smanp.storage.priorities import fingerprint, row_key, validate_vector
+
+        option_ids = [item["id"] for item in record["options"]]
+        row = dict(record)
+        row["priorities"] = validate_vector(priorities, option_ids)
+        row["fingerprint"] = fingerprint(row)
+        key = row_key(record["network"], record["comparison"], record["view_point"])
+        self.decision.saved_priorities[key] = row
+
+    def _saved_fallback(self, record, option_ids):
+        from smanp.storage.priorities import fingerprint, row_key, validate_vector
+
+        if not self.use_saved_priorities:
+            raise KeyError(f"Unavailable prioritizer · {record['capability']}")
+        key = row_key(record["network"], record["comparison"], record["view_point"])
+        row = self.decision.saved_priorities.get(key)
+        if not row:
+            raise KeyError(f"Unavailable prioritizer · {record['capability']}")
+        current = dict(record)
+        current["fingerprint"] = fingerprint(current)
+        if row.get("fingerprint") != current["fingerprint"]:
+            raise ValueError("Saved priorities are stale for this comparison")
+        values = validate_vector(row.get("priorities"), option_ids)
+        self._reused_rows.append(
+            {
+                "network": record["network"],
+                "comparison": record["comparison"],
+                "view_point": record["view_point"],
+                "capability": record["capability"],
+                "digest": record["digest"],
+            }
+        )
+        return values
+
     def _local_priority(self, comparison_key, view_point_id, network_id):
         net = self._net(network_id)
         method_id = net.comparison_methods.get(comparison_key, "pairwise")
-        method = self.catalog.method(method_id)
         options = self.comparison_options(network_id, comparison_key)
         payload = None
         if view_point_id:
             payload = net.judgments.get(comparison_key, {}).get(view_point_id)
+        record = self._priority_record(
+            net, comparison_key, view_point_id, method_id, payload, options
+        )
+        try:
+            method = self.catalog.method(method_id)
+        except KeyError:
+            return self._saved_fallback(record, options)
         if isinstance(method, LocalMethod):
             ctx = self._comparison(net, comparison_key, view_point_id, options)
-            return method.local_priority(payload, options, comparison=ctx)
+            weights = method.local_priority(payload, options, comparison=ctx)
+            self._remember_priority(record, weights)
+            return weights
         return method.local_priority(
             payload,
             options,
@@ -1604,12 +1701,23 @@ class DecisionAPI:
         *,
         include_networks: bool = True,
         session: PreparedSynthesisSession | None = None,
+        use_saved_priorities: bool | None = None,
     ) -> dict[str, Any]:
         """Synthesize alternative scores (root limit matrix, or v1 formula flow)."""
-        syn = self._resolve_synthesizer(synthesizer_id)
-        return self._synthesize_with(
-            syn, include_networks=include_networks, session=session
-        )
+        previous = self.use_saved_priorities
+        if use_saved_priorities is not None:
+            self.use_saved_priorities = use_saved_priorities
+        self._reused_rows = []
+        try:
+            syn = self._resolve_synthesizer(synthesizer_id)
+            result = self._synthesize_with(
+                syn, include_networks=include_networks, session=session
+            )
+        finally:
+            self.use_saved_priorities = previous
+        if self._reused_rows:
+            result["saved_priorities"] = list(self._reused_rows)
+        return result
 
     def synthesize_preview(
         self,
@@ -1662,6 +1770,7 @@ class DecisionAPI:
             syn.formula_invert_mode,
             syn.use_structures,
             tuple(vps),
+            self.use_saved_priorities,
         )
 
     def _ensure_session(
@@ -2353,6 +2462,30 @@ class DecisionAPI:
 
     def _touch_model(self) -> None:
         self.decision.touch_model_clock()
+        self._drop_stale_priorities()
+
+    def _drop_stale_priorities(self) -> None:
+        from smanp.storage.priorities import fingerprint, row_key
+
+        kept = {}
+        for net in self.decision.networks.values():
+            for comparison, method_id in net.comparison_methods.items():
+                if ":" not in method_id:
+                    continue
+                try:
+                    options = self.comparison_options(net.id, comparison)
+                except KeyError:
+                    continue
+                for view_point in self.decision.view_points:
+                    payload = net.judgments.get(comparison, {}).get(view_point.id)
+                    record = self._priority_record(
+                        net, comparison, view_point.id, method_id, payload, options
+                    )
+                    key = row_key(net.id, comparison, view_point.id)
+                    row = self.decision.saved_priorities.get(key)
+                    if row and row.get("fingerprint") == fingerprint(record):
+                        kept[key] = row
+        self.decision.saved_priorities = kept
 
     def list_reports(self) -> list[Report]:
         return list(self.decision.reports)

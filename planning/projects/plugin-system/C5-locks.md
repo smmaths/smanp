@@ -22,4 +22,4 @@ After approval, trusted `cases.json` known-answer checks run once per digest and
 QT_QPA_PLATFORM=offscreen python -m pytest -q tests/test_plugin_locks.py tests/test_plugin_store.py tests/test_plugin_packages.py tests/test_inspection.py tests/test_conversion.py
 ```
 
-Saved priorities remain in C6.
+Saved priorities are in [C6](C6-priorities.md).

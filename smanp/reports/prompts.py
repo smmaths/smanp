@@ -23,6 +23,22 @@ def _cli() -> str:
     return _q(raw)
 
 
+def _saved_priority_note(decision: Decision) -> str:
+    rows = getattr(decision, "saved_priorities", None) or {}
+    if not rows:
+        return ""
+    lines = [
+        "Saved priorities are stored for these comparisons. Reuse them only with "
+        "--use-saved-priorities, and only when a matching plugin cannot run:"
+    ]
+    for row in rows.values():
+        lines.append(
+            f"- {row.get('network')} {row.get('comparison')} {row.get('view_point')} "
+            f"{row.get('capability')} {row.get('digest')}"
+        )
+    return "\n".join(lines) + "\n\n"
+
+
 def report_prompt(decision: Decision, report: Report, package_path: str) -> str:
     st = report_status(decision, report)
     pkg = _q(package_path)
@@ -38,7 +54,8 @@ def report_prompt(decision: Decision, report: Report, package_path: str) -> str:
             f"Read the instructions:\n"
             f"{cli} report-instructions {pkg} --report {rname}\n\n"
             f"Follow those instructions. Attach each finished file under a stable name:\n"
-            f"{cli} add-report-attachment {pkg} --report {rname} --name \"<name>\" --file \"<path>\""
+            f"{cli} add-report-attachment {pkg} --report {rname} --name \"<name>\" --file \"<path>\"\n\n"
+            f"{_saved_priority_note(decision)}".rstrip()
         )
     attach_lines = "\n".join(
         f"{cli} add-report-attachment {pkg} --report {rname} --name {_q(f.name)} --file \"<path>\""
@@ -59,7 +76,8 @@ def report_prompt(decision: Decision, report: Report, package_path: str) -> str:
         f"Follow those instructions. Attach each finished file under the same name "
         f"so it replaces the current file:\n"
         f"{attach_lines}\n\n"
-        f"Current files:\n{current}"
+        f"Current files:\n{current}\n\n"
+        f"{_saved_priority_note(decision)}".rstrip()
     )
 
 

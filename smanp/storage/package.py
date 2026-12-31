@@ -75,12 +75,11 @@ def save_package(decision: Decision, path: str | Path) -> None:
                 zf.writestr(inner, decision.attachment_bytes[att.id])
             for member, data in members.items():
                 zf.writestr(member, data)
-            saved = decision.package_snapshot
-            if saved is not None and "plugins/saved-priorities.json" in saved.files:
-                zf.writestr(
-                    "plugins/saved-priorities.json",
-                    saved.files["plugins/saved-priorities.json"],
-                )
+            from smanp.storage.priorities import MEMBER, dump_rows
+
+            rows = dict(getattr(decision, "saved_priorities", {}) or {})
+            if rows:
+                zf.writestr(MEMBER, dump_rows(rows))
         # Never replace an existing file with a package outside our read limits.
         inspect_package(tmp_path)
         written = inspect_package(tmp_path)
@@ -151,6 +150,14 @@ def load_package(
                 continue
             notes.extend(check_artifact(requirement.artifact, plugins))
         decision.runtime_notes = notes
+    if "plugins/saved-priorities.json" in snapshot.files:
+        from smanp.storage.priorities import load_rows
+
+        try:
+            decision.saved_priorities = load_rows(snapshot.files)
+        except (UnicodeError, ValueError, json.JSONDecodeError):
+            decision.saved_priorities = {}
+        decision.package_snapshot = snapshot
     for doc in decision.documents:
         member = f"documents/{doc.id}.md"
         decision.document_bodies[doc.id] = snapshot.files[member].decode("utf-8")
