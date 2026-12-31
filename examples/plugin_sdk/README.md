@@ -29,4 +29,4 @@ print(run_analysis(Shortlist(), context))
 
 Try `settings={"exponent": 2}` in `calculate`. Squaring the reciprocals changes the shares to 4/5 and 1/5. With equal costs the method emits a diagnostic and both options meet the default threshold. Missing judgments yield labeled equal weights. The analysis requires a complete judgment so missing data cannot look like a tie.
 
-See [the worked tests](../../tests/test_plugin_sdk.py) and [the Python API guide](../../docs/plugin-sdk.md). These are trusted source examples for the calculation API. Registration and package loading are separate work.
+See [the worked tests](../../tests/test_plugin_sdk.py) and [the Python API guide](../../docs/plugin-sdk.md). These are trusted source examples for the calculation API. The [Awesome packages](../../tests/plugin_packages/) show the `src` layout used to build a `.smanpplugin` archive.

@@ -96,11 +96,14 @@ def test_mixed_legacy_and_changed(tmp_path, monkeypatch, capsys):
     api = DecisionAPI()
     api.review = lambda items: True
     api.open(path)
-    assert not marker.exists()
+    # Approval authorizes import. This fixture is not a loadable analysis, so
+    # the decision opens with the capability unavailable.
+    assert marker.exists()
     with pytest.raises(KeyError, match="Unknown analysis"):
         api.run_analysis("a")
     with pytest.raises(ValueError, match="Saving plugin"):
         api.save()
+    marker.unlink()
     package(tmp_path, changed="\n")
     with pytest.raises(GateError) as exc:
         load_package(path)

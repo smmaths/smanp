@@ -103,6 +103,9 @@ def load_package(
     for requirement in snapshot.plugins:
         lock = requirement.lock
         catalog.pin(Release(lock["id"], lock["version"], lock["digest"]))
+    from smanp.plugins.loader import bind_snapshot
+
+    bind_snapshot(catalog, snapshot, store, path)
     decision = Decision._from_inspected_dict(data, catalog=catalog)
     if snapshot.plugins or "plugins/saved-priorities.json" in snapshot.files:
         decision.package_snapshot = snapshot

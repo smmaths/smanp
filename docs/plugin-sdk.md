@@ -2,7 +2,7 @@
 
 Start with the [inverse-cost calculation and shortlist analysis](../examples/plugin_sdk/README.md). The calculation API works in a Python process without Qt. Official and independent authors use the same imports and checks.
 
-This first SDK release supports local calculations on a single comparison. Use it with your own trusted source. Calling a Python object directly runs its code. For unfamiliar packages, use [static review](plugin-review.md). Discovery, installation and invocation from a decision are separate steps in the plugin project.
+This SDK supports local calculations on a single comparison. Package a `src` layout project with `smanp.plugins.build.build_plugin`. SMAnp loads an approved archive under a digest-private import name. Calling a Python object directly still runs its code. For unfamiliar packages, use [static review](plugin-review.md). Installation and saving plugin locks in a decision remain later steps.
 
 ## Public imports
 

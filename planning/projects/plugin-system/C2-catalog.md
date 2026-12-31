@@ -2,7 +2,7 @@
 
 [Issue #13](https://github.com/smmaths/smanp/issues/13) · [Contracts](02-contracts.md#package-and-host) · [A1 baseline](A1-baseline.md) · [C1 SDK](C1-sdk.md)
 
-Each open decision now owns a [catalog](../../../smanp/catalog.py). The catalog snapshots the six prioritizer and six analysis legacy IDs as aliases, pins exact package releases, and binds only explicitly supplied trusted classes. Lookups in calculations, migration, survey import, analyses, the desktop and the CLI go through that catalog. C2 does not import plugin packages. [C3](04-issue-breakdown.md) supplies verified factories after [B3](B3-enforcement.md) approval.
+Each open decision now owns a [catalog](../../../smanp/catalog.py). The catalog snapshots the six prioritizer and six analysis legacy IDs as aliases, pins exact package releases, and binds only explicitly supplied trusted classes. Lookups in calculations, migration, survey import, analyses, the desktop and the CLI go through that catalog. [C3](C3-packages.md) loads verified packages into this catalog after [B3](B3-enforcement.md) approval.
 
 ## Resolution
 

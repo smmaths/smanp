@@ -1,0 +1,16 @@
+[project]
+name = "acme-awesome"
+version = "1.4.0"
+description = "Awesome linear scores"
+authors = [{ name = "A2 fixture" }]
+
+[project.entry-points."smanp.prioritizers"]
+score = "awesome.method:Awesome"
+
+[tool.smanp]
+id = "acme.awesome"
+name = "Awesome"
+api = "1.0"
+
+[tool.smanp.data_versions]
+"prioritizer:score" = 1
