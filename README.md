@@ -16,6 +16,8 @@
 
 Install editable with `pip install -e ".[dev]"`. Older names (`smmanp`, `.smmanp`, “ANP Prioritizer”) are retired; this tree does not read legacy `.smmanp` files.
 
+See the [planning index](planning/README.md) for project designs, research and architecture decisions.
+
 ## Install
 
 Release builds (GitHub Actions on tag `v*`) ship a **private bundled Python** with the `smanp` CLI, `smanp-ui`, and sample models. Builds are **unsigned**.
