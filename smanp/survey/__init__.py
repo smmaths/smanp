@@ -6,6 +6,7 @@ from smanp.survey.responses import (
     ResponseError,
     import_response,
     load_response,
+    parse_response,
 )
 from smanp.survey.spec import (
     RESPONSE_FORMAT,
@@ -25,5 +26,6 @@ __all__ = [
     "build_survey",
     "import_response",
     "load_response",
+    "parse_response",
     "structure_fingerprint",
 ]

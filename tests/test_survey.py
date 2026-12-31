@@ -12,7 +12,6 @@ from smanp.library import DecisionAPI
 from smanp.methods import registry
 from smanp.survey import (
     ResponseError,
-    SurveyUnsupportedError,
     build_survey,
     import_response,
     load_response,
@@ -258,13 +257,15 @@ def test_bad_answers_change_nothing() -> None:
     assert all(not by_vp for by_vp in api.decision.root.judgments.values())
 
 
-def test_subnetworks_not_supported_yet() -> None:
+def test_subnetwork_connection_skipped() -> None:
     api = make_model()
     root = api.decision.root
     api.create_subnetwork(connection_id=root.connections[0].id)
     assert api.has_any_subnetworks()
-    with pytest.raises(SurveyUnsupportedError):
-        build_survey(api)
+    spec = build_survey(api)
+    assert spec["version"] == 2
+    assert len(spec["networks"]) == 2
+    assert any("subnetwork" in row["reason"] for row in spec["skipped"])
 
 
 def test_html_embeds_valid_spec_and_escapes_markup() -> None:
@@ -513,3 +514,119 @@ def test_cli_set_survey_pair_mode(tmp_path: Path) -> None:
     again = DecisionAPI()
     again.open(model)
     assert again.decision.root.comparison_survey == {}
+
+
+def grouped_response(spec):
+    answers = {n["id"]: {} for n in spec["networks"]}
+    for item in spec["items"]:
+        answers[item["network_id"]][item["key"]] = answer_item(item)
+    return dict(make_response(spec), version=2, answers=answers)
+
+
+@pytest.mark.parametrize("example", ["CarPurchase-BCR", "advanced-synthesis/14-bike-share-docks"])
+def test_whole_survey_round_trip(example, tmp_path):
+    api = DecisionAPI()
+    api.open(Path("examples") / (example + ".smanp"))
+    spec = api.build_survey()
+    assert spec["version"] == 2
+    assert not (api.decision.v1_subnetworks and api.decision.v2_subnetworks)
+    response = grouped_response(spec)
+    preview = api.import_survey_response(response, dry_run=True)
+    assert not preview.unanswered
+    result = api.import_survey_response(response)
+    assert result.networks == preview.networks
+    for nid, group in response["answers"].items():
+        for key, payload in group.items():
+            assert api.decision.network(nid).judgments[key][result.view_point_id] == payload
+    before = api.decision.to_dict()
+    last = spec["items"][-1]
+    response["answers"][last["network_id"]][last["key"]] = {"bogus": -1}
+    with pytest.raises(ResponseError):
+        api.import_survey_response(response, on_conflict="replace", force=True)
+    assert before == api.decision.to_dict()
+    scoped = api.build_survey(network_id=last["network_id"])
+    replacement = grouped_response(scoped)
+    replacement["answers"][last["network_id"]].clear()
+    api.import_survey_response(replacement, on_conflict="replace")
+    for nid, group in response["answers"].items():
+        for key in group:
+            assert (result.view_point_id in api.decision.network(nid).judgments[key]) == (nid != last["network_id"])
+    api.set_comparison_survey(last["key"], prompt="Override")
+    assert api.build_survey()["items"][-1]["prompt"] == "Override"
+    saved = tmp_path / "roundtrip.smanp"
+    api.save(saved)
+    api.open(saved)
+    assert api.build_survey()["model"] == spec["model"]
+
+
+def test_reject_shared_and_cyclic_links():
+    api = DecisionAPI()
+    api.open("examples/CarPurchase-BCR.smanp")
+    links = api.decision.v1_subnetworks
+    a, b, *_ = links
+    links[b] = links[a]
+    with pytest.raises(ValueError, match="Shared"):
+        api.build_survey()
+    links[a] = api.decision.root.id
+    with pytest.raises(ValueError, match="cycle"):
+        api.build_survey()
+
+
+def test_nested_inversion_and_skipped_feed():
+    api = DecisionAPI()
+    api.open("examples/advanced-synthesis/14-bike-share-docks.smanp")
+    tree = list(api.decision.subnetwork_tree())
+    for net, _, _ in tree:
+        for cluster in net.clusters:
+            for node in cluster.nodes:
+                node.is_inverted = False
+    def invert(net):
+        conn = next(c for c in net.connections if c.id in api.decision.v2_subnetworks)
+        net.find_node(conn.source_node_id)[1].is_inverted = True
+    invert(tree[0][0])
+    assert api.build_survey()["items"][-1]["note"]
+    invert(tree[1][0])
+    spec = api.build_survey()
+    assert "note" not in spec["items"][-1]
+    data = grouped_response(spec)
+    skipped = next(s for s in spec["skipped"] if "subnetwork" in s["reason"])
+    data["answers"][skipped["network_id"]][skipped["key"]] = {}
+    with pytest.raises(ResponseError, match="skipped"):
+        api.import_survey_response(data, force=True)
+
+
+def test_scoped_cli_and_stale_options(tmp_path, capsys):
+    api = DecisionAPI()
+    api.open("examples/advanced-synthesis/14-bike-share-docks.smanp")
+    model = tmp_path / "bike.smanp"
+    api.save(model)
+    spec_path = tmp_path / "spec.json"
+    nid = api.build_survey()["networks"][-1]["id"]
+    assert main(["export-survey", str(model), "--network", nid, "--spec", str(spec_path)]) == 0
+    spec = json.loads(spec_path.read_text())
+    assert json.loads(capsys.readouterr().out)["networks"] == {nid: len(spec["items"])}
+    response = grouped_response(spec)
+    path = tmp_path / "response.json"
+    path.write_text(json.dumps(response))
+    assert main(["import-responses", str(model), str(path)]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["networks"][nid]["answered"] == len(spec["items"])
+    response["answers"][nid][spec["items"][0]["key"]]["stale"] = 1
+    with pytest.raises(ResponseError, match="current options"):
+        api.import_survey_response(response, force=True)
+
+
+def test_v1_inverted_wording_and_host_deletion():
+    api = DecisionAPI()
+    api.open("examples/CarPurchase-BCR.smanp")
+    spec = api.build_survey()
+    costs = next(n for n in spec["networks"] if n["label"] == "Costs")
+    item = next(i for i in spec["items"] if i["network_id"] == costs["id"])
+    assert item["note"] and "more of this" in item["input"]["pair_question"]
+    api.set_comparison_survey(item["key"], pair_question="Custom question")
+    updated = next(i for i in api.build_survey()["items"] if i["key"] == item["key"])
+    assert updated["input"]["pair_question"] == "Custom question"
+    api.open("examples/advanced-synthesis/14-bike-share-docks.smanp")
+    conn = next(c for c in api.decision.root.connections if c.id in api.decision.v2_subnetworks)
+    api.remove_node(conn.source_node_id)
+    assert not api.has_any_subnetworks()
+    assert len(api.decision.networks) == 1

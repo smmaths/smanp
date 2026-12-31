@@ -804,6 +804,9 @@ class StructureCanvas(QWidget):
         if idx < 0:
             return
         self._loading_mode = True
+        self.mode_combo.setEnabled(not self.api.has_any_subnetworks())
+        self.mode_combo.setToolTip("Remove all subnetworks before changing mode."
+                                   if self.api.has_any_subnetworks() else "Choose subnetwork mode")
         self.mode_combo.setCurrentIndex(idx)
         self._loading_mode = False
 
@@ -814,13 +817,7 @@ class StructureCanvas(QWidget):
         if mode == self.api.decision.subnetwork_mode:
             return
         label = "v1 (subnetworks on nodes)" if mode == "v1" else "v2 (subnetworks on connections)"
-        other = "v2" if mode == "v1" else "v1"
-        msg = (
-            f"Switch this decision to {label}?\n\n"
-            "Structure gestures and synthesis follow the selected mode. "
-            "Existing subnetworks are kept and remain available if you switch back "
-            f"to {other}."
-        )
+        msg = f"Switch this decision to {label}?"
         reply = QMessageBox.question(
             self,
             "Change subnetwork mode",

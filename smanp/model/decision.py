@@ -459,10 +459,48 @@ class Decision:
     def touch_model_clock(self) -> None:
         self.model_changed_at = utc_now_iso()
 
+    def subnetwork_tree(self) -> list[tuple[Network, list[str], bool]]:
+        """Validate active links and return networks, host paths and inversion in preorder."""
+        tree = []
+        links = self.active_subnet_index()
+        seen = set()
+        used = set()
+        stack = [(self.root.id, [self.root.name], False)]
+        while stack:
+            nid, path, inverted = stack.pop()
+            if nid in seen:
+                raise ValueError(f"Shared subnetwork or cycle at {' › '.join(path)}")
+            if nid not in self.networks:
+                raise ValueError(f"Unknown subnetwork: {nid}")
+            seen.add(nid)
+            net = self.networks[nid]
+            tree.append((net, path, inverted))
+            children = []
+            if self.subnetwork_mode == "v1":
+                for cluster in net.clusters:
+                    for node in cluster.nodes:
+                        if node.id in links:
+                            used.add(node.id)
+                            children.append((links[node.id], path + [node.name],
+                                             inverted ^ node.is_inverted))
+            else:
+                for conn in net.connections:
+                    if conn.id in links:
+                        used.add(conn.id)
+                        _, node = net.find_node(conn.source_node_id)
+                        label = f"{node.name} → {net.cluster(conn.dest_cluster_id).name}"
+                        children.append((links[conn.id], path + [label],
+                                         inverted ^ node.is_inverted))
+            stack.extend(reversed(children))
+        if used != links.keys():
+            raise ValueError("Unreachable subnetwork link or cycle")
+        return tree
+
     def active_subnet_index(self) -> dict[str, str]:
         return self.v1_subnetworks if self.subnetwork_mode == "v1" else self.v2_subnetworks
 
     def to_dict(self) -> dict[str, Any]:
+        self.subnetwork_tree()
         return {
             "version": self.version,
             "name": self.name,
@@ -514,6 +552,13 @@ class Decision:
             strongly_prefer=float(data.get("strongly_prefer", 7.0)),
             helper_code=str(data.get("helper_code", "")),
         )
+        active = set(decision.active_subnet_index().values())
+        inactive = (decision.v2_subnetworks if decision.subnetwork_mode == "v1"
+                    else decision.v1_subnetworks)
+        for key in list(inactive):
+            if inactive[key] in active:
+                del inactive[key]
+        decision.subnetwork_tree()
         # Migrate legacy Network.is_inverted onto v1 host nodes.
         for host_id, child_id in v1_subnetworks.items():
             child = networks.get(child_id)

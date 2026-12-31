@@ -1,4 +1,4 @@
-"""Build a renderer-neutral participant survey from a plain (single-network) model.
+"""Build a renderer-neutral participant survey from the active model tree.
 
 A survey is a list of *items*, one per local-priority comparison. Each item
 carries wording (a derived default the model can override per comparison), the
@@ -56,7 +56,7 @@ def _fill(text: str, values: dict[str, str]) -> str:
     return _PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), text)
 
 
-def structure_fingerprint(api: DecisionAPI, network_id: str | None = None) -> str:
+def _network_fingerprint(api: DecisionAPI, network_id: str | None = None) -> str:
     """Hash of every comparison's key, method and option ids.
 
     A response is only importable into a model with the same fingerprint:
@@ -78,7 +78,9 @@ def structure_fingerprint(api: DecisionAPI, network_id: str | None = None) -> st
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
 
-def _option_records(net: Network, comp: dict[str, Any], option_ids: list[str]) -> list[dict[str, str]]:
+def _option_records(
+    net: Network, comp: dict[str, Any], option_ids: list[str]
+) -> list[dict[str, str]]:
     records: list[dict[str, str]] = []
     for oid in option_ids:
         if comp["kind"] == "clusters":
@@ -86,7 +88,9 @@ def _option_records(net: Network, comp: dict[str, Any], option_ids: list[str]) -
             records.append({"id": oid, "name": cluster.name, "description": ""})
         else:
             _, node = net.find_node(oid)
-            records.append({"id": oid, "name": node.name, "description": node.description})
+            records.append(
+                {"id": oid, "name": node.name, "description": node.description}
+            )
     return records
 
 
@@ -138,20 +142,75 @@ def _ordered_comparisons(net: Network) -> list[dict[str, Any]]:
     return out
 
 
+def survey_scope(api, network_id=None):
+    tree = api.decision.subnetwork_tree()
+    selected = [
+        entry for entry in tree if network_id is None or entry[0].id == network_id
+    ]
+    if not selected:
+        raise ValueError(f"Unknown or inactive network: {network_id}")
+    return selected, len(tree) > 1
+
+
+def structure_fingerprint(api: DecisionAPI, network_id: str | None = None) -> str:
+    scope, multi = survey_scope(api, network_id)
+    if not multi:
+        return _network_fingerprint(api, network_id)
+    d = api.decision
+    rows = sorted((net.id, _network_fingerprint(api, net.id)) for net, _, _ in scope)
+    data = [d.subnetwork_mode, d.active_subnet_index(), rows]
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def build_survey(
-    api: DecisionAPI,
-    *,
-    title: str | None = None,
-    intro: str | None = None,
-    network_id: str | None = None,
+    api: DecisionAPI, *, title=None, intro=None, network_id=None
 ) -> dict[str, Any]:
-    """Return the survey spec (JSON-serialisable) for ``network_id`` (default root)."""
+    scope, multi = survey_scope(api, network_id)
+    name = api.decision.name
+    model = {
+        "name": name,
+        "root_id": api.decision.root.id,
+        "network_id": network_id if multi else scope[0][0].id,
+        "fingerprint": structure_fingerprint(api, network_id),
+    }
+    result = {
+        "format": SURVEY_FORMAT,
+        "version": 2 if multi else FORMAT_VERSION,
+        "title": title or f"{name} — questionnaire",
+        "intro": _fill(intro if intro is not None else DEFAULT_INTRO, {"model": name}),
+        "generated_at": utc_now_iso(),
+        "model": model,
+        "items": [],
+        "skipped": [],
+    }
+    if multi:
+        model["network_ids"] = [net.id for net, _, _ in scope]
+        result["networks"] = [
+            {"id": net.id, "label": path[-1], "path": path} for net, path, _ in scope
+        ]
+    for net, _, inverted in scope:
+        items, skipped = _network_questions(api, net, inverted)
+        if multi:
+            for row in items + skipped:
+                row["network_id"] = net.id
+        result["items"].extend(items)
+        result["skipped"].extend(skipped)
+    return result
+
+
+_INVERTED = {
+    "pairwise": "Choose which has more and how strongly. The middle circle means equal amounts.",
+    "simplified": "Choose which has more, moderately or strongly. Use the middle for equal amounts.",
+    "direct": "Enter larger numbers for greater amounts. Only the ratios matter.",
+    "ratings": "Choose a higher rating for a greater amount.",
+    "ranking": "Arrange from greatest amount to least, then confirm.",
+    "ranking-ties": "Use level 1 for the greatest amount, 2 for the next, and so on. Ties are allowed.",
+}
+
+
+def _network_questions(api, net, inverted):
     decision = api.decision
-    if api.has_any_subnetworks():
-        raise SurveyUnsupportedError(
-            "Participant surveys do not support models with subnetworks yet."
-        )
-    net = decision.network(network_id)
+    network_id = net.id
     rating_scale = api._rating_scale_map()
 
     items: list[dict[str, Any]] = []
@@ -159,13 +218,29 @@ def build_survey(
 
     for comp in _ordered_comparisons(net):
         key = comp["key"]
+        if (
+            decision.subnetwork_mode == "v2"
+            and comp.get("connection_id") in decision.v2_subnetworks
+        ):
+            skipped.append(
+                {
+                    "key": key,
+                    "label": comp["label"],
+                    "reason": "Priorities supplied by a subnetwork",
+                }
+            )
+            continue
         override = net.comparison_survey.get(key, {})
         option_ids = api.comparison_options(network_id, key)
         if override.get("ask") is False:
-            skipped.append({"key": key, "label": comp["label"], "reason": "excluded by model"})
+            skipped.append(
+                {"key": key, "label": comp["label"], "reason": "excluded by model"}
+            )
             continue
         if len(option_ids) < 2:
-            skipped.append({"key": key, "label": comp["label"], "reason": "single option"})
+            skipped.append(
+                {"key": key, "label": comp["label"], "reason": "single option"}
+            )
             continue
         method = registry.get(comp["method"])
         descriptor = method.elicitation(
@@ -201,13 +276,24 @@ def build_survey(
         }
 
         instructions = descriptor.get("instructions", "")
+        negative = inverted
+        if comp["kind"] == "node_cluster" and decision.subnetwork_mode == "v2":
+            negative ^= source_node.is_inverted
+        if negative:
+            instructions = _INVERTED.get(method.id, instructions)
         input_spec = {k: v for k, v in descriptor.items() if k != "instructions"}
         option_records = _option_records(net, comp, option_ids)
         if input_spec["type"] == "pairwise":
-            pair_question = override.get("pair_question") or _default_pair_question(net, comp)
+            pair_question = override.get("pair_question") or (
+                "Which has more of this, and by how much?"
+                if negative
+                else _default_pair_question(net, comp)
+            )
             input_spec["pair_question"] = _fill(pair_question, values)
             default_mode = (
-                PAIR_MODE_SPANNING_FIRST if len(option_ids) > SPANNING_THRESHOLD else PAIR_MODE_FULL
+                PAIR_MODE_SPANNING_FIRST
+                if len(option_ids) > SPANNING_THRESHOLD
+                else PAIR_MODE_FULL
             )
             mode = override.get("pair_mode") or default_mode
             if mode not in PAIR_MODES:
@@ -216,12 +302,21 @@ def build_survey(
             if mode == PAIR_MODE_SPANNING_FIRST:
                 # Star around a reference option: n-1 pairs, and no two options are
                 # more than two comparisons apart, so errors accumulate less than in a chain.
-                ref = resolve_reference(option_records, str(override.get("reference") or ""))
+                ref = resolve_reference(
+                    option_records, str(override.get("reference") or "")
+                )
                 input_spec["reference"] = ref or option_ids[0]
 
         items.append(
             {
                 "key": key,
+                **(
+                    {
+                        "note": "A higher score means more of this factor and counts against the alternative."
+                    }
+                    if negative
+                    else {}
+                ),
                 "kind": comp["kind"],
                 "method": method.id,
                 "section": source_name,
@@ -229,27 +324,22 @@ def build_survey(
                 # the source's cluster, and the destination cluster (empty for cluster weights).
                 "group": group_name,
                 "dest": dest_name,
-                "prompt": _fill(override.get("prompt") or default_prompt(net, comp), values),
-                "instructions": _fill(override.get("instructions") or instructions, values),
+                "prompt": _fill(
+                    override.get("prompt")
+                    or (
+                        "With respect to “{source}”, how much does each item have?"
+                        if negative
+                        else default_prompt(net, comp)
+                    ),
+                    values,
+                ),
+                "instructions": _fill(
+                    override.get("instructions") or instructions, values
+                ),
                 "help": _fill(override.get("help") or source_description, values),
                 "options": option_records,
                 "input": input_spec,
             }
         )
 
-    model_name = decision.name
-    return {
-        "format": SURVEY_FORMAT,
-        "version": FORMAT_VERSION,
-        "title": title or f"{model_name} \u2014 questionnaire",
-        "intro": _fill(intro if intro is not None else DEFAULT_INTRO, {"model": model_name}),
-        "generated_at": utc_now_iso(),
-        "model": {
-            "name": model_name,
-            "root_id": decision.root.id,
-            "network_id": net.id,
-            "fingerprint": structure_fingerprint(api, network_id),
-        },
-        "items": items,
-        "skipped": skipped,
-    }
+    return items, skipped

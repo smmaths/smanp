@@ -24,7 +24,7 @@ from smanp.synthesis.formula import (
 )
 
 
-def test_mode_toggle_persists_both_indexes(tmp_path: Path) -> None:
+def test_mode_locked_with_children(tmp_path: Path) -> None:
     api = DecisionAPI()
     api.new("Mode")
     api.set_subnetwork_mode("v1")
@@ -34,18 +34,13 @@ def test_mode_toggle_persists_both_indexes(tmp_path: Path) -> None:
     child = api.create_subnetwork(parent_node_id=host.id)
     assert api.decision.v1_subnetworks[host.id] == child.id
 
+    assert not api.decision.v2_subnetworks
+    with pytest.raises(ValueError, match="Remove all"):
+        api.set_subnetwork_mode("v2")
+    assert api.decision.subnetwork_mode == "v1"
+    api.delete_subnetwork(parent_node_id=host.id)
     api.set_subnetwork_mode("v2")
     assert api.decision.subnetwork_mode == "v2"
-    assert api.decision.v1_subnetworks[host.id] == child.id
-
-    path = tmp_path / "mode.smanp"
-    api.save(path)
-    api2 = DecisionAPI()
-    api2.open(path)
-    assert api2.decision.subnetwork_mode == "v2"
-    assert api2.decision.v1_subnetworks[host.id] == child.id
-    api2.set_subnetwork_mode("v1")
-    assert api2.decision.v1_subnetworks[host.id] == child.id
 
 
 def test_v1_create_delete_and_breadcrumb() -> None:

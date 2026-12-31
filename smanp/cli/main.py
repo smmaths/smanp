@@ -762,6 +762,8 @@ def cmd_export_survey(args: argparse.Namespace) -> int:
         {
             "written": written,
             "questions": len(spec["items"]),
+            "networks": {n["id"]: sum(i.get("network_id") == n["id"] for i in spec["items"])
+                         for n in spec.get("networks", [])},
             "skipped": spec["skipped"],
             "fingerprint": spec["model"]["fingerprint"],
         }

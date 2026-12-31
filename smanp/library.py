@@ -200,6 +200,8 @@ class DecisionAPI:
     def set_subnetwork_mode(self, mode: str) -> None:
         if mode not in ("v1", "v2"):
             raise ValueError("subnetwork_mode must be v1 or v2")
+        if mode != self.decision.subnetwork_mode and self.has_any_subnetworks():
+            raise ValueError("Remove all subnetworks before changing subnetwork mode.")
         self.decision.subnetwork_mode = mode
 
     def has_any_subnetworks(self) -> bool:
@@ -348,14 +350,17 @@ class DecisionAPI:
         if target == root.id:
             return [(root.id, root.name)]
 
+        mode = self.decision.subnetwork_mode
         # Build reverse map: child_net_id -> (parent_net_id, host_label)
         parent_of: dict[str, tuple[str, str]] = {}
         for parent_net in self.decision.networks.values():
             for cluster in parent_net.clusters:
                 for node in cluster.nodes:
-                    child_id = self.decision.v1_subnetworks.get(node.id)
+                    child_id = self.decision.v1_subnetworks.get(node.id) if mode == "v1" else None
                     if child_id:
                         parent_of[child_id] = (parent_net.id, node.name)
+            if mode != "v2":
+                continue
             for conn in parent_net.connections:
                 child_id = self.decision.v2_subnetworks.get(conn.id)
                 if child_id:
@@ -370,7 +375,7 @@ class DecisionAPI:
         chain: list[tuple[str, str]] = []
         cur = target
         guard = 0
-        while cur != root.id and guard < 64:
+        while cur != root.id and guard < len(self.decision.networks):
             guard += 1
             net = self.decision.networks.get(cur)
             label = net.name if net else cur
@@ -538,6 +543,11 @@ class DecisionAPI:
         if cluster.name == "Alternatives" and net.id == self.decision.root.id:
             raise ValueError("Cannot remove the Alternatives cluster from the root network")
         node_ids = {n.id for n in cluster.nodes}
+        for node_id in node_ids:
+            self.delete_subnetwork(parent_node_id=node_id)
+        for conn in net.connections:
+            if conn.dest_cluster_id == cluster_id or conn.source_node_id in node_ids:
+                self.delete_subnetwork(connection_id=conn.id)
         net.clusters = [c for c in net.clusters if c.id != cluster_id]
         net.connections = [
             c
@@ -574,10 +584,13 @@ class DecisionAPI:
         for conn in net.connections:
             if node_id in conn.dest_node_ids:
                 conn.dest_node_ids = [d for d in conn.dest_node_ids if d != node_id]
+        for conn in net.connections:
+            if conn.source_node_id == node_id or not conn.dest_node_ids:
+                self.delete_subnetwork(connection_id=conn.id)
         net.connections = [c for c in net.connections if c.source_node_id != node_id]
         # Drop empty connections
         net.connections = [c for c in net.connections if c.dest_node_ids]
-        self.decision.v1_subnetworks.pop(node_id, None)
+        self.delete_subnetwork(parent_node_id=node_id)
         self._cleanup_judgments(net)
 
     # --- connections ---
@@ -618,7 +631,7 @@ class DecisionAPI:
         conn.dest_node_ids = [d for d in conn.dest_node_ids if d != dest_node_id]
         if not conn.dest_node_ids:
             net.connections = [c for c in net.connections if c.id != conn.id]
-            self.decision.v2_subnetworks.pop(conn.id, None)
+            self.delete_subnetwork(connection_id=conn.id)
         self._cleanup_judgments(net)
 
     # --- subnetworks ---
@@ -655,14 +668,7 @@ class DecisionAPI:
         self.decision.networks[child.id] = child
         index[key] = child.id
 
-        # Keep counterpart index up to date when empty
-        if mode == "v2":
-            if parent_node_id not in self.decision.v1_subnetworks:
-                self.decision.v1_subnetworks[parent_node_id] = child.id
-        else:
-            for conn in net.connections:
-                if conn.source_node_id == parent_node_id and conn.id not in self.decision.v2_subnetworks:
-                    self.decision.v2_subnetworks[conn.id] = child.id
+        if mode == "v1":
             # v1: copy parent (or sibling leaf) alternatives into the new leaf,
             # then clear parent alts once this parent becomes a control network.
             self._seed_v1_leaf_alternatives(parent_net=net, child=child)
@@ -756,9 +762,13 @@ class DecisionAPI:
         nid = index.pop(key, None)
         if not nid:
             return
-        still_used = nid in self.decision.v1_subnetworks.values() or nid in self.decision.v2_subnetworks.values()
-        if not still_used and nid != self.decision.root.id:
-            self.decision.networks.pop(nid, None)
+        pending = [nid]
+        while pending:
+            child = self.decision.networks.pop(pending.pop())
+            keys = ([node.id for cluster in child.clusters for node in cluster.nodes]
+                    if self.decision.subnetwork_mode == "v1"
+                    else [conn.id for conn in child.connections])
+            pending.extend(index.pop(k) for k in keys if k in index)
 
     def set_subnetwork_inverted(
         self,
@@ -1023,6 +1033,13 @@ class DecisionAPI:
         """
         from smanp.survey.spec import PAIR_MODES, _option_records, resolve_reference
 
+        if network_id is None:
+            owners = [n.id for n, _, _ in self.decision.subnetwork_tree()
+                      if any(c["key"] == comparison_key for c in n.list_comparisons())]
+            if len(owners) > 1:
+                raise ValueError("Ambiguous comparison, specify --network")
+            if owners:
+                network_id = owners[0]
         net = self._net(network_id)
         option_ids = self.comparison_options(network_id, comparison_key)  # validates the key
         entry = dict(net.comparison_survey.get(comparison_key, {}))
@@ -1739,6 +1756,7 @@ class DecisionAPI:
         include_networks: bool = True,
         session: PreparedSynthesisSession | None = None,
     ) -> dict[str, Any]:
+        self.decision.subnetwork_tree()
         vp_ids = [vp.id for vp in self.decision.view_points]
         session = self._ensure_session(syn, vp_ids, session)
         hosts = self.v1_hosts_in_network(self.decision.root.id)

@@ -100,7 +100,7 @@ def test_subnetwork_indexes() -> None:
     conn = api.connect(price.id, alt.id)
     child = api.create_subnetwork(connection_id=conn.id)
     assert api.decision.v2_subnetworks[conn.id] == child.id
-    assert api.decision.v1_subnetworks[price.id] == child.id
+    assert not api.decision.v1_subnetworks
 
 
 def test_missing_viewpoint_equal_weights() -> None:

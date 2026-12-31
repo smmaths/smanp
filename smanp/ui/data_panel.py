@@ -53,7 +53,13 @@ class DataPanel(QWidget):
 
         self.crumb = QLabel("Select a comparison path.")
         self.crumb.setObjectName("sheetLead")
-        cascade_lay.addWidget(self.crumb)
+        heading = QHBoxLayout()
+        heading.addWidget(self.crumb, 1)
+        self.survey_button = QPushButton("Survey")
+        self.survey_menu = QMenu(self.survey_button)
+        self.survey_button.setMenu(self.survey_menu)
+        heading.addWidget(self.survey_button)
+        cascade_lay.addLayout(heading)
 
         fields = QHBoxLayout()
         fields.setSpacing(12)
@@ -268,6 +274,18 @@ class DataPanel(QWidget):
             return None, "Select a comparison path."
         key = net.comparison_key_clusters(source)
         return key, f"Clusters w.r.t. {net.cluster(source).name}"
+
+    def select_comparison(self, key: str) -> None:
+        """Reveal the first answered comparison after importing a survey."""
+        net = self.api.decision.network(self.network_id)
+        comp = next(c for c in net.list_comparisons() if c["key"] == key)
+        if comp["kind"] == "clusters":
+            self.type_combo.setCurrentIndex(self.type_combo.findData("cluster"))
+            self.source_combo.setCurrentIndex(self.source_combo.findData(comp["source_cluster_id"]))
+        else:
+            self.type_combo.setCurrentIndex(self.type_combo.findData("node"))
+            self.source_combo.setCurrentIndex(self.source_combo.findData(comp["source_node_id"]))
+            self.dest_combo.setCurrentIndex(self.dest_combo.findData(comp["dest_cluster_id"]))
 
     def _on_network_combo(self) -> None:
         if self._loading:

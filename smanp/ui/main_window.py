@@ -182,6 +182,10 @@ class MainWindow(QMainWindow):
         act_import_sd = QAction("Import SuperDecisions Model…", self)
         act_import_sd.triggered.connect(self._import_sdmod)
         file_menu.addAction(act_import_sd)
+        self.export_survey = file_menu.addAction("Export Survey…")
+        self.export_survey.triggered.connect(self._export_survey)
+        self.import_survey = file_menu.addAction("Import Survey Responses…")
+        self.import_survey.triggered.connect(self._import_survey)
 
         act_save = QAction("&Save", self)
         act_save.setShortcut(QKeySequence.StandardKey.Save)
@@ -391,6 +395,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.structure_panel)
 
         self.data_panel = DataPanel(self.api)
+        self.data_panel.survey_menu.addActions([self.export_survey, self.import_survey])
         self.data_panel.changed.connect(self._on_changed)
         self.data_panel.goto_setup_viewpoints.connect(
             lambda: self._goto_setup_sub("viewpoints")
@@ -590,6 +595,30 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(self._stage_index["config"])
         self.config_panel.refresh()
         self._update_nav_actions()
+
+    def _export_survey(self):
+        from smanp.ui.survey_dialogs import ExportSurveyDialog
+
+        try:
+            ExportSurveyDialog(self.api, self).exec()
+        except (ValueError, KeyError) as exc:
+            QMessageBox.warning(self, "Cannot export survey", str(exc))
+
+    def _import_survey(self):
+        from smanp.ui.survey_dialogs import ImportSurveyDialog
+
+        dialog = ImportSurveyDialog(self.api, self)
+        if dialog.exec() and dialog.results:
+            first = dialog.results[0]
+            self._on_changed()
+            self.data_panel.view_point_id = first.view_point_id
+            self.data_panel.network_id = next(
+                (nid for nid, counts in first.networks.items() if counts["answered"]),
+                self.api.decision.root.id,
+            )
+            self.show_stage("data")
+            if first.imported:
+                self.data_panel.select_comparison(first.imported[0])
 
     def _network_changed(self, network_id: str) -> None:
         self.data_panel.set_network(network_id)

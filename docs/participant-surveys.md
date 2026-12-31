@@ -15,8 +15,39 @@ smanp export-survey model.smanp --html questionnaire.html
 smanp import-responses model.smanp response-*.json
 ```
 
-Scope today: plain (single-network) models. Models with subnetworks are
-rejected with a clear error.
+## Desktop workflow
+
+Choose **File → Export Survey…** or **Data → Survey → Export Survey…**. The
+preview uses the open model, including unsaved edits. Review the counts and
+skipped comparisons, edit the title and introduction, then choose **Save HTML…**.
+The suggested file sits beside the model. Opening the saved survey in a browser
+lets you check it before sharing.
+
+Choose **Import Survey Responses…** from either menu. Add JSON files or paste
+one response at a time. Select a row for counts by network. If a name is taken,
+the default is **Skip**. **Keep both** adds a suffix. **Replace** clears that
+view point’s judgments in the covered networks and overwrites its description.
+If another row in the batch would be superseded, the preview identifies it.
+
+**Import anyway** allows a changed model only if every answer still fits.
+Invalid responses leave the model untouched and do not block other responses.
+After import, Data opens at the first imported view point and its first answered
+network. Save the model to keep the changes.
+
+## Subnetworks
+
+Export visits the root first, then each child in the active tree. The network
+picker, path and progress separate questions that use the same names. A v1
+control network still asks for host weights. In v2 a connection supplied by a
+child is listed as skipped. For inverted factors the survey asks which item
+has more of the factor and explains the effect of a higher score. Two nested
+inversions cancel. Custom wording takes precedence.
+
+Use `smanp export-survey model.smanp --network <id>` for one network. The
+response records that scope, so import needs no network flag. The CLI reports
+counts per network. `set-survey` finds the network owning a unique comparison
+key. Subnetworks must form a tree. Shared children and cycles are invalid.
+Mode changes require a model without subnetworks.
 
 ## What participants do
 
@@ -50,7 +81,7 @@ import as "no judgment" (equal weights).
 
 * Each response file becomes a viewpoint named after the participant's viewpoint
   name. Existing name: `--on-conflict error` (default), `rename` (adds ` (2)`),
-  or `replace` (clears that viewpoint's judgments first).
+  or `replace` (clears judgments within the survey scope first).
 * Every answer is validated first (unknown options, non-positive ratios,
   unknown rating words, non-finite numbers); a bad file changes nothing.
 * A response is tied to the model's **structure fingerprint** (comparison keys,
@@ -94,8 +125,27 @@ Text may use `{source}`, `{dest}` (alias `{cluster}`) and `{model}`.
 }
 ```
 
-Because answers are the methods' existing payloads, import is `set_judgment`
-per key; nothing is special-cased per method.
+Single-network surveys retain the version 1 format and fingerprint. Models
+with subnetworks use survey and response version 2, even when exported with a
+single network selected. The spec lists `networks` with `id`, `label` and a
+root-to-network `path`. Each item and skipped entry carries its `network_id`.
+The fingerprint also covers the active links and mode.
+
+The response copies the survey’s `model` object, including `network_ids` and
+the selected `network_id` (null for the whole model). The participant still
+creates one view point. Each network has its own answers, for example
+
+```json
+{
+  "answers": {
+    "net_root": {"comparison_a": {"option_a": 2, "option_b": 1}},
+    "net_costs": {"comparison_b": {"option_c": 4, "option_d": 2}}
+  }
+}
+```
+
+The browser saves drafts by network and comparison. Import validates all
+groups before updating any judgments, even with `--force`.
 
 ## Pairwise variants
 

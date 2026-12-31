@@ -102,6 +102,21 @@
   "use strict";
   var SURVEY = JSON.parse(document.getElementById("survey-data").textContent);
   var ITEMS = SURVEY.items;
+  var networks = SURVEY.networks || [];
+  function draftKey(item) {
+    return networks.length ? JSON.stringify([item.network_id, item.key]) : item.key;
+  }
+  function networkItems(id) {
+    return ITEMS.filter(function (it) { return it.network_id === id; });
+  }
+  function networkPath(id) {
+    return networks.find(function (n) { return n.id === id; }).path.join(" › ");
+  }
+  function networkProgress(id) {
+    var items = networkItems(id);
+    var count = items.filter(function (it) { return itemStatus(it) === "done"; }).length;
+    return networkPath(id) + " (" + count + " of " + items.length + ")";
+  }
   var STORE_KEY = "smanp-survey:" + SURVEY.model.fingerprint;
   var content = document.getElementById("content");
   var state = loadState() || { participant: { name: "", viewpoint: "" }, drafts: {}, page: 0 };
@@ -110,7 +125,7 @@
   var storageOk = storageWorks();
   var savedAt = state.savedAt || null;
   // Every item belongs to a source (a cluster for group weights, a node otherwise).
-  ITEMS.forEach(function (it, i) { it._i = i + 1; it._src = it.key.split("->")[0]; it._group = it.group || it.section; it._dest = it.dest || ""; });
+  ITEMS.forEach(function (it, i) { it._i = i + 1; it._src = (it.network_id || "") + ":" + it.key.split("->")[0]; it._group = it.group || it.section; it._dest = it.dest || ""; });
 
   document.getElementById("title").textContent = SURVEY.title;
 
@@ -178,7 +193,7 @@
   // ---------- evaluate a draft into a payload ----------
   // Returns {payload, done, total}; payload is null unless the item is complete.
   function evaluate(item) {
-    var d = state.drafts[item.key] || {};
+    var d = state.drafts[draftKey(item)] || {};
     var t = item.input.type, o = item.options, n;
     if (t === "pairwise") {
       var ps = pairs(item), payload = {}, done = 0;
@@ -242,10 +257,15 @@
   }
   function buildResponse() {
     var answers = {};
-    ITEMS.forEach(function (it) { var r = evaluate(it); if (r.payload !== null) answers[it.key] = r.payload; });
+    networks.forEach(function (n) { answers[n.id] = {}; });
+    ITEMS.forEach(function (it) {
+      var r = evaluate(it);
+      var target = networks.length ? answers[it.network_id] : answers;
+      if (r.payload !== null) target[it.key] = r.payload;
+    });
     var name = state.participant.name.trim();
     return {
-      format: "smanp-response", version: 1,
+      format: "smanp-response", version: SURVEY.version,
       model: SURVEY.model,
       survey_title: SURVEY.title,
       participant: { name: name, viewpoint: state.participant.viewpoint.trim() || name },
@@ -338,11 +358,14 @@
         if (!data.model || data.model.fingerprint !== SURVEY.model.fingerprint) throw new Error("This response was made for a different version of the questionnaire.");
         state.participant = { name: (data.participant && data.participant.name) || "", viewpoint: (data.participant && data.participant.viewpoint) || "" };
         state.drafts = {};
-        ITEMS.forEach(function (it) { if (data.answers && it.key in data.answers) state.drafts[it.key] = draftFromPayload(it, data.answers[it.key]); });
+        ITEMS.forEach(function (it) {
+          var group = networks.length ? data.answers[it.network_id] : data.answers;
+          if (group && it.key in group) state.drafts[draftKey(it)] = draftFromPayload(it, group[it.key]);
+        });
         var saved = data.progress && data.progress.drafts;
         if (saved && typeof saved === "object") {
           ITEMS.forEach(function (it) {
-            if (saved[it.key] && !(it.key in state.drafts)) state.drafts[it.key] = saved[it.key]; // half-answered pages
+            if (saved[draftKey(it)] && !(draftKey(it) in state.drafts)) state.drafts[draftKey(it)] = saved[draftKey(it)]; // half-answered pages
           });
         }
         saveState(); render();
@@ -370,7 +393,9 @@
   // ---------- items ----------
   function renderItem(item) {
     var card = el("div", { class: "card" });
+    if (networks.length) card.appendChild(el("p", { class: "meta", text: networkPath(item.network_id) }));
     card.appendChild(renderCascade(item));
+    if (item.note) card.appendChild(el("p", { class: "help", text: item.note }));
     card.appendChild(el("h2", { text: item.prompt }));
     if (item.help) card.appendChild(el("div", { class: "help", text: item.help }));
     if (item.instructions) card.appendChild(el("p", { class: "instructions", text: item.instructions }));
@@ -429,9 +454,18 @@
     return items[0]._i;
   }
   function renderCascade(item) {
-    var all = sourceList();
+    var all = sourceList().filter(function (s) { return s.items[0].network_id === item.network_id; });
     var kinds = {}; all.forEach(function (s) { kinds[s.kind] = true; });
     var row = el("div", { class: "cascade" });
+    if (networks.length) {
+      var picker = el("select", { "aria-label": "Network" });
+      networks.forEach(function (n) {
+        picker.appendChild(el("option", { value: n.id, text: networkProgress(n.id),
+          disabled: !networkItems(n.id).length, selected: n.id === item.network_id }));
+      });
+      picker.addEventListener("change", function () { go(firstOpen(networkItems(picker.value))); });
+      row.appendChild(picker);
+    }
     if (kinds.clusters && kinds.node_cluster) {
       var kindSel = el("select", { "aria-label": "Kind of comparison" });
       kindSel.appendChild(el("option", { value: "clusters", text: "Groups (clusters)" }));
@@ -481,12 +515,16 @@
     ]));
     var all = sourceList(), order = [], byGroup = {};
     all.forEach(function (s) {
-      var g = byGroup[s.group];
-      if (!g) { g = byGroup[s.group] = { name: s.group, sources: [] }; order.push(g); }
+      var id = s.items[0].network_id;
+      var key = JSON.stringify([id, s.group]);
+      var g = byGroup[key];
+      if (!g) { g = byGroup[key] = { network: id, name: s.group, sources: [] }; order.push(g); }
       g.sources.push(s);
     });
     function link(it, text) { return el("a", { text: text, onclick: function () { go(it._i); } }); }
-    order.forEach(function (g) {
+    order.forEach(function (g, i) {
+      if (networks.length && (!i || order[i-1].network !== g.network))
+        card.appendChild(el("h3", { text: networkProgress(g.network) }));
       var items = [].concat.apply([], g.sources.map(function (s) { return s.items; }));
       var doneN = items.filter(function (it) { return itemStatus(it) === "done"; }).length;
       var det = el("details", { class: "group" });
@@ -552,7 +590,7 @@
   }
 
   function renderPairwise(item, body, refresh) {
-    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    var d = (state.drafts[draftKey(item)] = state.drafts[draftKey(item)] || {});
     var spanning = item.input.pair_mode === "spanning_first";
     if (item.input.pair_question) body.appendChild(el("p", { class: "instructions", style: "margin-top:0", text: item.input.pair_question }));
     var wrap = el("div");
@@ -598,7 +636,7 @@
     return table;
   }
   function renderNumbers(item, body, refresh) {
-    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    var d = (state.drafts[draftKey(item)] = state.drafts[draftKey(item)] || {});
     body.appendChild(optionTable(item, function (opt) {
       var input = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": opt.name, value: d[opt.id] != null ? d[opt.id] : "" });
       input.addEventListener("input", function () { d[opt.id] = input.value; refresh(); });
@@ -606,7 +644,7 @@
     }));
   }
   function renderCategories(item, body, refresh) {
-    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    var d = (state.drafts[draftKey(item)] = state.drafts[draftKey(item)] || {});
     body.appendChild(optionTable(item, function (opt) {
       var sel = el("select", { "aria-label": opt.name });
       sel.appendChild(el("option", { value: "", text: "Choose\u2026" }));
@@ -617,7 +655,7 @@
     }));
   }
   function renderLevels(item, body, refresh) {
-    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    var d = (state.drafts[draftKey(item)] = state.drafts[draftKey(item)] || {});
     body.appendChild(optionTable(item, function (opt) {
       var sel = el("select", { "aria-label": opt.name });
       sel.appendChild(el("option", { value: "", text: "Level\u2026" }));
@@ -628,7 +666,7 @@
     }));
   }
   function renderOrder(item, body, refresh) {
-    var d = (state.drafts[item.key] = state.drafts[item.key] || {});
+    var d = (state.drafts[draftKey(item)] = state.drafts[draftKey(item)] || {});
     if (!d.order) d.order = item.options.map(function (o) { return o.id; });
     var byId = {}; item.options.forEach(function (o) { byId[o.id] = o; });
     var list = el("div");
@@ -664,6 +702,11 @@
     card.appendChild(el("p", { text: "You answered " + done + " of " + ITEMS.length + " questions." + (done < ITEMS.length ? " Unanswered questions are left out of your response." : "") }));
     var ul = el("ul");
     ITEMS.forEach(function (it, i) {
+      if (networks.length && (!i || ITEMS[i-1].network_id !== it.network_id)) {
+        if (i) card.appendChild(ul);
+        card.appendChild(el("h3", { text: networkProgress(it.network_id) }));
+        ul = el("ul");
+      }
       var ok = evaluate(it).payload !== null;
       ul.appendChild(el("li", {}, [(ok ? "\u2713 " : "\u2022 "), el("a", { text: (i + 1) + ". " + it.section + " \u2014 " + it.prompt, onclick: function () { go(i + 1); } })]));
     });
