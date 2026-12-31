@@ -44,7 +44,7 @@ def _run(artifact, cases) -> list[dict]:
     drifts = []
     for name, case in _cases(cases):
         expected = case["expected"]
-        payload = {key: case[key] for key in expected}
+        payload = case["payload"] if "payload" in case else {key: case[key] for key in expected}
         result = calculate(
             method,
             payload,

@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from smanp.catalog import LocalMethod
 from smanp.library import DecisionAPI
 from smanp.ui.comparison_editors import (
     DirectEditor,
@@ -407,6 +408,8 @@ class DataPanel(QWidget):
         elif method_id in ("ranking", "ranking-ties"):
             editor = RankingEditor(options, labels, payload, ties=method_id == "ranking-ties")
             editor.changed.connect(self._save_payload)
+        elif isinstance(method, LocalMethod):
+            editor = self._plugin_editor(method, payload)
         else:
             editor = QLabel(f"Editor for {method_id}")
         self.editor_host.addWidget(editor)
@@ -444,6 +447,42 @@ class DataPanel(QWidget):
                 except KeyError:
                     labels[oid] = oid
         return labels
+
+    def _plugin_editor(self, method: LocalMethod, payload):
+        import importlib
+
+        from smanp.plugin import calculate
+        from smanp.plugin.ui import EditorActions
+
+        reference = getattr(method.plugin, "editor", "")
+        if not reference or ":" not in reference:
+            return QLabel(f"Editor for {method.id}")
+        module_name, symbol = reference.split(":", 1)
+        parent = method.plugin.__class__.__module__.rsplit(".", 1)[0]
+        try:
+            cls = getattr(importlib.import_module(f"{parent}.{module_name}"), symbol)
+        except (ImportError, AttributeError) as exc:
+            return QLabel(f"Plugin editor unavailable: {exc}")
+        net = self.api.decision.network(self.network_id)
+        ctx = self.api._comparison(
+            net, self.comparison_key, self.view_point_id, self.api.comparison_options(self.network_id, self.comparison_key)
+        )
+        actions = EditorActions(
+            commit=self._save_payload_ok,
+            commit_settings=lambda _settings: False,
+            preview=lambda value: calculate(
+                method.plugin, value, ctx, capability_id=method.id
+            ),
+            set_draft=lambda _draft: None,
+            clear=lambda: self._save_payload(None),
+        )
+        editor = cls(ctx, actions)
+        editor.display(payload)
+        return editor
+
+    def _save_payload_ok(self, payload) -> bool:
+        self._save_payload(payload)
+        return True
 
     def _save_payload(self, payload) -> None:
         if not self.comparison_key or not self.view_point_id:

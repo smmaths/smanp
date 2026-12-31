@@ -1,0 +1,16 @@
+[project]
+name = "examples-roc"
+version = "1.0.0"
+description = "Rank-Order Centroid"
+authors = [{ name = "Saint Martin Mathematics" }]
+
+[project.entry-points."smanp.prioritizers"]
+roc = "roc.method:RankOrderCentroid"
+
+[tool.smanp]
+id = "examples.roc"
+name = "Rank-Order Centroid"
+api = "1.0"
+
+[tool.smanp.data_versions]
+"prioritizer:roc" = 1

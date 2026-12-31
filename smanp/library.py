@@ -135,6 +135,32 @@ class DecisionAPI:
         )
         self.catalog.pin(Release(row["id"], row["version"], row["digest"]))
 
+    def _bind_available_plugins(self) -> None:
+        from smanp.plugins.loader import bind_artifact
+        from smanp.plugins.store import PluginStore, attach_host
+        from smanp.storage.inspection import inspect_artifact
+
+        store = attach_host(self.approvals)
+        grouped: dict[str, list] = {}
+        for row in PluginStore().records():
+            if row.get("enabled", True):
+                grouped.setdefault(row["id"], []).append(row)
+        for package, rows in grouped.items():
+            try:
+                self.catalog.release(package)
+                continue
+            except KeyError:
+                pass
+            if len(rows) != 1:
+                continue
+            row = rows[0]
+            try:
+                artifact = inspect_artifact(row["path"])
+                self.approvals.require(artifact, decision=self.path)
+                bind_artifact(self.catalog, artifact)
+            except Exception:
+                continue
+
     def require_approved(self, *, edits=None, review=None) -> None:
         snapshot = self.decision.package_snapshot
         enforce(
@@ -150,6 +176,8 @@ class DecisionAPI:
         self.path: Path | None = None
         self.use_saved_priorities = False
         self._reused_rows: list[dict] = []
+        if decision is None:
+            self._bind_available_plugins()
 
     # --- persistence ---
 
@@ -177,6 +205,7 @@ class DecisionAPI:
             if subnetwork_mode not in ("v1", "v2"):
                 raise ValueError("subnetwork_mode must be v1 or v2")
             self.decision.subnetwork_mode = subnetwork_mode
+        self._bind_available_plugins()
         return self.decision
 
     def open(self, path: str | Path, *, review_package=None) -> Decision:
@@ -186,6 +215,7 @@ class DecisionAPI:
         )
         self._session.clear()
         self.path = target
+        self._bind_available_plugins()
         return self.decision
 
     def import_sdmod(self, path: str | Path) -> list[str]:

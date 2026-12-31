@@ -43,3 +43,22 @@ class Numbers:
                 raise Invalid(f"{key} must be greater than {self.above}")
             result[key] = number
         return MappingProxyType(result)
+
+
+@dataclass(frozen=True)
+class Order:
+    """A complete strict ranking of the comparison's option IDs, best first."""
+
+    def parse(self, value: object, option_ids: tuple[str, ...]) -> tuple[str, ...]:
+        from ._contracts import Incomplete
+
+        if not isinstance(value, (list, tuple)):
+            raise Invalid("Expected an ordered list of option IDs")
+        order = tuple(str(item) for item in value)
+        if len(order) != len(set(order)):
+            raise Invalid("Each option must appear once")
+        if set(order) - set(option_ids):
+            raise Invalid("The order contains an unknown option")
+        if set(order) != set(option_ids):
+            raise Incomplete("Rank every option")
+        return order

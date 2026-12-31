@@ -828,6 +828,57 @@ def cmd_compare_synthesizers(args: argparse.Namespace) -> int:
     return 0
 
 
+def _scaffold_plugin(dest: Path) -> dict:
+    dest.mkdir(parents=True, exist_ok=False)
+    plugin_id = "local." + dest.name.replace("-", "_")
+    (dest / "src" / dest.name.replace("-", "_")).mkdir(parents=True)
+    package = dest.name.replace("-", "_")
+    (dest / "pyproject.toml").write_text(
+        "\n".join(
+            [
+                "[project]",
+                f'name = "{dest.name}"',
+                'version = "0.1.0"',
+                f'[project.entry-points."smanp.prioritizers"]',
+                f'score = "{package}.method:Method"',
+                "[tool.smanp]",
+                f'id = "{plugin_id}"',
+                'api = "1.0"',
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (dest / "src" / package / "__init__.py").write_text("", encoding="utf-8")
+    (dest / "src" / package / "method.py").write_text(
+        '"""Return one raw score per option. SMAnp normalizes the weights."""\n\n'
+        "from smanp.plugin import Prioritizer, inputs\n\n\n"
+        "class Method(Prioritizer):\n"
+        '    name = "New method"\n'
+        "    payload = inputs.Numbers(above=0)\n"
+        '    editor = "ui:MethodEditor"\n\n'
+        "    def prioritize(self, payload, ctx):\n"
+        "        return dict(payload)\n",
+        encoding="utf-8",
+    )
+    (dest / "src" / package / "ui.py").write_text(
+        "from PySide6.QtWidgets import QLabel, QVBoxLayout\n\n"
+        "from smanp.plugin.ui import Editor\n\n\n"
+        "class MethodEditor(Editor):\n"
+        "    def build(self):\n"
+        "        layout = QVBoxLayout(self)\n"
+        '        layout.addWidget(QLabel("Enter one positive score per option."))\n\n'
+        "    def load(self, payload):\n"
+        "        return None\n",
+        encoding="utf-8",
+    )
+    (dest / "README.md").write_text(
+        f"# {dest.name}\n\nCalculation: `src/{package}/method.py` `Method.prioritize`.\n",
+        encoding="utf-8",
+    )
+    return {"project": str(dest), "id": plugin_id}
+
+
 def cmd_plugin(args: argparse.Namespace) -> int:
     from smanp.plugins.store import PluginStore, StoreError
     from smanp.storage.review import PRIVACY, export_review, trust_digest
@@ -875,6 +926,16 @@ def cmd_plugin(args: argparse.Namespace) -> int:
             _print(store.reload(args.target, digest=args.digest))
         elif args.action == "unlink":
             _print(store.unlink(args.target))
+        elif args.action == "build":
+            from smanp.plugins.build import build_plugin
+
+            archive = build_plugin(args.target, args.out)
+            _print(store.inspect(archive))
+        elif args.action == "check":
+            _print(store.inspect(args.target))
+        elif args.action == "new":
+            dest = Path(args.name)
+            _print(_scaffold_plugin(dest))
         else:
             raise StoreError(f"Unknown plugin action: {args.action}")
     except GateError:
@@ -939,6 +1000,18 @@ def build_parser() -> argparse.ArgumentParser:
     unlink = actions.add_parser("unlink", help="Keep the current snapshot and stop following the project folder")
     unlink.add_argument("target")
     unlink.set_defaults(func=cmd_plugin)
+    build = actions.add_parser("build", help="Build a deterministic archive from a src-layout project")
+    build.add_argument("target", nargs="?", default=".")
+    build.add_argument("--out")
+    build.set_defaults(func=cmd_plugin)
+    check = actions.add_parser("check", help="Inspect a project or archive without running plugin code")
+    check.add_argument("target", nargs="?", default=".")
+    check.add_argument("--static", action="store_true", default=True)
+    check.set_defaults(func=cmd_plugin)
+    new = actions.add_parser("new", help="Create a starter prioritizer project")
+    new.add_argument("name")
+    new.add_argument("--prioritizer", action="store_true", default=True)
+    new.set_defaults(func=cmd_plugin)
 
     init = sub.add_parser("init", help="Create a new .smanp package")
     init.add_argument("path")
