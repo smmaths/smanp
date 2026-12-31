@@ -10,8 +10,24 @@ A patch or adoption into the application can change a researcher's results even 
 
 ### Decision
 
-Keep the exact release and content digest used by each decision. Never upgrade on open, even for patches. Promoted plugins retain their identity and remain embedded. Changing releases requires an explicit upgrade with a preview.
+Keep the exact release and content digest used by each decision. Never upgrade on open, even for patches. Promoted plugins retain their identity. ~~Promoted plugins remain embedded.~~ The [official release policy](#0002--one-plugin-architecture-with-official-releases-supplied-by-smanp) supersedes this embedding rule. Changing releases requires an explicit upgrade with a preview.
 
 ### Consequences and verification
 
 Different decisions may need different releases simultaneously. Preserve the original when migration fails. An unavailable release cannot be silently replaced. Exact code alone cannot reproduce every numerical runtime. See [resolution rules](01-resolution.md) and the [Awesome acceptance trial](03-delivery.md#awesome-acceptance-trial).
+
+## 0002 — One plugin architecture with official releases supplied by SMAnp
+
+**Accepted by the project owner.** Supersedes only the embedding clause of 0001 and the earlier [research recommendation](research/cursor/README.md#decisions-needed). Exact version pinning remains in force.
+
+### Context
+
+Researchers should be able to study any existing method as a working example of the public API. Maintaining a privileged implementation path would let the SDK omit features researchers need. Shipping the same code inside every model would also duplicate the application distribution.
+
+### Decision
+
+Implement every existing prioritizer and analysis as a first-party plugin through the same public architecture available to third parties. Official releases ship with SMAnp. Store their exact references in decisions and never embed their code. When an older installation lacks a required official release, tell the user to update SMAnp to use the model.
+
+### Consequences and verification
+
+Distribution determines where code comes from and how its digest is trusted. It grants no additional programming interfaces. Preserve the distinction between an earlier independent release and a later official release of the same plugin. See [resolution](01-resolution.md#official-releases) and [acceptance tests](03-delivery.md#first-party-plugin-acceptance).

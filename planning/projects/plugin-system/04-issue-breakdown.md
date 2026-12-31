@@ -8,7 +8,7 @@
 
 A researcher can build a prioritizer or analysis with an agent, check the mathematics by reading the Python, use it in SMAnp and share a reproducible decision with another researcher. The recipient controls whether unfamiliar code runs.
 
-Close the parent after the seven example capabilities in five packages pass the [example checks](03-delivery.md#example-acceptance), the [Awesome upgrade trial](03-delivery.md#awesome-acceptance-trial) passes, and G1 supplies release and human review evidence. Retain the exclusions and outstanding release decisions in the [project specification](README.md).
+Close the parent after [first-party parity and distribution checks](03-delivery.md#first-party-plugin-acceptance) pass, the seven example capabilities in five packages pass the [example checks](03-delivery.md#example-acceptance), the [Awesome upgrade trial](03-delivery.md#awesome-acceptance-trial) passes, and G1 supplies release and human review evidence. Retain the exclusions and outstanding release decisions in the [project specification](README.md).
 
 ## How to assign the work
 
@@ -49,10 +49,10 @@ Follow [contracts](02-contracts.md), [storage rules](01-resolution.md#storage-an
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
 | C1 | Define the public Python API | A1, A2 | Minimal prioritizer and analysis demonstrate typed inputs, settings, diagnostics and explicit calculation entry points. Show where validation and normalization occur without importing Qt. |
-| C2 | Resolve methods per decision | C1 | Built-in adapters preserve A1 results and existing IDs. Two catalogs remain independent and reject collisions. |
+| C2 | Resolve methods per decision | C1 | Preserve legacy IDs through aliases and A1 results through the shared public API. Temporary adapters must be retired by D4 and E2. Two catalogs remain independent and reject collisions. |
 | C3 | Build and load immutable source packages | A2, B3, C1 | Repeated builds yield the same digest. Review exports retain readable source. Approved versions load side by side without pip or global path changes. |
 | C4 | Manage installed and development versions | C3 | Install, list, export, disable, remove and explicitly reload linked sources. Snapshots remain stable after local edits. |
-| C5 | Embed and resolve locked versions | C2, C4 | A distinct plugin schema round trips exact artifacts, promoted plugins, inactive references and redistribution exceptions. Missing and conflicting versions never trigger substitution. |
+| C5 | Embed and resolve locked versions | C2, C4 | Test [official references and update messages](01-resolution.md#official-releases), independent embedding, promotion, inactive references and redistribution exceptions in the new schema. Missing and conflicting versions never trigger substitution. |
 | C6 | Preserve unavailable data and saved priorities | C5 | Save As retains opaque data. Only matching, validated saved values work after opt-in. Changes invalidate caches and results show provenance. |
 
 ## D. First complete prioritizer
@@ -61,10 +61,10 @@ Use the [Data, survey and CLI contracts](02-contracts.md) and [ROC example](rese
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
-| D1 | Host custom Data editors | C6 | Exercise settings shared across view points, private drafts, diagnostics, theme changes, option repair and destructive method changes with a test method. |
-| D2 | Add Configuration → Plugins | B4, C5 | Inspect installed and decision-specific versions, usage and trust. Install, disable, remove and export without losing embedded copies. E4 supplies upgrade actions. |
+| D1 | Host custom Data editors | C6 | Migrate all six prioritizers and editors to public plugins. Exercise settings shared across view points, private drafts, diagnostics, theme changes, option repair and destructive method changes with a test method. |
+| D2 | Add Configuration → Plugins | B4, C5 | Identify official releases managed by SMAnp. Inspect installed and decision-specific versions, usage and trust. Install, disable, remove and export without losing embedded copies. E4 supplies upgrade actions. |
 | D3 | Provide CLI discovery and authoring tools | C4, C2 | Scaffold, describe, check, preview and build. Generated README points to calculation, input and worked test. Keep UI separate. Static checks run no project code. |
-| D4 | Support offline survey questions | C6 | Test built-in descriptors and a small custom browser module, draft restoration, progress, offline behavior, fingerprint changes and validated imports. Identify skipped browser checks. |
+| D4 | Support offline survey questions | C6 | Verify all six official prioritizers use public survey hooks. Test built-in descriptors and a small custom browser module, draft restoration, progress, offline behavior, fingerprint changes and validated imports. Identify skipped browser checks. |
 | D5 | Ship Rank-Order Centroid | D1, D2, D3, D4 | Create through the scaffold, enter via Qt and CLI, survey another view point, synthesize and reopen on a clean profile after approval. A reviewer traces the three-option result (11, 5, 2)/18. |
 
 ## E. Analyses and upgrades
@@ -74,7 +74,7 @@ Use the [analysis contract](02-contracts.md#analysis) and [upgrade transaction](
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
 | E1 | Implement read-only analysis scenarios | C6 | Match full synthesis for both subnetwork modes and combine orders. Reject empty selections. Scenario changes leave the original untouched. |
-| E2 | Host analyses in desktop and CLI | E1, D3 | Test applicability, defaults, custom and generated views, cancellation and equivalent headless JSON. |
+| E2 | Host analyses in desktop and CLI | E1, D3 | Migrate all six existing analyses to first-party plugins using only the public SDK. Test applicability, defaults, custom and generated views, cancellation and equivalent headless JSON. |
 | E3 | Ship Leave-One-Out | E2 | Verify the Ann winner change, ties and zero weights. Trace removal and renormalization independently of the heat map. |
 | E4 | Preview and apply plugin upgrades | D2, D5, E2 | Run the Awesome trial including changed results with unchanged schema, migrations, concurrent edits, rollback, history and report freshness. |
 
@@ -93,4 +93,4 @@ Use the [prioritizer designs](research/cursor/03-example-data-plugins.md), [anal
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
-| G1 | Verify installed distributions and SDK guidance | F1, F2, F4 | Run regression, calculation, Qt and browser suites. Test clean installs on Linux, macOS and Windows. A fresh agent builds both extension types from installed guidance alone. A second researcher reviews and uses them. Record remaining release decisions and [retain evidence](03-delivery.md#evidence-to-retain). |
+| G1 | Verify installed distributions and SDK guidance | F1, F2, F4 | Require the [first-party acceptance tests](03-delivery.md#first-party-plugin-acceptance) on installed builds. Run regression, calculation, Qt and browser suites. Test clean installs on Linux, macOS and Windows. A fresh agent builds both extension types from installed guidance alone. A second researcher reviews and uses them. Record remaining release decisions and [retain evidence](03-delivery.md#evidence-to-retain). |

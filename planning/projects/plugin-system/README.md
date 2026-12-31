@@ -4,7 +4,7 @@
 
 **Design status — Under review.** The owner decisions below are settled. The remaining design recommendations await acceptance. Track implementation in [#5](https://github.com/smmaths/smanp/issues/5).
 
-[Planning index](../../README.md) · [Workflow](../../conventions.md) · [Decision 0001 — Exact plugin versions](decisions.md)
+[Planning index](../../README.md) · [Workflow](../../conventions.md) · [Decisions 0001–0002 — Versioning and official plugins](decisions.md)
 
 This is the consolidated specification formerly in plugin-research/codex-final. The [Codex proposal](research/codex/README.md) and [Cursor expansion](research/cursor/README.md) remain available as historical research. Their code observations describe the checkout at review time. Recheck them before implementation, particularly the survey and CLI paths.
 
@@ -15,7 +15,7 @@ This is the consolidated specification formerly in plugin-research/codex-final. 
 
 ## Which decisions carry forward?
 
-The [owner decisions recorded by Cursor](research/cursor/README.md#decisions-needed) govern scope, ahead of the [initial Codex proposal](research/codex/README.md) and preliminary wording elsewhere. The linked Cursor chapters supply detailed examples and sketches. This directory reconciles conflicts. The planning conventions govern tracking and handoff. Treat implementation choices below as recommendations unless listed here as settled. Record subsequent changes here with rationale and affected tests.
+The [project decisions](decisions.md) supersede earlier guidance where it conflicts. Otherwise the [owner decisions recorded by Cursor](research/cursor/README.md#decisions-needed) govern scope, ahead of the [initial Codex proposal](research/codex/README.md) and preliminary wording elsewhere. The linked Cursor chapters supply detailed examples and sketches. This directory reconciles conflicts. The planning conventions govern tracking and handoff. Treat implementation choices below as recommendations unless listed here as settled. Record subsequent changes here with rationale and affected tests.
 
 | Settled for this release | Consequence |
 |---|---|
@@ -23,7 +23,9 @@ The [owner decisions recorded by Cursor](research/cursor/README.md#decisions-nee
 | Every prioritizer supplies a custom PySide6 editor and works in offline participant surveys | Standard controls are reusable. A desktop-only method fails conformance. |
 | One package may contribute both extension types | A method-specific analysis needing its implementation ships alongside it. No external dependencies beyond the supported host libraries or dependencies on another plugin. |
 | Analyses are read-only | Run changes on disposable scenarios. Preserve the existing synthesis blend across view points. Custom aggregation is deferred. |
-| Pin exact releases, including patches | Promoted plugins retain identity and remain embedded. Upgrading is explicit and previews effects. |
+| Pin exact releases, including patches | Promoted plugins retain identity. Upgrading is explicit and previews effects. |
+| All existing prioritizers and analyses become first-party plugins | Use the [same public architecture](02-contracts.md#first-party-parity) as third parties, including editors, surveys and analysis views. |
+| Official releases ship with SMAnp and are never embedded in models | Store exact references. If an older installation lacks a required official release, [prompt the user to update SMAnp](01-resolution.md#official-releases). |
 | Unapproved executable content keeps the decision closed | Also cover existing interpreters, combiners and helper code. Review and approval are distinct. An agent may approve only on explicit user instruction naming the exact content through a separate digest command. |
 | Four prioritizers and three analyses | Deliver all seven capabilities in five example packages. See [fixtures](03-delivery.md#example-acceptance). |
 

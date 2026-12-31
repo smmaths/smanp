@@ -11,6 +11,19 @@ Design for a researcher who knows the method and can read Python but has never w
 - Keep routine framework work in the SDK. Avoid making authors trace generated code, decorator chains or several layers of inheritance to understand a formula. Preserve readable Python source in distributed artifacts and review exports.
 - Let mathematical complexity determine the structure. A short formula can stay in one function. For a solver, separate and name the objective, constraints and conversion of the solution into scores so each can be reviewed independently.
 
+## First-party parity
+
+Migrate every existing capability. The current IDs remain valid in older models, CLI commands and plans.
+
+| Type | Existing IDs |
+|---|---|
+| Prioritizers | `pairwise`, `simplified`, `direct`, `ratings`, `ranking`, `ranking-ties` |
+| Analyses | `node_sensitivity`, `influence`, `rank_stability_alt`, `monte_carlo`, `structure_summary`, `cohort_perspectives` |
+
+Use identical package layout, manifests, entry points, build and validation tools, loader, per-decision registry, public SDK, UI hooks, CLI discovery and contract tests for both origins. Publish readable source for the shipped examples. If a method needs a host service, expose a documented public API usable by any plugin. Remove hard-coded editor selection and private calculation or analysis paths. Compatibility aliases may translate old IDs and data at the boundary. Temporary adapters cannot satisfy the final migration requirement.
+
+Show official releases as supplied by SMAnp in Configuration and CLI discovery. Manage their availability through application updates. Keep their source inspectable. Follow the [official release policy](01-resolution.md#official-releases) for model storage and update messages.
+
 ## Package and host
 
 Use a normal src layout, pyproject.toml entry points, relative internal imports, typed Python classes and dataclasses. Expose smanp.plugin, smanp.plugin.ui and smanp.plugin.testing. Keep implementation modules private. Build a deterministic .smanpplugin source ZIP with a generated manifest, source, license, documentation, cases and resources. No pip, setuptools or pytest required on a recipient's machine.
