@@ -10,7 +10,9 @@ from smanp.model.decision import Decision
 
 # 2: cluster comparisons are keyed by source cluster (was: source node).
 SCHEMA_VERSION = 2
-READABLE_VERSIONS = (1, 2)
+# Older clients would silently treat post-aggregation feeds as matrix inputs.
+OUTPUT_VERSION = 3
+READABLE_VERSIONS = (1, 2, OUTPUT_VERSION)
 MODEL_JSON = "model.json"
 
 
@@ -38,7 +40,7 @@ def save_package(decision: Decision, path: str | Path) -> None:
             raise ValueError(f"Missing attachment bytes for {att.id}")
 
     payload = decision.to_dict()
-    payload["version"] = SCHEMA_VERSION
+    payload["version"] = OUTPUT_VERSION if decision.root.output else SCHEMA_VERSION
 
     fd, tmp_name = tempfile.mkstemp(suffix=".smanp", dir=str(path.parent))
     os.close(fd)

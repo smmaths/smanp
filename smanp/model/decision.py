@@ -474,6 +474,23 @@ class Decision:
                 raise ValueError(f"Unknown subnetwork: {nid}")
             seen.add(nid)
             net = self.networks[nid]
+            if self.root.output:
+                feeds = {c.id for c in net.connections if c.id in links}
+                if feeds != (set(net.output.feeds) if net.output else set()):
+                    raise ValueError(f"{net.name}: output feeds no longer match the subnetwork links")
+                if net.output:
+                    output = net.output
+                    nodes = {n.id for n in net.cluster(output.cluster_id).nodes}
+                    if (set(output.combiners) != {s.id for s in self.synthesizers}
+                            or not nodes.issuperset(output.combiners.values())):
+                        raise ValueError(f"{net.name}: missing synthesizer output node")
+                    for fid in output.feeds:
+                        feed = net.connection(fid)
+                        dest = net.cluster(feed.dest_cluster_id)
+                        child = self.network(links[fid])
+                        available = {n.name for n in child.alternatives_cluster().nodes}
+                        if any(dest.node(i).name not in available for i in feed.dest_node_ids):
+                            raise ValueError(f"{net.name}: destination names must match {child.name}")
             tree.append((net, path, inverted))
             children = []
             if self.subnetwork_mode == "v1":

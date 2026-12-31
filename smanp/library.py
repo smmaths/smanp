@@ -201,8 +201,14 @@ class DecisionAPI:
         if mode not in ("v1", "v2"):
             raise ValueError("subnetwork_mode must be v1 or v2")
         if mode != self.decision.subnetwork_mode and self.has_any_subnetworks():
-            raise ValueError("Remove all subnetworks before changing subnetwork mode.")
+            raise ValueError("Remove all subnetworks before changing mode in place, or use convert_subnetwork_mode for a new model.")
         self.decision.subnetwork_mode = mode
+
+    def convert_subnetwork_mode(self, mode: str):
+        """Build an independent, unsaved model and its approximation report."""
+        from smanp.conversion import convert
+
+        return convert(self, mode)
 
     def has_any_subnetworks(self) -> bool:
         return bool(self.decision.v1_subnetworks) or bool(self.decision.v2_subnetworks)
@@ -210,7 +216,6 @@ class DecisionAPI:
     def network_is_v1_control(self, network_id: str | None = None) -> bool:
         """True when this network has at least one v1 child subnet."""
         net = self._net(network_id)
-        child_ids = set(self.decision.v1_subnetworks.values())
         # A network is a control if any of its nodes host a v1 subnet.
         for node_id, child_id in self.decision.v1_subnetworks.items():
             try:
@@ -453,6 +458,19 @@ class DecisionAPI:
     def add_alternative(self, name: str, description: str = "", network_id: str | None = None) -> Node:
         target = network_id or self.alternatives_network_id()
         net = self._net(target)
+        if self.decision.root.output:
+            tree = self.decision.subnetwork_tree()
+            for other, _, _ in tree:
+                other.ensure_unique_node_name(name)
+            for other, _, _ in tree:
+                added = Node(new_id("nd_"), name, description)
+                other.alternatives_cluster().nodes.append(added)
+                if other.output:
+                    other.output.destinations.append(added.id)
+                    for fid in other.output.feeds:
+                        other.connection(fid).dest_node_ids.append(added.id)
+            self._touch_model()
+            return net.alternatives_cluster().node_by_name(name)
         net.ensure_unique_node_name(name)
         try:
             cluster = net.alternatives_cluster()
@@ -476,6 +494,16 @@ class DecisionAPI:
         net = self._net(target)
         _, node = net.find_node(node_id)
         if name is not None:
+            if self.decision.root.output and name != node.name:
+                # A destination and its leaves must keep the same alternative name.
+                matches = []
+                for other in self.decision.networks.values():
+                    alt = other.alternatives_cluster().node_by_name(node.name)
+                    if alt:
+                        other.ensure_unique_node_name(name, exclude_id=alt.id)
+                        matches.append(alt)
+                for alt in matches:
+                    alt.name = name
             net.ensure_unique_node_name(name, exclude_id=node_id)
             node.name = name
         if description is not None:
@@ -485,10 +513,29 @@ class DecisionAPI:
 
     def remove_alternative(self, node_id: str, network_id: str | None = None) -> None:
         target = network_id or self.alternatives_network_id()
-        owner = f"alt:{node_id}"
-        for att in list(self.decision.attachments):
-            if att.owner == owner:
-                self.remove_attachment(att.id)
+        net = self._net(target)
+        if self.decision.root.output:
+            name = net.alternatives_cluster().node(node_id).name
+            for other, _, _ in self.decision.subnetwork_tree():
+                cluster = other.alternatives_cluster()
+                alt = cluster.node_by_name(name)
+                if alt is None:
+                    continue
+                for att in self.alternative_attachments(alt.id):
+                    self.remove_attachment(att.id)
+                if other.output:
+                    cluster.nodes.remove(alt)
+                    other.output.destinations.remove(alt.id)
+                    for fid in other.output.feeds:
+                        feed = other.connection(fid)
+                        if alt.id in feed.dest_node_ids:
+                            feed.dest_node_ids.remove(alt.id)
+                else:
+                    self._remove_local_node(alt.id, other)
+            self._touch_model()
+            return
+        for att in self.alternative_attachments(node_id):
+            self.remove_attachment(att.id)
         self.remove_node(node_id, network_id=target)
         self.sync_v1_leaf_alternatives(canonical_network_id=target)
 
@@ -534,14 +581,18 @@ class DecisionAPI:
         net = self._net(network_id)
         net.ensure_unique_cluster_name(name, exclude_id=cluster_id)
         cluster = net.cluster(cluster_id)
+        if self.decision.root.output and cluster.name == ALTERNATIVES_CLUSTER:
+            raise ValueError("The output connections require an Alternatives cluster.")
         cluster.name = name
         return cluster
 
     def remove_cluster(self, cluster_id: str, network_id: str | None = None) -> None:
         net = self._net(network_id)
         cluster = net.cluster(cluster_id)
-        if cluster.name == "Alternatives" and net.id == self.decision.root.id:
-            raise ValueError("Cannot remove the Alternatives cluster from the root network")
+        if cluster.name == "Alternatives" and (net.id == self.decision.root.id or self.decision.root.output):
+            raise ValueError("Cannot remove the Alternatives cluster from this network")
+        if net.output and cluster.id == net.output.cluster_id:
+            raise ValueError("Remove individual outputs through their synthesizers.")
         node_ids = {n.id for n in cluster.nodes}
         for node_id in node_ids:
             self.delete_subnetwork(parent_node_id=node_id)
@@ -566,6 +617,10 @@ class DecisionAPI:
         net = self._net(network_id)
         net.ensure_unique_node_name(name)
         cluster = net.cluster(cluster_id)
+        if self.decision.root.output and cluster.name == ALTERNATIVES_CLUSTER:
+            return self.add_alternative(name, description, net.id)
+        if net.output and cluster.id == net.output.cluster_id:
+            raise ValueError("This cluster is generated by conversion.")
         node = Node(id=new_id("nd_"), name=name, description=description)
         cluster.nodes.append(node)
         return node
@@ -573,12 +628,24 @@ class DecisionAPI:
     def rename_node(self, node_id: str, name: str, network_id: str | None = None) -> Node:
         net = self._net(network_id)
         net.ensure_unique_node_name(name, exclude_id=node_id)
-        _, node = net.find_node(node_id)
+        cluster, node = net.find_node(node_id)
+        if self.decision.root.output and cluster.name == ALTERNATIVES_CLUSTER:
+            return self.update_alternative(node_id, name=name, network_id=network_id)
         node.name = name
         return node
 
     def remove_node(self, node_id: str, network_id: str | None = None) -> None:
         net = self._net(network_id)
+        cluster, _ = net.find_node(node_id)
+        if self.decision.root.output and cluster.name == ALTERNATIVES_CLUSTER:
+            self.remove_alternative(node_id, net.id)
+            return
+        if net.output and (cluster.id == net.output.cluster_id or
+                any(net.connection(fid).source_node_id == node_id for fid in net.output.feeds)):
+            raise ValueError("This node belongs to a converted output. Edit the source structure in v1.")
+        self._remove_local_node(node_id, net)
+
+    def _remove_local_node(self, node_id: str, net: Network) -> None:
         cluster, _ = net.find_node(node_id)
         cluster.nodes = [n for n in cluster.nodes if n.id != node_id]
         for conn in net.connections:
@@ -602,8 +669,11 @@ class DecisionAPI:
         network_id: str | None = None,
     ) -> Connection:
         net = self._net(network_id)
-        net.find_node(source_node_id)
+        source_cluster, _ = net.find_node(source_node_id)
         dest_cluster, _ = net.find_node(dest_node_id)
+        if net.output and any(c.id == net.output.cluster_id or c.name == ALTERNATIVES_CLUSTER
+                              for c in (source_cluster, dest_cluster)):
+            raise ValueError("Generated outputs and alternatives are separate from the control matrix.")
         conn = net.connection_for(source_node_id, dest_cluster.id)
         if conn is None:
             conn = Connection(
@@ -628,6 +698,8 @@ class DecisionAPI:
         conn = net.connection_for(source_node_id, dest_cluster.id)
         if conn is None:
             return
+        if net.output and conn.id in net.output.feeds:
+            raise ValueError("Edit the generated alternative links in a v1 copy.")
         conn.dest_node_ids = [d for d in conn.dest_node_ids if d != dest_node_id]
         if not conn.dest_node_ids:
             net.connections = [c for c in net.connections if c.id != conn.id]
@@ -664,6 +736,8 @@ class DecisionAPI:
             return self.decision.network(index[key])
 
         _, parent = net.find_node(parent_node_id)
+        if self.decision.root.output:
+            raise ValueError("Add branches in a v1 copy, then convert back to regenerate the output nodes.")
         child = Network.new_root(name or f"{parent.name} factors")
         self.decision.networks[child.id] = child
         index[key] = child.id
@@ -759,6 +833,8 @@ class DecisionAPI:
         else:
             key = parent_node_id or ""
             index = self.decision.v1_subnetworks
+        if key in index and self.decision.root.output:
+            raise ValueError("Remove branches in a v1 copy, then convert back to regenerate the output nodes.")
         nid = index.pop(key, None)
         if not nid:
             return
@@ -921,7 +997,7 @@ class DecisionAPI:
         self.decision.attachment_bytes[att_id] = data
         if owner.startswith("alt:"):
             node_id = owner.split(":", 1)[1]
-            _, node = self.decision.root.find_node(node_id)
+            _, node = self.decision.network(self.alternatives_network_id()).find_node(node_id)
             if att_id not in node.attachment_ids:
                 node.attachment_ids.append(att_id)
         if role != "report":
@@ -1294,6 +1370,11 @@ class DecisionAPI:
             formula_invert_mode=formula_invert_mode,
             use_structures=bool(use_structures),
         )
+        if self.decision.root.output:
+            from smanp.conversion import install_combiner
+            for net in self.decision.networks.values():
+                if net.output:
+                    install_combiner(net, syn)
         self.decision.synthesizers.append(syn)
         self._touch_model()
         return syn
@@ -1374,6 +1455,11 @@ class DecisionAPI:
         syn = self._resolve_synthesizer(synthesizer_id)
         if syn.locked:
             raise ValueError("Cannot remove the Standard synthesizer")
+        for net in self.decision.networks.values():
+            if net.output:
+                nid = net.output.combiners.pop(syn.id)
+                cluster = net.cluster(net.output.cluster_id)
+                cluster.nodes = [node for node in cluster.nodes if node.id != nid]
         self.decision.synthesizers = [s for s in self.decision.synthesizers if s.id != syn.id]
         self.decision.ensure_standard_synthesizer()
         self._touch_model()
@@ -1765,6 +1851,10 @@ class DecisionAPI:
             and bool(self.decision.v1_subnetworks)
             and bool(hosts)
         )
+        if self.decision.root.output:
+            from smanp.conversion import synthesize_outputs
+
+            return synthesize_outputs(self, syn, vp_ids, include_networks, session)
         if use_v1:
             return self._synthesize_v1_formula(
                 syn,

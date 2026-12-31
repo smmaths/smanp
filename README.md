@@ -129,7 +129,7 @@ One decision is stored as a single zip package with the extension `.smanp` (Sain
 * Structure has no substeps. Connections and subnetworks are created on the canvas, and a subnetwork opens on that same canvas. A breadcrumb at the top of the canvas shows where you are.
 * Connections: idle canvas shows cluster-level links. Left-click a node (or a cluster body/title) to select source(s); node-level links appear and unrelated ones fade. Right-click a destination node or cluster to toggle links. Esc clears the selection. Drag clusters only by the left handle (body click selects for connecting, it does not move).
 * Node to node connections should be visualized as follows.  For each node->cluster (i.e. for node to all of the nodes in a destination cluster it connects to) there is a single line going from the source node that goes about 1/2 way to the destination cluster.  Then that line splits into one line for each node to connect to in the destination cluster.
-* Choose v1 (nodes) or v2 (connections) before adding subnetworks. Each child has one parent, and subnetwork links cannot form cycles.
+* Choose v1 (nodes) or v2 (connections) in Structure. With subnetworks, changing modes offers to [save a converted copy](docs/subnetwork-conversion.md). Each child has one parent, and subnetwork links cannot form cycles.
 * **v2:** subnetwork indicator on the node→cluster connection split circle. Empty circle = no subnet; filled = has subnet. Double-click the circle to open/create the child network.
 * **v1:** subnetwork indicator on the host node. Context menu Add/Remove subnetwork; double-click the node badge to open/create. Control networks (parents with v1 children) do not use Alternatives for synthesis—alternatives live only in leaf subnetworks. Setup → Alternatives edits the shared leaf set and syncs every leaf.
 * Breadcrumb at the top of Structure shows Root → host → …; click a crumb to jump to that network.
@@ -299,7 +299,7 @@ Recorded from the first design pass.
 3. Primary audience is ANP researchers and the author. Secondary audience is students and well-trained practitioners.
 4. The product name is **Saint Martin ANP**. The Python package and CLI are `smanp`; the desktop launcher is `smanp-ui`. One decision is a single zip package with the extension `.smanp`. A person shares and opens that one file. `model.json` holds the network, the judgments, and a manifest of every document and attachment. Each manifest entry has a stable id, a title, a role, and an owner. Markdown bodies are `documents/{id}.md`. Attachment bytes are `attachments/{id}/{original-filename}`. On save, every listed file must exist, and a file that nothing lists is not part of the model. The app saves by writing a new package and replacing the old one. The command-line tool reads and writes that same file.
 5. Alternatives are nodes of the alternatives cluster.
-6. Changing the subnetwork mode requires removing all subnetworks first.
+6. Models without subnetworks can change mode in place. Convert models with subnetworks into a separate file.
 7. A perspective is a unique name. The name may be a person or a label for that view.
 8. All perspectives use the same judgment method for a given comparison.
 9. A comparison a perspective has not entered defaults to all options equal.

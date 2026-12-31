@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from smanp.model.ids import new_id
@@ -135,6 +135,16 @@ class Connection:
 
 
 @dataclass
+class ControlOutput:
+    """Generated v2 connections and post-aggregation nodes of a converted control."""
+
+    cluster_id: str
+    feeds: list[str]
+    destinations: list[str]
+    combiners: dict[str, str]  # synthesizer id -> node id
+
+
+@dataclass
 class Network:
     id: str
     name: str
@@ -149,6 +159,7 @@ class Network:
     comparison_survey: dict[str, dict[str, Any]] = field(default_factory=dict)
     # Python expression / ``def interpret(x):`` applied to the global priority vector.
     interpreter: str = ""
+    output: ControlOutput | None = None
     # Legacy: polarity used to live on the child network. Kept for load migration only.
     is_inverted: bool = False
 
@@ -218,6 +229,9 @@ class Network:
         dests: list[str] = []
         seen: set[str] = set()
         for conn in self.connections:
+            # Output feeds distribute final scores, not control matrix mass.
+            if self.output and conn.id in self.output.feeds:
+                continue
             if conn.source_node_id != source_node_id or not conn.dest_node_ids:
                 continue
             if conn.dest_cluster_id in seen:
@@ -285,6 +299,8 @@ class Network:
             "judgments": dict(self.judgments),
             "interpreter": self.interpreter,
         }
+        if self.output:
+            out["output"] = asdict(self.output)
         if self.comparison_survey:
             out["comparison_survey"] = {k: dict(v) for k, v in self.comparison_survey.items()}
         return out
@@ -294,6 +310,7 @@ class Network:
         return cls(
             id=str(data["id"]),
             name=str(data["name"]),
+            output=ControlOutput(**data["output"]) if data.get("output") else None,
             clusters=[Cluster.from_dict(c) for c in data.get("clusters", [])],
             connections=[Connection.from_dict(c) for c in data.get("connections", [])],
             comparison_methods={str(k): str(v) for k, v in data.get("comparison_methods", {}).items()},

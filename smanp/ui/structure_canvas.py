@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QKeyEvent, QPainter, QPainterPath, QPen
@@ -9,6 +10,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
     QGraphicsEllipseItem,
     QGraphicsItem,
@@ -804,9 +806,10 @@ class StructureCanvas(QWidget):
         if idx < 0:
             return
         self._loading_mode = True
-        self.mode_combo.setEnabled(not self.api.has_any_subnetworks())
-        self.mode_combo.setToolTip("Remove all subnetworks before changing mode."
-                                   if self.api.has_any_subnetworks() else "Choose subnetwork mode")
+        self.mode_combo.setToolTip(
+            "Convert to a separate model" if self.api.has_any_subnetworks()
+            else "Choose subnetwork mode"
+        )
         self.mode_combo.setCurrentIndex(idx)
         self._loading_mode = False
 
@@ -815,6 +818,10 @@ class StructureCanvas(QWidget):
             return
         mode = str(self.mode_combo.currentData())
         if mode == self.api.decision.subnetwork_mode:
+            return
+        if self.api.has_any_subnetworks():
+            self._sync_mode_combo()
+            self._convert_copy(mode)
             return
         label = "v1 (subnetworks on nodes)" if mode == "v1" else "v2 (subnetworks on connections)"
         msg = f"Switch this decision to {label}?"
@@ -831,6 +838,41 @@ class StructureCanvas(QWidget):
         self.api.set_subnetwork_mode(mode)
         self.changed.emit()
         self.refresh()
+
+    def _convert_copy(self, mode: str) -> None:
+        try:
+            conversion = self.api.convert_subnetwork_mode(mode)
+            dialog = QDialog(self)
+            dialog.setWindowTitle(f"Create a separate {mode} model")
+            layout = QVBoxLayout(dialog)
+            layout.addWidget(QLabel(
+                "Use the current model, including unsaved edits. The original stays open."
+            ))
+            report = QPlainTextEdit()
+            report.setReadOnly(True)
+            report.setPlainText("\n\n".join(conversion.approximations) or
+                                "No approximations required.")
+            layout.addWidget(report)
+            buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+            buttons.button(QDialogButtonBox.Save).setText("Save new model…")
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            layout.addWidget(buttons)
+            dialog.resize(640, 380)
+            if not dialog.exec():
+                return
+            base = self.api.path or Path(Path(self.api.decision.name).name or "model")
+            path, _ = QFileDialog.getSaveFileName(
+                self, "Save converted model", str(base.with_name(f"{base.stem}-{mode}.smanp")),
+                "Saint Martin ANP (*.smanp)", options=QFileDialog.DontConfirmOverwrite,
+            )
+            if path:
+                saved = conversion.save_new(path)
+                QMessageBox.information(self, "Converted model saved", f"Saved {saved}")
+        except FileExistsError:
+            QMessageBox.warning(self, "Conversion", "Choose a new filename. No file was overwritten.")
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.warning(self, "Cannot convert model", str(exc))
 
     def _update_crumbs(self) -> None:
         self.crumbs.setTextFormat(Qt.TextFormat.RichText)
@@ -1058,7 +1100,11 @@ class StructureCanvas(QWidget):
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
-        self.api.remove_node(node_id, network_id=self.network_id)
+        try:
+            self.api.remove_node(node_id, network_id=self.network_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Remove node", str(exc))
+            return
         self._connect_sources.discard(node_id)
         self.changed.emit()
         self.refresh()
@@ -1141,7 +1187,12 @@ class StructureCanvas(QWidget):
         form = QFormLayout()
         interp = QPlainTextEdit()
         interp.setPlainText(node.interpreter)
-        interp.setPlaceholderText("Expression in x, or def interpret(x): ...")
+        net = self.api.decision.network(self.network_id)
+        if net.output and node_id in net.output.combiners.values():
+            interp.setEnabled(False)
+            interp.setPlaceholderText("Output nodes combine final child scores. Edit the combiner below.")
+        else:
+            interp.setPlaceholderText("Expression in x, or def interpret(x): ...")
         interp.setMinimumHeight(80)
         form.addRow("Interpreter", interp)
         kind = QComboBox()
@@ -1323,11 +1374,16 @@ class StructureCanvas(QWidget):
             if not self._connect_sources:
                 self._update_lead()
                 return True
-            if kind == "node":
-                self._apply_dest_node(target_id)
-                return True
-            if kind == "header":
-                self._apply_dest_cluster(target_id)
+            try:
+                if kind == "node":
+                    self._apply_dest_node(target_id)
+                    return True
+                if kind == "header":
+                    self._apply_dest_cluster(target_id)
+                    return True
+            except ValueError as exc:
+                QMessageBox.warning(self, "Edit connection", str(exc))
+                self.refresh()
                 return True
         return False
 

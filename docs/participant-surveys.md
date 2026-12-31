@@ -47,7 +47,7 @@ Use `smanp export-survey model.smanp --network <id>` for one network. The
 response records that scope, so import needs no network flag. The CLI reports
 counts per network. `set-survey` finds the network owning a unique comparison
 key. Subnetworks must form a tree. Shared children and cycles are invalid.
-Mode changes require a model without subnetworks.
+To change modes with subnetworks, [convert a copy](subnetwork-conversion.md) and export a fresh survey.
 
 ## What participants do
 

@@ -514,9 +514,14 @@ class SynthesisPanel(QWidget):
                 f"v1 mode: leaf subnetworks synthesize first, then combine with the "
                 f"synthesizer formula. Root hosts: {names}."
             )
+        elif self.api.decision.root.output:
+            self.list_note.setText(
+                "v2 mode: each control combines child priorities after view point aggregation. "
+                "Edit the synthesizer’s output node in Structure."
+            )
         else:
             self.list_note.setText(
-                "v2 mode: root network limit matrix. Formula fields are ignored until you switch to v1."
+                "v2 mode: root network limit matrix. Formula fields are ignored."
             )
         self._clear_layout(self.list_host)
         for syn in self.api.list_synthesizers():

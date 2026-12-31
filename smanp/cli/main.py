@@ -147,6 +147,13 @@ def cmd_connect(args: argparse.Namespace) -> int:
 
 def cmd_set_mode(args: argparse.Namespace) -> int:
     api = _api(args.path)
+    if args.output:
+        result = api.convert_subnetwork_mode(args.mode)
+        target = result.save_new(args.output)
+        _print({"path": str(target), "approximations": result.approximations})
+        return 0
+    if api.has_any_subnetworks() and api.decision.subnetwork_mode != args.mode:
+        raise ValueError("Use --output NEW.smanp to convert into a separate model.")
     api.set_subnetwork_mode(args.mode)
     api.save()
     print("ok")
@@ -878,6 +885,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode = sub.add_parser("set-mode")
     mode.add_argument("path")
     mode.add_argument("mode", choices=["v1", "v2"])
+    mode.add_argument("--output", help="Create a converted copy at a new path")
     mode.set_defaults(func=cmd_set_mode)
 
     sn = sub.add_parser("create-subnet")
