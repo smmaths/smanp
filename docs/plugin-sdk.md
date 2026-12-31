@@ -10,7 +10,7 @@ smanp plugin install awesome-1.4.smanpplugin --digest sha256:...
 smanp plugin list
 ```
 
-A development folder is linked as a snapshot. Later edits need `smanp plugin reload` with the new digest.
+A development folder is linked as a snapshot. Later edits need `smanp plugin reload` with the new digest. Saving a decision that uses a plugin writes schema 4 and embeds a redistributable independent release.
 
 ## Public imports
 

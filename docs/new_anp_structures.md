@@ -76,7 +76,7 @@ Approval is local to your account and the decision path. Moving a model, saving 
 
 The CLI exits with status 1 and writes JSON to standard error when review is required (`plugin_untrusted`) or the installation needs an update (`smanp_update_required`). Open the model in the desktop to review it. Python callers can catch `smanp.storage.GateError` and inspect `exc.payload`. For static inventory without opening a model, use `smanp.storage.inspect_package(path)`.
 
-Plugin-bearing files currently cannot be saved. Keep the original package until plugin writing is available.
+Plugin-bearing files use schema 4. Save embeds redistributable independent releases and stores official references only. If this installation lacks a required official release, update SMAnp.
 
 ## Interpreter context
 These variables are defined before an interpreter is invoked, and the code can use them:

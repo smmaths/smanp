@@ -15,15 +15,13 @@ from smanp.storage.inspection import inspect_package
 SCHEMA_VERSION = 2
 # Older clients would silently treat post-aggregation feeds as matrix inputs.
 OUTPUT_VERSION = 3
-READABLE_VERSIONS = (1, 2, OUTPUT_VERSION)
+# Plugin locks need a distinct schema so older readers refuse the file.
+PLUGIN_VERSION = 4
+READABLE_VERSIONS = (1, 2, OUTPUT_VERSION, PLUGIN_VERSION)
 MODEL_JSON = "model.json"
 
 
 def save_package(decision: Decision, path: str | Path) -> None:
-    if decision.package_snapshot is not None:
-        raise ValueError(
-            "Saving plugin models requires plugin package writing support."
-        )
     path = Path(path)
     if path.suffix != ".smanp":
         path = path.with_suffix(".smanp")
@@ -47,7 +45,22 @@ def save_package(decision: Decision, path: str | Path) -> None:
             raise ValueError(f"Missing attachment bytes for {att.id}")
 
     payload = decision.to_dict()
-    payload["version"] = OUTPUT_VERSION if decision.root.output else SCHEMA_VERSION
+    from smanp.storage.locks import build_locks, qualified_uses
+
+    locks, members = build_locks(decision) if qualified_uses(decision) else ([], {})
+    if locks:
+        payload["version"] = PLUGIN_VERSION
+        payload["plugins"] = locks
+        payload["plugin_history"] = list(getattr(decision, "plugin_history", []) or [])
+        if decision.package_snapshot is not None:
+            payload["plugin_history"] = list(
+                decision.package_snapshot.model.get("plugin_history")
+                or payload["plugin_history"]
+            )
+    else:
+        payload["version"] = OUTPUT_VERSION if decision.root.output else SCHEMA_VERSION
+        payload.pop("plugins", None)
+        payload.pop("plugin_history", None)
 
     fd, tmp_name = tempfile.mkstemp(suffix=".smanp", dir=str(path.parent))
     os.close(fd)
@@ -60,8 +73,21 @@ def save_package(decision: Decision, path: str | Path) -> None:
             for att in decision.attachments:
                 inner = f"attachments/{att.id}/{att.original_filename}"
                 zf.writestr(inner, decision.attachment_bytes[att.id])
+            for member, data in members.items():
+                zf.writestr(member, data)
+            saved = decision.package_snapshot
+            if saved is not None and "plugins/saved-priorities.json" in saved.files:
+                zf.writestr(
+                    "plugins/saved-priorities.json",
+                    saved.files["plugins/saved-priorities.json"],
+                )
         # Never replace an existing file with a package outside our read limits.
         inspect_package(tmp_path)
+        written = inspect_package(tmp_path)
+        for requirement in written.plugins:
+            if requirement.lock.get("source") == "official":
+                if requirement.artifact is not None or "embedded" in requirement.lock:
+                    raise ValueError("Official releases cannot be embedded")
         os.replace(tmp_path, path)
     finally:
         if tmp_path.exists():
@@ -110,8 +136,21 @@ def load_package(
 
     bind_snapshot(catalog, snapshot, store, path)
     decision = Decision._from_inspected_dict(data, catalog=catalog)
+    decision.plugin_history = list(data.get("plugin_history") or [])
     if snapshot.plugins or "plugins/saved-priorities.json" in snapshot.files:
         decision.package_snapshot = snapshot
+        from smanp.plugins.cases import check_artifact
+
+        notes = []
+        for requirement in snapshot.plugins:
+            if requirement.artifact is None:
+                continue
+            try:
+                store.require(requirement.artifact, decision=path)
+            except PermissionError:
+                continue
+            notes.extend(check_artifact(requirement.artifact, plugins))
+        decision.runtime_notes = notes
     for doc in decision.documents:
         member = f"documents/{doc.id}.md"
         decision.document_bodies[doc.id] = snapshot.files[member].decode("utf-8")

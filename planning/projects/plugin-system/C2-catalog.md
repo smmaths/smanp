@@ -32,4 +32,4 @@ QT_QPA_PLATFORM=offscreen python -m pytest -q tests/test_catalog.py tests/test_p
 
 The catalog tests cover two simultaneous releases, pin and digest conflicts, reserved IDs, collisions, unavailable methods, independent alias instances, CLI discovery with and without a path, and plugin survey import. Repeat the A1 numerical, survey and legacy round-trip cases after catalog routing.
 
-C3 loads packages into this catalog. C5 persists locks and official references. Saving a plugin-bearing model remains blocked until that writer exists.
+C3 loads packages into this catalog. [C5](C5-locks.md) persists locks and official references.

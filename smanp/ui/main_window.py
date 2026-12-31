@@ -763,7 +763,9 @@ class MainWindow(QMainWindow):
         try:
             self.api.open(target, review_package=review_package)
         except GateError as exc:
-            if exc.payload["code"] != "approval_cancelled":
+            if exc.payload["code"] == "smanp_update_required":
+                QMessageBox.critical(self, "Update SMAnp", str(exc))
+            elif exc.payload["code"] != "approval_cancelled":
                 QMessageBox.critical(self, "Open failed", str(exc))
             return
         except Exception as exc:

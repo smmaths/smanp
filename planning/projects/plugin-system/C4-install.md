@@ -37,4 +37,4 @@ smanp plugin unlink <id>
 QT_QPA_PLATFORM=offscreen python -m pytest -q tests/test_plugin_store.py tests/test_plugin_packages.py tests/test_inspection.py tests/test_review.py tests/test_enforcement.py tests/test_ui.py
 ```
 
-Saving plugin locks remains in C5. Upgrade actions remain in E4.
+Saving plugin locks is in [C5](C5-locks.md). Upgrade actions remain in E4.

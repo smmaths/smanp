@@ -101,8 +101,10 @@ def test_mixed_legacy_and_changed(tmp_path, monkeypatch, capsys):
     assert marker.exists()
     with pytest.raises(KeyError, match="Unknown analysis"):
         api.run_analysis("a")
-    with pytest.raises(ValueError, match="Saving plugin"):
-        api.save()
+    api.save()
+    saved = inspect_package(path)
+    assert saved.model["version"] == 4
+    assert saved.plugins[0].lock["digest"] == snapshot.plugins[0].lock["digest"]
     marker.unlink()
     package(tmp_path, changed="\n")
     with pytest.raises(GateError) as exc:

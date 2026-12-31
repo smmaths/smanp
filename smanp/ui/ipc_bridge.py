@@ -59,10 +59,6 @@ class IpcBridge(QObject):
     def _handle(self, request: dict[str, Any]) -> dict[str, Any]:
         self.api.require_approved()
         op = str(request.get("op") or "")
-        if self.api.decision.package_snapshot is not None and op in (
-            "add-report", "set-report-instructions", "add-report-attachment"
-        ):
-            raise ValueError("Saving plugin models requires plugin package writing support.")
         if op == "ping":
             return {
                 "path": str(self.api.path) if self.api.path else None,

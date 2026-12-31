@@ -102,6 +102,39 @@ class DecisionAPI:
     def catalog(self) -> Catalog:
         return self.decision.catalog
 
+    def _ensure_plugin(self, capability_id: str) -> None:
+        if ":" not in capability_id:
+            return
+        package, _local = capability_id.split(":", 1)
+        try:
+            self.catalog.release(package)
+            return
+        except KeyError:
+            pass
+        from smanp.catalog import Release
+        from smanp.plugins.loader import bind_artifact
+        from smanp.plugins.store import PluginStore
+        from smanp.storage.inspection import inspect_artifact
+
+        from smanp.plugins.store import attach_host
+
+        store = attach_host(self.approvals)
+        matches = [
+            row
+            for row in store.records()
+            if row["id"] == package and row.get("enabled", True)
+        ]
+        if len(matches) != 1:
+            raise KeyError(f"Unknown judgment method: {capability_id}")
+        row = matches[0]
+        artifact = inspect_artifact(row["path"])
+        self.approvals.require(artifact, decision=self.path)
+        bind_artifact(
+            self.catalog,
+            artifact,
+        )
+        self.catalog.pin(Release(row["id"], row["version"], row["digest"]))
+
     def require_approved(self, *, edits=None, review=None) -> None:
         snapshot = self.decision.package_snapshot
         enforce(
@@ -175,12 +208,19 @@ class DecisionAPI:
             raise ValueError("No path to save")
         if target.suffix != ".smanp":
             target = target.with_suffix(".smanp")
-        if self.decision.package_snapshot is not None:
-            raise ValueError("Saving plugin models requires plugin package writing support.")
         self.require_approved(review=self.review)
         if target != self.path and self.review is not None:
             enforce(self.approvals, target, blocks(self.decision), review=self.review)
         save_package(self.decision, target)
+        from smanp.plugins.store import attach_host, inspect_kwargs
+        from smanp.storage.inspection import inspect_package
+
+        plugins = attach_host(self.approvals)
+        snapshot = inspect_package(target, **inspect_kwargs(plugins, self.approvals))
+        if snapshot.plugins or "plugins/saved-priorities.json" in snapshot.files:
+            self.decision.package_snapshot = snapshot
+        else:
+            self.decision.package_snapshot = None
         self.path = target
         return target
 
@@ -1101,6 +1141,7 @@ class DecisionAPI:
         network_id: str | None = None,
     ) -> None:
         self.require_approved()
+        self._ensure_plugin(method_id)
         self.catalog.method(method_id)
         net = self._net(network_id)
         net.comparison_methods[comparison_key] = method_id
@@ -2242,6 +2283,7 @@ class DecisionAPI:
         options: dict[str, Any] | None = None,
     ) -> AnalysisInstance:
         self.require_approved()
+        self._ensure_plugin(type_id)
         atype = self.catalog.analysis(type_id)
         opts = atype.validate_options(options or atype.default_options())
         syn_id: str | None = None

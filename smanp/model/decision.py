@@ -348,6 +348,8 @@ class Decision:
     helper_code: str = ""
     catalog: Any = field(default_factory=_new_catalog, repr=False, compare=False)
     package_snapshot: Any = field(default=None, repr=False, compare=False)
+    plugin_history: list = field(default_factory=list, repr=False, compare=False)
+    runtime_notes: list = field(default_factory=list, repr=False, compare=False)
     # Messages from load-time migrations (not saved).
     migration_notes: list[str] = field(default_factory=list)
     # In-memory document bodies and attachment bytes (not in model.json alone)
