@@ -815,20 +815,62 @@ def cmd_compare_synthesizers(args: argparse.Namespace) -> int:
 
 
 def cmd_plugin(args: argparse.Namespace) -> int:
+    from smanp.plugins.store import PluginStore, StoreError
     from smanp.storage.review import PRIVACY, export_review, trust_digest
 
+    store = PluginStore()
     try:
         if args.action == "review":
             folder = export_review(args.model, args.out)
             print(PRIVACY, file=sys.stderr)
             _print({"folder": str(folder), "prompt": str(folder / "REVIEW.txt")})
-        else:
+        elif args.action == "trust":
             trust_digest(args.model, args.digest)
             _print({"model": args.model, "approved": args.digest})
+        elif args.action == "list":
+            _print(store.discovery(args.model))
+        elif args.action == "inspect":
+            _print(store.inspect(args.target))
+        elif args.action == "install":
+            _print(store.install(args.target, digest=args.digest))
+        elif args.action == "export":
+            plugin_id, version = (
+                args.target.split("@", 1) if "@" in args.target else (args.target, None)
+            )
+            path = store.export(plugin_id, args.out, version=version)
+            _print({"exported": str(path)})
+        elif args.action == "disable":
+            plugin_id, version = (
+                args.target.split("@", 1) if "@" in args.target else (args.target, None)
+            )
+            _print(store.disable(plugin_id, version=version))
+        elif args.action == "enable":
+            plugin_id, version = (
+                args.target.split("@", 1) if "@" in args.target else (args.target, None)
+            )
+            _print(store.enable(plugin_id, version=version))
+        elif args.action == "remove":
+            plugin_id, version = (
+                args.target.split("@", 1) if "@" in args.target else (args.target, None)
+            )
+            store.remove(plugin_id, version=version)
+            _print({"removed": args.target})
+        elif args.action == "link":
+            _print(store.link(args.target, digest=args.digest))
+        elif args.action == "reload":
+            _print(store.reload(args.target, digest=args.digest))
+        elif args.action == "unlink":
+            _print(store.unlink(args.target))
+        else:
+            raise StoreError(f"Unknown plugin action: {args.action}")
     except GateError:
         raise
-    except (ValueError, OSError) as exc:
-        raise GateError("plugin_" + args.action + "_failed", str(exc), model=args.model) from exc
+    except (ValueError, OSError, StoreError) as exc:
+        raise GateError(
+            "plugin_" + args.action + "_failed",
+            str(exc),
+            model=getattr(args, "model", None),
+        ) from exc
     return 0
 
 
@@ -839,7 +881,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    plugin = sub.add_parser("plugin", help="Review code or grant decision-specific trust")
+    plugin = sub.add_parser("plugin", help="Discover, install and review plugin releases")
     actions = plugin.add_subparsers(dest="action", required=True)
     review = actions.add_parser("review", help="Export private model data and source without running it")
     review.add_argument("model")
@@ -849,6 +891,40 @@ def build_parser() -> argparse.ArgumentParser:
     trust.add_argument("digest")
     trust.add_argument("--model", required=True)
     trust.set_defaults(func=cmd_plugin)
+    listing = actions.add_parser("list", help="Show installed releases and optional decision requirements")
+    listing.add_argument("--model", help="Inspect this decision without opening it")
+    listing.set_defaults(func=cmd_plugin)
+    inspect = actions.add_parser("inspect", help="Read archive, project or installed metadata without running code")
+    inspect.add_argument("target")
+    inspect.set_defaults(func=cmd_plugin)
+    install = actions.add_parser("install", help="Install one archive after confirming its exact digest")
+    install.add_argument("target")
+    install.add_argument("--digest", required=True, help="Exact sha256 digest from inspect")
+    install.set_defaults(func=cmd_plugin)
+    export = actions.add_parser("export", help="Copy a redistributable installed archive")
+    export.add_argument("target")
+    export.add_argument("--out", required=True)
+    export.set_defaults(func=cmd_plugin)
+    disable = actions.add_parser("disable", help="Hide an installed release from new resolution")
+    disable.add_argument("target")
+    disable.set_defaults(func=cmd_plugin)
+    enable = actions.add_parser("enable")
+    enable.add_argument("target")
+    enable.set_defaults(func=cmd_plugin)
+    remove = actions.add_parser("remove", help="Remove an installed release. Embedded copies remain in decisions")
+    remove.add_argument("target")
+    remove.set_defaults(func=cmd_plugin)
+    link = actions.add_parser("link", help="Snapshot a development project after confirming its digest")
+    link.add_argument("target")
+    link.add_argument("--digest", required=True)
+    link.set_defaults(func=cmd_plugin)
+    reload = actions.add_parser("reload", help="Replace a development snapshot with a newly inspected digest")
+    reload.add_argument("target")
+    reload.add_argument("--digest", required=True)
+    reload.set_defaults(func=cmd_plugin)
+    unlink = actions.add_parser("unlink", help="Keep the current snapshot and stop following the project folder")
+    unlink.add_argument("target")
+    unlink.set_defaults(func=cmd_plugin)
 
     init = sub.add_parser("init", help="Create a new .smanp package")
     init.add_argument("path")

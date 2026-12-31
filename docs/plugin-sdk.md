@@ -2,7 +2,15 @@
 
 Start with the [inverse-cost calculation and shortlist analysis](../examples/plugin_sdk/README.md). The calculation API works in a Python process without Qt. Official and independent authors use the same imports and checks.
 
-This SDK supports local calculations on a single comparison. Package a `src` layout project with `smanp.plugins.build.build_plugin`. SMAnp loads an approved archive under a digest-private import name. Calling a Python object directly still runs its code. For unfamiliar packages, use [static review](plugin-review.md). Installation and saving plugin locks in a decision remain later steps.
+This SDK supports local calculations on a single comparison. Package a `src` layout project with `smanp.plugins.build.build_plugin`. Inspect the archive, then install it with the exact digest. SMAnp loads an approved installed or embedded archive under a digest-private import name. Calling a Python object directly still runs its code. For unfamiliar packages, use [static review](plugin-review.md). Saving plugin locks in a decision remains a later step.
+
+```sh
+smanp plugin inspect awesome-1.4.smanpplugin
+smanp plugin install awesome-1.4.smanpplugin --digest sha256:...
+smanp plugin list
+```
+
+A development folder is linked as a snapshot. Later edits need `smanp plugin reload` with the new digest.
 
 ## Public imports
 

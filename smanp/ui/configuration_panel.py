@@ -7,11 +7,15 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
+    QPushButton,
     QRadioButton,
     QScrollArea,
     QStackedWidget,
@@ -35,6 +39,7 @@ from smanp.ui.widgets import enable_cross_links
 CATEGORIES = (
     ("general", "General"),
     ("new_models", "New models"),
+    ("plugins", "Plugins"),
 )
 
 
@@ -83,6 +88,8 @@ class ConfigurationPanel(QWidget):
 
         self.stack.addWidget(self._page_scroll(self._build_general_page()))
         self.stack.addWidget(self._page_scroll(self._build_new_models_page()))
+        self.stack.addWidget(self._page_scroll(self._build_plugins_page()))
+        self._decision_path = None
 
         self.nav.setCurrentRow(0)
         self.refresh()
@@ -216,6 +223,252 @@ class ConfigurationPanel(QWidget):
         lay.addStretch(1)
         return page
 
+    def _build_plugins_page(self) -> QWidget:
+        page = QWidget()
+        page.setObjectName("configPlugins")
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(28, 22, 28, 24)
+        lay.setSpacing(12)
+        title = QLabel("Plugins")
+        title.setObjectName("sheetTitle")
+        title.setStyleSheet("font-size: 18px;")
+        lay.addWidget(title)
+        lead = QLabel(
+            "Installed releases stay on this computer. Official releases ship with "
+            "SMAnp updates. Inspection never runs plugin code. Installation requires "
+            "the exact digest from inspect."
+        )
+        lead.setObjectName("sheetLead")
+        lead.setWordWrap(True)
+        lay.addWidget(lead)
+
+        installed_label = QLabel("Installed")
+        installed_label.setObjectName("sheetTitle")
+        lay.addWidget(installed_label)
+        self.plugin_installed = QListWidget()
+        self.plugin_installed.setObjectName("configPluginInstalled")
+        lay.addWidget(self.plugin_installed)
+
+        decision_label = QLabel("This decision")
+        decision_label.setObjectName("sheetTitle")
+        lay.addWidget(decision_label)
+        self.plugin_decision = QListWidget()
+        self.plugin_decision.setObjectName("configPluginDecision")
+        lay.addWidget(self.plugin_decision)
+
+        buttons = QHBoxLayout()
+        for label, slot in (
+            ("Inspect…", self._inspect_plugin),
+            ("Install…", self._install_plugin),
+            ("Export…", self._export_plugin),
+            ("Disable", self._disable_plugin),
+            ("Remove", self._remove_plugin),
+            ("Link…", self._link_plugin),
+            ("Reload", self._reload_plugin),
+            ("Unlink", self._unlink_plugin),
+        ):
+            button = QPushButton(label)
+            button.clicked.connect(slot)
+            buttons.addWidget(button)
+        lay.addLayout(buttons)
+        lay.addStretch(1)
+        return page
+
+    def set_decision_path(self, path) -> None:
+        self._decision_path = path
+        self.refresh()
+
+    def _selected_plugin(self) -> str | None:
+        item = self.plugin_installed.currentItem()
+        if item is None:
+            return None
+        return item.data(Qt.ItemDataRole.UserRole)
+
+    def _store(self):
+        from smanp.plugins.store import PluginStore
+
+        return PluginStore()
+
+    def _refresh_plugins(self) -> None:
+        self.plugin_installed.clear()
+        self.plugin_decision.clear()
+        try:
+            inventory = self._store().discovery(self._decision_path)
+        except (OSError, ValueError):
+            return
+        for row in inventory["installed"]:
+            mark = " development" if row.get("development") else ""
+            status = "disabled" if not row.get("enabled", True) else row.get("trust", "")
+            text = (
+                f"{row['id']} {row['version']}  {row['digest']}  "
+                f"{row['source']}  {status}{mark}"
+            )
+            item = QListWidgetItem(text)
+            item.setData(Qt.ItemDataRole.UserRole, f"{row['id']}@{row['version']}")
+            self.plugin_installed.addItem(item)
+        if not inventory["decision"]:
+            empty = QListWidgetItem(
+                "No plugin requirements in the open decision."
+                if self._decision_path
+                else "Open a saved decision to list its requirements."
+            )
+            self.plugin_decision.addItem(empty)
+        for row in inventory["decision"]:
+            uses = ", ".join("/".join(use) for use in row["uses"]) or "unused"
+            mark = " development" if row.get("development") else ""
+            item = QListWidgetItem(
+                f"{row['id']} {row['version']}  {row['digest']}  "
+                f"{row['source']}  {row['status']}  {uses}{mark}"
+            )
+            self.plugin_decision.addItem(item)
+
+    def _inspect_plugin(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Inspect plugin", "", "SMAnp plugins (*.smanpplugin)"
+        )
+        if not path:
+            return
+        try:
+            info = self._store().inspect(path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Inspect plugin", str(exc))
+            return
+        QMessageBox.information(
+            self,
+            "Inspect plugin",
+            f"{info['id']} {info['version']}\n{info['digest']}",
+        )
+
+    def _install_plugin(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Install plugin", "", "SMAnp plugins (*.smanpplugin)"
+        )
+        if not path:
+            return
+        store = self._store()
+        try:
+            info = store.inspect(path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Install plugin", str(exc))
+            return
+        digest, ok = QInputDialog.getText(
+            self,
+            "Confirm install digest",
+            f"Install {info['id']} {info['version']} only if this digest matches:",
+            text=info["digest"],
+        )
+        if not ok:
+            return
+        try:
+            store.install(path, digest=digest.strip())
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Install plugin", str(exc))
+            return
+        self.refresh()
+
+    def _export_plugin(self) -> None:
+        target = self._selected_plugin()
+        if not target:
+            return
+        dest, _ = QFileDialog.getSaveFileName(
+            self, "Export plugin", "", "SMAnp plugins (*.smanpplugin)"
+        )
+        if not dest:
+            return
+        plugin_id, version = target.split("@", 1)
+        try:
+            self._store().export(plugin_id, dest, version=version)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Export plugin", str(exc))
+
+    def _disable_plugin(self) -> None:
+        target = self._selected_plugin()
+        if not target:
+            return
+        plugin_id, version = target.split("@", 1)
+        try:
+            self._store().disable(plugin_id, version=version)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Disable plugin", str(exc))
+            return
+        self.refresh()
+
+    def _remove_plugin(self) -> None:
+        target = self._selected_plugin()
+        if not target:
+            return
+        plugin_id, version = target.split("@", 1)
+        try:
+            self._store().remove(plugin_id, version=version)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Remove plugin", str(exc))
+            return
+        self.refresh()
+
+    def _link_plugin(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Link development project")
+        if not folder:
+            return
+        store = self._store()
+        try:
+            info = store.inspect(folder)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Link plugin", str(exc))
+            return
+        digest, ok = QInputDialog.getText(
+            self,
+            "Confirm link digest",
+            f"Link {info['id']} {info['version']} only if this digest matches:",
+            text=info["digest"],
+        )
+        if not ok:
+            return
+        try:
+            store.link(folder, digest=digest.strip())
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Link plugin", str(exc))
+            return
+        self.refresh()
+
+    def _reload_plugin(self) -> None:
+        target = self._selected_plugin()
+        if not target:
+            return
+        store = self._store()
+        try:
+            row = store.inspect(target)
+            if not row.get("link"):
+                raise ValueError("Select a development link to reload")
+            info = store.inspect(row["link"])
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Reload plugin", str(exc))
+            return
+        digest, ok = QInputDialog.getText(
+            self,
+            "Confirm reload digest",
+            f"Reload {info['id']} {info['version']} only if this digest matches:",
+            text=info["digest"],
+        )
+        if not ok:
+            return
+        try:
+            store.reload(target, digest=digest.strip())
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Reload plugin", str(exc))
+            return
+        self.refresh()
+
+    def _unlink_plugin(self) -> None:
+        target = self._selected_plugin()
+        if not target:
+            return
+        try:
+            self._store().unlink(target)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Unlink plugin", str(exc))
+            return
+        self.refresh()
+
     def current_category(self) -> str:
         return self._category
 
@@ -242,6 +495,7 @@ class ConfigurationPanel(QWidget):
             self.mode_v1.setChecked(True)
         else:
             self.mode_v2.setChecked(True)
+        self._refresh_plugins()
         appearance = self.prefs.appearance()
         if appearance == "light":
             self.appear_light.setChecked(True)

@@ -16,7 +16,7 @@ The builder inspects the archive before returning it. It does not import the pro
 
 [Package loading](../../../smanp/storage/package.py) still inspects and enforces approval first. It then binds each available artifact whose digest matches the lock. A missing, conflicting or failed release stays pinned and unbound. Lookups do not fall through to another copy. A failed import removes that digest's modules. Loaded modules stay in memory while editors may still reference them.
 
-Official or installed copies load only when the host supplies matching distribution bytes. C4 owns the installed store.
+Official or installed copies load only when the host supplies matching distribution bytes. [C4](C4-install.md) owns the installed store.
 
 ## Verification
 
@@ -26,4 +26,4 @@ QT_QPA_PLATFORM=offscreen python -m pytest -q tests/test_plugin_packages.py test
 
 The package tests rebuild the same archive twice, recompute the digest after a ZIP metadata change, round-trip review bytes, refuse unapproved import, load two Awesome releases in one process, and cover both trial orders, failed-import cleanup, revocation and changed bytes.
 
-CLI authoring commands remain in D3. Saving a plugin-bearing decision remains blocked until C5.
+CLI authoring commands remain in D3. Installation is in [C4](C4-install.md). Saving a plugin-bearing decision remains blocked until C5.

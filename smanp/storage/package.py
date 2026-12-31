@@ -71,14 +71,17 @@ def save_package(decision: Decision, path: str | Path) -> None:
 def load_package(
     path: str | Path, *, approvals=None, review=None, review_package=None
 ) -> Decision:
+    from smanp.plugins.store import attach_host, inspect_kwargs
+
     store = approvals or ApprovalStore()
-    snapshot = inspect_package(path, catalog=store.catalog)
+    plugins = attach_host(store)
+    snapshot = inspect_package(path, **inspect_kwargs(plugins, store))
 
     def confirm(items):
         approved = review_package(items, snapshot) if review_package else review(items)
         if approved is not True:
             return False
-        if inspect_package(path, catalog=store.catalog).files != snapshot.files:
+        if inspect_package(path, **inspect_kwargs(plugins, store)).files != snapshot.files:
             raise GateError(
                 "decision_changed",
                 "The package changed during review. Reopen it to review the new contents.",

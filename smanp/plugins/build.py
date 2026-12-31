@@ -107,6 +107,8 @@ def _manifest(meta: dict) -> bytes:
     authors = project.get("authors") or []
     if authors and isinstance(authors[0], dict) and authors[0].get("name"):
         manifest["author"] = authors[0]["name"]
+    if "redistributable" in tool:
+        manifest["redistributable"] = bool(tool["redistributable"])
     return (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
 
 

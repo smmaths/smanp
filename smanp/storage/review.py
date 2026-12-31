@@ -114,9 +114,12 @@ def _prompt(path, folder, inventory):
 
 def export_review(path, out, *, store=None, expected=None):
     """Create a new private directory. No model construction or approval writes."""
+    from smanp.plugins.store import attach_host, inspect_kwargs
+
     store = store or ApprovalStore()
+    plugins = attach_host(store)
     path, folder = Path(path), Path(out).absolute()
-    snapshot = inspect_package(path, catalog=store.catalog)
+    snapshot = inspect_package(path, **inspect_kwargs(plugins, store))
     if expected is not None and snapshot.files != expected.files:
         raise GateError("decision_changed", "The model changed. Restart the review.")
     files = {"model.json": snapshot.files["model.json"]}
@@ -159,8 +162,11 @@ def export_review(path, out, *, store=None, expected=None):
 
 def trust_digest(path, digest, *, store=None):
     """Reinspect the model itself. Never accept an exported inventory as evidence."""
+    from smanp.plugins.store import attach_host, inspect_kwargs
+
     store = store or ApprovalStore()
-    snapshot = inspect_package(path, catalog=store.catalog)
+    plugins = attach_host(store)
+    snapshot = inspect_package(path, **inspect_kwargs(plugins, store))
     subjects = list(snapshot.code)
     subjects.extend(p.artifact for p in snapshot.plugins if p.artifact is not None)
     for item in subjects:

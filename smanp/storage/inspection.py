@@ -213,7 +213,28 @@ def _inventory(model):
     return tuple(code), uses
 
 
-def _requirement(lock, uses, files, budget, catalog, installed):
+def _attach_source(artifact, lock, uses, sources):
+    if artifact is not None or not sources:
+        return artifact, None
+    key = lock["id"], lock["version"]
+    source = sources.get(key)
+    if source is None:
+        return None, None
+    try:
+        candidate = _artifact(read_archive(Path(source), Budget()))
+    except (OSError, InspectionError):
+        return None, None
+    if (candidate.manifest["id"], candidate.manifest["version"]) != key:
+        return None, "conflict"
+    if candidate.digest != lock["digest"]:
+        return None, "conflict"
+    for field in ("api", "data_versions"):
+        if lock[field] != candidate.manifest[field]:
+            return None, "conflict"
+    return replace(candidate, uses=tuple(uses)), None
+
+
+def _requirement(lock, uses, files, budget, catalog, installed, sources=None):
     key = _identity(lock)
     digest = _text(lock.get("digest"), "digest", r"sha256:[0-9a-f]{64}")
     source = lock.get("source", "independent")
@@ -247,6 +268,9 @@ def _requirement(lock, uses, files, budget, catalog, installed):
             status = "conflict"
         else:
             status = "official" if official else "installed"
+            artifact, conflict = _attach_source(artifact, lock, uses, sources)
+            if conflict:
+                status = conflict
     return Requirement(lock, tuple(uses), status, artifact)
 
 
@@ -255,6 +279,7 @@ def inspect_package(
     *,
     catalog: Catalog | None = None,
     installed: Catalog | None = None,
+    sources: Mapping[tuple[str, str], str | Path] | None = None,
 ) -> Inspection:
     """Inventory a model without constructing it, migrating it or granting approval."""
     budget = Budget()
@@ -271,7 +296,13 @@ def inspect_package(
         if package in plugins:
             raise InspectionError(f"Duplicate plugin lock: {package}")
         plugins[package] = _requirement(
-            lock, uses.pop(package, []), files, budget, catalog or {}, installed or {}
+            lock,
+            uses.pop(package, []),
+            files,
+            budget,
+            catalog or {},
+            installed or {},
+            sources or {},
         )
         if "embedded" in lock:
             embedded.add(lock["embedded"])

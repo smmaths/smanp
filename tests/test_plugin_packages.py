@@ -130,6 +130,7 @@ def test_review_round_trips_built_source(tmp_path):
 def test_unapproved_open_does_not_import(tmp_path):
     archive = built(tmp_path, "1.4")
     path, _key, _a, _b, artifact = decision_with(tmp_path, archive)
+    unload(namespace_for(artifact.digest))
     with pytest.raises(GateError):
         load_package(path)
     assert namespace_for(artifact.digest) not in sys.modules

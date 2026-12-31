@@ -600,6 +600,7 @@ class MainWindow(QMainWindow):
         self.config_button.setChecked(True)
         self.config_button.setIcon(brand_pixmap(30))
         self.stack.setCurrentIndex(self._stage_index["config"])
+        self.config_panel.set_decision_path(self.api.path)
         self.config_panel.refresh()
         self._update_nav_actions()
 

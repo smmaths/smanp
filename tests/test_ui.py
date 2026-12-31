@@ -118,10 +118,13 @@ def test_config_rail_and_new_model_prefs(window, qtbot, tmp_path) -> None:
     assert not hasattr(window, "_stage_menu")
 
     panel = window.config_panel
-    assert panel.nav.count() == 2
+    assert panel.nav.count() == 3
     panel.show_category("new_models")
     assert panel.stack.currentIndex() == 1
     assert panel.appear_light is not None
+    panel.show_category("plugins")
+    assert panel.stack.currentIndex() == 2
+    assert panel.plugin_installed is not None
     panel.show_category("general")
     assert panel.stack.currentIndex() == 0
 

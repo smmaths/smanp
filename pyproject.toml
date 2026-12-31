@@ -47,6 +47,7 @@ smanp = [
   "resources/survey/*",
   "resources/design/**/*",
   "resources/agent_skills/**/*",
+  "resources/plugins/*",
 ]
 
 [tool.pytest.ini_options]
