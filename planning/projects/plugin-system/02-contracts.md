@@ -2,6 +2,15 @@
 
 Use [Cursor's Python examples](research/cursor/07-python-api.md), [user flows](research/cursor/01-architecture-and-user-flows.md), [CLI inventory](research/cursor/05-cli-and-agents.md) and [interaction review](research/cursor/06-interactions.md) as detailed design inputs. The following conventions resolve ambiguities across them.
 
+## Researcher-readable plugins
+
+Design for a researcher who knows the method and can read Python but has never worked on SMAnp. They should be able to open the source, find the calculation quickly and compare it with the published method or their own derivation. Apply the same standard to code written by agents.
+
+- Give generated projects and examples a predictable layout. Point from the README to each calculation entry point, its input definition and a worked test case. Keep Qt, surveys and packaging separate from the mathematics.
+- Make the path through `prioritize()` or `run()` explicit. Use meaningful names, connect symbols to the reference equations and explain choices that affect results, such as missing values, tie handling and normalization. Identify operations performed by the host.
+- Keep routine framework work in the SDK. Avoid making authors trace generated code, decorator chains or several layers of inheritance to understand a formula. Preserve readable Python source in distributed artifacts and review exports.
+- Let mathematical complexity determine the structure. A short formula can stay in one function. For a solver, separate and name the objective, constraints and conversion of the solution into scores so each can be reviewed independently.
+
 ## Package and host
 
 Use a normal src layout, pyproject.toml entry points, relative internal imports, typed Python classes and dataclasses. Expose smanp.plugin, smanp.plugin.ui and smanp.plugin.testing. Keep implementation modules private. Build a deterministic .smanpplugin source ZIP with a generated manifest, source, license, documentation, cases and resources. No pip, setuptools or pytest required on a recipient's machine.

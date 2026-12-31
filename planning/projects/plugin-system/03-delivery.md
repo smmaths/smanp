@@ -12,6 +12,14 @@ These work packages define scope and acceptance criteria. Use their stable lette
 - **F. Complete the remaining examples.** Implement browser modules, solver diagnostics, analysis charts, AI prompt generation and conditional updates. Test all seven capabilities, survey version changes, reports, plans and missing-plugin behavior.
 - **G. Validate distribution.** Run the full existing and new suites, calculation verification, offscreen Qt tests and offline browser tests. Install on Linux, macOS and Windows using clean profiles and read-only application directories. Have a fresh agent build a new method and analysis from installed guidance alone. Repeat sharing with a second user. Record reproducible verification instructions here and attach run results to the relevant change or issue.
 
+## Manual readability review
+
+During SDK and scaffold design (C–D), have a researcher unfamiliar with the implementation inspect the generated plugin and trace the ROC example from a three-option ranking to its weights. Repeat for the shipped examples and a fresh agent-built plugin before release (E–G).
+
+Using only the distributed source, documentation and worked cases, can the reviewer quickly locate the entry point, follow one input to its result and explain which steps SMAnp performs? For MACBETH, ask them to locate the constraints and scale selection rule. For AI Markdown, ask them to identify when stored scores are reused.
+
+Record where the reviewer got stuck. If understanding the calculation requires reading host internals or asking the generating agent to explain hidden steps, simplify the interface or example and repeat the review. Allow time for the mathematics itself. Automated tests alone cannot establish readability.
+
 ## Example acceptance
 
 Follow the [data specifications](research/cursor/03-example-data-plugins.md) and [analysis specifications](research/cursor/04-example-analysis-plugins.md). These checks supplement them. Store full precision, compare with explicit tolerances and round only for display.

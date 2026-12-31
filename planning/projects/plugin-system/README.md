@@ -11,6 +11,7 @@ This is the consolidated specification formerly in plugin-research/codex-final. 
 1. [Resolution, trust and persistence](01-resolution.md) defines what may open, execute, save and upgrade.
 2. [Contracts and workflows](02-contracts.md) connects the Python SDK to Data, Analysis, surveys and agents.
 3. [Implementation sequence and acceptance tests](03-delivery.md) gives each work package an exit condition, including numerical fixtures.
+4. [Proposed issue breakdown](04-issue-breakdown.md) maps the work packages to assignments, dependencies and acceptance criteria.
 
 ## Which decisions carry forward?
 
@@ -18,6 +19,7 @@ The [owner decisions recorded by Cursor](research/cursor/README.md#decisions-nee
 
 | Settled for this release | Consequence |
 |---|---|
+| Researchers must be able to review a plugin’s structure and Python code by hand, including AI-generated code. | Make the mathematics easy to locate and trace from input to result. Apply the [readability guidelines](02-contracts.md#researcher-readable-plugins) and [manual review](03-delivery.md#manual-readability-review) to the SDK, scaffolds and examples. |
 | Every prioritizer supplies a custom PySide6 editor and works in offline participant surveys | Standard controls are reusable. A desktop-only method fails conformance. |
 | One package may contribute both extension types | A method-specific analysis needing its implementation ships alongside it. No external dependencies beyond the supported host libraries or dependencies on another plugin. |
 | Analyses are read-only | Run changes on disposable scenarios. Preserve the existing synthesis blend across view points. Custom aggregation is deferred. |
