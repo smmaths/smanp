@@ -6,7 +6,7 @@ Start here for proposed changes, their design rationale and how to verify them. 
 
 | Project | Design status | Scope and verification | Tracking |
 |---|---|---|---|
-| [Plugin system](projects/plugin-system/README.md) | Under review | [Work packages A–G and acceptance examples](projects/plugin-system/03-delivery.md) | No tracking issue yet |
+| [Plugin system](projects/plugin-system/README.md) | Under review | [Work packages A–G and acceptance examples](projects/plugin-system/03-delivery.md) | [#5](https://github.com/smmaths/smanp/issues/5) |
 
 ## How to use this space
 

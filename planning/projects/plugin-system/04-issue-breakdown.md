@@ -1,6 +1,6 @@
 # Plugin architecture issue breakdown
 
-**Draft for review.** One proposed parent and 26 proposed sub-issues. A1 through G1 are local planning IDs. No issues have been opened.
+**Tracking** — [Parent issue #5](https://github.com/smmaths/smanp/issues/5). A1 through G1 are stable planning IDs. Phases A and B have linked sub-issues. C–G remain proposals.
 
 [Project specification](README.md) · [Delivery plan](03-delivery.md) · [Planning conventions](../../conventions.md)
 
@@ -12,7 +12,7 @@ Close the parent after the seven example capabilities in five packages pass the 
 
 ## How to assign the work
 
-Once authorized, start with the parent and A1–B4. Revisit later groups after the prototype and the first complete prioritizer. Keep each ID stable when adding GitHub links. Track assignment, progress and evidence on GitHub.
+Revisit later groups after the prototype and the first complete prioritizer. Keep each ID stable when adding GitHub links. Track assignment, progress and evidence on GitHub.
 
 Each row defines one assignment. **Needs** lists direct prerequisites for completion. Design and test preparation may start earlier. Independent rows may proceed together. Each future issue should link to its row, the group's specification and applicable tests. Include regression tests with each change. G1 verifies the assembled distribution.
 
@@ -28,8 +28,8 @@ Use [work package A](03-delivery.md#work-packages). Keep prototypes isolated fro
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
-| A1 | Capture existing behavior | — | Reproducible built-in judgment, synthesis, analysis, survey and v1/v2 round-trip cases. Inventory execution and registry paths across library, CLI and desktop. |
-| A2 | Prove simultaneous plugin versions | — | Two Awesome packages with identical import names return distinct answers in one process. Exercise relative imports, resources, dataclasses and both Qt editors. Supply one migration fixture and document limitations. |
+| A1 [#6](https://github.com/smmaths/smanp/issues/6) | Capture existing behavior | — | Reproducible built-in judgment, synthesis, analysis, survey and v1/v2 round-trip cases. Inventory execution and registry paths across library, CLI and desktop. |
+| A2 [#7](https://github.com/smmaths/smanp/issues/7) | Prove simultaneous plugin versions | — | Two Awesome packages with identical import names return distinct answers in one process. Exercise relative imports, resources, dataclasses and both Qt editors. Supply one migration fixture and document limitations. |
 
 ## B. Approval before execution
 
@@ -37,10 +37,10 @@ Follow the [open protocol](01-resolution.md#open-protocol). This applies to exis
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
-| B1 | Inspect archives and inventory code statically | A1 | Reject malformed or ambiguous archives. Enumerate embedded sources, survey modules, interpreters, combiners and helpers across inactive networks without executing them. |
-| B2 | Store and revoke approvals | B1 | CLI and desktop agree on exact digests, decision scope and installed trust. Exercise changes, moved files and revocation. |
-| B3 | Enforce approval on every open path | B2 | Inert execution markers stay untouched on refusal, mixed approval and untrusted reloads. Cover legacy migration, library, desktop, CLI and IPC. |
-| B4 | Export source for AI-assisted review | B1, B2 | Produce a readable source tree, inventory and prompt with matching digests. Review never approves. A separate explicit trust command requires the requested digest. |
+| B1 [#8](https://github.com/smmaths/smanp/issues/8) | Inspect archives and inventory code statically | A1 [#6](https://github.com/smmaths/smanp/issues/6) | Reject malformed or ambiguous archives. Enumerate embedded sources, survey modules, interpreters, combiners and helpers across inactive networks without executing them. |
+| B2 [#9](https://github.com/smmaths/smanp/issues/9) | Store and revoke approvals | B1 [#8](https://github.com/smmaths/smanp/issues/8) | CLI and desktop agree on exact digests, decision scope and installed trust. Exercise changes, moved files and revocation. |
+| B3 [#10](https://github.com/smmaths/smanp/issues/10) | Enforce approval on every open path | B2 [#9](https://github.com/smmaths/smanp/issues/9) | Inert execution markers stay untouched on refusal, mixed approval and untrusted reloads. Cover legacy migration, library, desktop, CLI and IPC. |
+| B4 [#11](https://github.com/smmaths/smanp/issues/11) | Export source for AI-assisted review | B1, B2 | Produce a readable source tree, inventory and prompt with matching digests. Review never approves. A separate explicit trust command requires the requested digest. |
 
 ## C. SDK, loading and persistence
 

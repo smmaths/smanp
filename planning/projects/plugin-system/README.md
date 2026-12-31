@@ -2,7 +2,7 @@
 
 **Research conclusion.** Proceed with the two extension points. Start by proving that a decision can select, approve and reproduce its exact code across the desktop and CLI. Then build one complete Rank-Order Centroid workflow before expanding the SDK. The hardest risk is a decision silently producing different results after a change in code, inputs or runtime.
 
-**Design status — Under review.** The owner decisions below are settled. The remaining design recommendations await acceptance. This project has no tracking issue yet.
+**Design status — Under review.** The owner decisions below are settled. The remaining design recommendations await acceptance. Track implementation in [#5](https://github.com/smmaths/smanp/issues/5).
 
 [Planning index](../../README.md) · [Workflow](../../conventions.md) · [Decision 0001 — Exact plugin versions](decisions.md)
 
