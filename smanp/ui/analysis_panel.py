@@ -21,8 +21,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from smanp.analysis import get as get_analysis_type
-from smanp.analysis import list_types
 from smanp.library import DecisionAPI
 from smanp.model.decision import AnalysisInstance
 from smanp.ui.scroll import install_scroll_gutter
@@ -254,7 +252,7 @@ class AnalysisPanel(QWidget):
         self._clear_layout(self.list_host)
         for item in self.api.list_analyses():
             try:
-                atype = get_analysis_type(item.type_id)
+                atype = self.api.catalog.analysis(item.type_id)
                 meta = atype.name
                 if atype.requires_synthesizer and item.synthesizer_id:
                     syn = self.api.decision.synthesizer(item.synthesizer_id)
@@ -314,7 +312,7 @@ class AnalysisPanel(QWidget):
         self._loading = True
         self.remove_btn.setEnabled(True)
         try:
-            atype = get_analysis_type(item.type_id)
+            atype = self.api.catalog.analysis(item.type_id)
         except KeyError:
             self.edit_title.setText(item.name)
             self.type_pill.setText(f"Unavailable analysis · {item.type_id}")
@@ -368,7 +366,7 @@ class AnalysisPanel(QWidget):
             self.result_host.addWidget(QLabel("No analysis selected."))
             return
         try:
-            atype = get_analysis_type(item.type_id)
+            atype = self.api.catalog.analysis(item.type_id)
         except KeyError:
             self.refresh_btn.setEnabled(False)
             self.expand_btn.setEnabled(False)
@@ -425,7 +423,7 @@ class AnalysisPanel(QWidget):
             self._refresh_results()
 
     def _add_analysis(self) -> None:
-        dlg = _TypePickerDialog(self)
+        dlg = _TypePickerDialog(self.api, self)
         if dlg.exec() != QDialog.DialogCode.Accepted or not dlg.selected_type_id:
             return
         item = self.api.add_analysis(dlg.selected_type_id)
@@ -469,7 +467,7 @@ class AnalysisPanel(QWidget):
         if self._running:
             return
         try:
-            get_analysis_type(item.type_id)
+            self.api.catalog.analysis(item.type_id)
         except KeyError:
             self._refresh_results()
             return
@@ -548,8 +546,9 @@ class _TypeChoiceCard(QFrame):
 
 
 class _TypePickerDialog(QDialog):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, api: DecisionAPI, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.api = api
         self.setWindowTitle("New analysis")
         self.selected_type_id: str | None = None
         self._query = ""
@@ -589,7 +588,7 @@ class _TypePickerDialog(QDialog):
                 w.setParent(None)
                 w.deleteLater()
         matches = []
-        for t in list_types():
+        for t in self.api.list_analysis_types():
             hay = f"{t.name} {t.description} {t.id} {'synthesizer' if t.requires_synthesizer else 'model'}".lower()
             if self._query and self._query not in hay:
                 continue

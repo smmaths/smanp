@@ -8,6 +8,11 @@ from smanp.model.ids import new_id
 from smanp.model.network import Network
 
 
+def _new_catalog():
+    from smanp.catalog import Catalog
+    return Catalog()
+
+
 def utc_now_iso() -> str:
     """UTC timestamp with second resolution, Z suffix."""
     return (
@@ -341,6 +346,7 @@ class Decision:
     strongly_prefer: float = 7.0
     # Shared Python helpers for interpreters and combiners (trusted files only).
     helper_code: str = ""
+    catalog: Any = field(default_factory=_new_catalog, repr=False, compare=False)
     package_snapshot: Any = field(default=None, repr=False, compare=False)
     # Messages from load-time migrations (not saved).
     migration_notes: list[str] = field(default_factory=list)
@@ -553,7 +559,7 @@ class Decision:
         return cls._from_inspected_dict(data)
 
     @classmethod
-    def _from_inspected_dict(cls, data: dict[str, Any]) -> Decision:
+    def _from_inspected_dict(cls, data: dict[str, Any], *, catalog=None) -> Decision:
         networks = {
             str(nid): Network.from_dict(net) for nid, net in data.get("networks", {}).items()
         }
@@ -563,6 +569,7 @@ class Decision:
             str(k): str(v) for k, v in data.get("v1_subnetworks", {}).items()
         }
         decision = cls(
+            catalog=catalog or _new_catalog(),
             version=int(data.get("version", 1)),
             name=str(data.get("name", "Untitled")),
             subnetwork_mode=str(data.get("subnetwork_mode", "v2")),

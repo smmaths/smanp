@@ -97,7 +97,13 @@ def load_package(
         raise ValueError(
             f"Unsupported package version: {data['version']}. Update SMAnp."
         )
-    decision = Decision._from_inspected_dict(data)
+    from smanp.catalog import Catalog, Release
+
+    catalog = Catalog()
+    for requirement in snapshot.plugins:
+        lock = requirement.lock
+        catalog.pin(Release(lock["id"], lock["version"], lock["digest"]))
+    decision = Decision._from_inspected_dict(data, catalog=catalog)
     if snapshot.plugins or "plugins/saved-priorities.json" in snapshot.files:
         decision.package_snapshot = snapshot
     for doc in decision.documents:

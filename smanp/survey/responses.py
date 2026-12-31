@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from smanp.methods import registry
+from smanp.catalog import LocalMethod
+from smanp.plugin import CalculationError, calculate
 from smanp.model.decision import ViewPoint
 from smanp.model.ids import new_id
 from smanp.survey.spec import RESPONSE_FORMAT, build_survey
@@ -144,12 +145,20 @@ def _validate_answer(
     except KeyError as exc:
         raise ResponseError(f"Unknown comparison: {key}") from exc
     method_id = net.comparison_methods.get(key, "pairwise")
-    method = registry.get(method_id)
+    method = api.catalog.method(method_id)
     if not isinstance(payload, (dict, list)):
         raise ResponseError(f"{key}: answer must be an object or list")
     if not _all_finite(payload):
         raise ResponseError(f"{key}: answer contains a non-finite number")
     try:
+        if isinstance(method, LocalMethod):
+            ctx = api._comparison(net, key, "survey", options)
+            result = calculate(
+                method.plugin, payload, ctx, capability_id=method.id
+            )
+            if result.status != "ready":
+                raise ValueError("answer is incomplete")
+            return
         method.validate(payload, options)
         if method_id in ("ratings", "direct", "ranking-ties") and set(payload) - set(
             options
@@ -190,7 +199,7 @@ def _validate_answer(
             strongly_prefer=api.decision.strongly_prefer,
             rating_scale=api._rating_scale_map(),
         )
-    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+    except (CalculationError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ResponseError(f"{key}: {exc}") from exc
 
 

@@ -41,7 +41,6 @@ def migrate_node_cluster_weights(decision: Decision) -> list[str]:
 
 def _migrate_network(decision: Decision, net: Network) -> list[str]:
     from smanp.judgment_import import merge_partial_vectors
-    from smanp.methods import registry
 
     node_cluster = {n.id: c.id for c in net.clusters for n in c.nodes}
     legacy: dict[str, list[str]] = {}
@@ -70,6 +69,11 @@ def _migrate_network(decision: Decision, net: Network) -> list[str]:
         new_key = net.comparison_key_clusters(cluster_id)
         dests = net.cluster_destinations(cluster_id)
 
+        # A missing plugin cannot be reconstructed from a partial legacy vector.
+        if any(":" in net.comparison_methods.get(key, "") for key in keys):
+            notes.append(f"Preserved plugin cluster weights for {cluster_name} without migration.")
+            continue
+
         # Per viewpoint: (key, method, payload, priority vector over that node's dests)
         per_vp: dict[str, list[tuple[str, str, Any, dict[str, float]]]] = {}
         for key in keys:
@@ -78,7 +82,7 @@ def _migrate_network(decision: Decision, net: Network) -> list[str]:
             options = net.node_cluster_destinations(node_id)
             for vp_id, payload in net.judgments.get(key, {}).items():
                 try:
-                    vec = registry.get(method_id).local_priority(
+                    vec = decision.catalog.method(method_id).local_priority(
                         payload,
                         options,
                         prefer=decision.prefer,

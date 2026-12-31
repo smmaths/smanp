@@ -10,9 +10,8 @@ from smanp.judgment_import import (
     extract_comparison_weights_from_supermatrix,
     pairwise_payload_from_weights,
 )
-from smanp.methods import registry
-from smanp.analysis import get as get_analysis_type
-from smanp.analysis import list_types as list_analysis_types
+from smanp.catalog import Catalog, LocalMethod
+from smanp.plugin import AnalysisContext, Comparison, Option, PriorityResult, calculate
 from smanp.model.decision import (
     COMBINE_AVERAGE_THEN_LIMIT,
     COMBINE_LIMIT_THEN_AVERAGE,
@@ -98,6 +97,10 @@ class DecisionAPI:
     """Public mutation API used by CLI, UI, and Jupyter."""
 
     review = None
+
+    @property
+    def catalog(self) -> Catalog:
+        return self.decision.catalog
 
     def require_approved(self, *, edits=None, review=None) -> None:
         snapshot = self.decision.package_snapshot
@@ -1098,7 +1101,7 @@ class DecisionAPI:
         network_id: str | None = None,
     ) -> None:
         self.require_approved()
-        registry.get(method_id)
+        self.catalog.method(method_id)
         net = self._net(network_id)
         net.comparison_methods[comparison_key] = method_id
 
@@ -1113,9 +1116,13 @@ class DecisionAPI:
         self.decision.view_point(view_point_id)
         net = self._net(network_id)
         method_id = net.comparison_methods.get(comparison_key, "pairwise")
-        method = registry.get(method_id)
+        method = self.catalog.method(method_id)
         options = self.comparison_options(network_id, comparison_key)
-        method.validate(payload, options)
+        if isinstance(method, LocalMethod):
+            ctx = self._comparison(net, comparison_key, view_point_id, options)
+            calculate(method.plugin, payload, ctx, capability_id=method.id)
+        else:
+            method.validate(payload, options)
         net.judgments.setdefault(comparison_key, {})[view_point_id] = payload
         self._touch_model()
 
@@ -1288,7 +1295,7 @@ class DecisionAPI:
                 self.decision.view_point(vp_id)
 
         self.require_approved()
-        registry.get(method_id)
+        self.catalog.method(method_id)
         filled = 0
         for key, weights in weight_map.items():
             options = self.comparison_options(network_id, key)
@@ -1324,14 +1331,57 @@ class DecisionAPI:
         self.require_approved()
         return self._local_priority(comparison_key, view_point_id, network_id)
 
+    def _comparison(self, net, key, vp, ids):
+        if key.startswith("clusters:"):
+            kind = "clusters"
+            options = tuple(Option(i, net.cluster(i).name) for i in ids)
+            cluster = net.cluster(key.split(":", 2)[2])
+            source = Option(cluster.id, cluster.name)
+        else:
+            kind = "node_cluster"
+
+            def record(i):
+                node = net.find_node(i)[1]
+                return Option(i, node.name, node.description)
+
+            options = tuple(record(i) for i in ids)
+            source = record(key[3:].split("->", 1)[0])
+        return Comparison(
+            net.id,
+            key,
+            vp or "",
+            options,
+            kind,
+            source,
+            net.is_inverted,
+            self._rating_scale_map(),
+        )
+
+    def local_analysis_context(self, key, view_point_id, network_id=None):
+        self.require_approved()
+        self.decision.view_point(view_point_id)
+        net = self._net(network_id)
+        ctx = self._comparison(net, key, view_point_id, self.comparison_options(net.id, key))
+        method = self.catalog.method(net.comparison_methods.get(key, "pairwise"))
+        payload = net.judgments.get(key, {}).get(view_point_id)
+        if isinstance(method, LocalMethod):
+            result = calculate(method.plugin, payload, ctx, capability_id=method.id)
+        else:
+            weights = self._local_priority(key, view_point_id, net.id)
+            result = PriorityResult(weights, "unanswered" if payload is None else "ready")
+        return AnalysisContext(ctx, result)
+
     def _local_priority(self, comparison_key, view_point_id, network_id):
         net = self._net(network_id)
         method_id = net.comparison_methods.get(comparison_key, "pairwise")
-        method = registry.get(method_id)
+        method = self.catalog.method(method_id)
         options = self.comparison_options(network_id, comparison_key)
         payload = None
         if view_point_id:
             payload = net.judgments.get(comparison_key, {}).get(view_point_id)
+        if isinstance(method, LocalMethod):
+            ctx = self._comparison(net, comparison_key, view_point_id, options)
+            return method.local_priority(payload, options, comparison=ctx)
         return method.local_priority(
             payload,
             options,
@@ -1561,6 +1611,7 @@ class DecisionAPI:
             self.decision.model_changed_at,
             self.decision.subnetwork_mode,
             self._source_key(),
+            self.catalog.revision,
             syn.id,
             syn.combine,
             syn.limit_method,
@@ -2177,7 +2228,7 @@ class DecisionAPI:
     # --- analyses ---
 
     def list_analysis_types(self) -> list[Any]:
-        return list_analysis_types()
+        return self.catalog.analyses()
 
     def list_analyses(self) -> list[AnalysisInstance]:
         return list(self.decision.analyses)
@@ -2191,7 +2242,7 @@ class DecisionAPI:
         options: dict[str, Any] | None = None,
     ) -> AnalysisInstance:
         self.require_approved()
-        atype = get_analysis_type(type_id)
+        atype = self.catalog.analysis(type_id)
         opts = atype.validate_options(options or atype.default_options())
         syn_id: str | None = None
         if atype.requires_synthesizer:
@@ -2221,7 +2272,7 @@ class DecisionAPI:
     ) -> AnalysisInstance:
         self.require_approved()
         item = self.decision.analysis(analysis_id)
-        atype = get_analysis_type(item.type_id)
+        atype = self.catalog.analysis(item.type_id)
         if name is not None:
             self.decision.ensure_unique_analysis_name(name, exclude_id=item.id)
             item.name = name
@@ -2247,7 +2298,7 @@ class DecisionAPI:
     def run_analysis(self, analysis_id: str) -> dict[str, Any]:
         self.require_approved()
         item = self.decision.analysis(analysis_id)
-        atype = get_analysis_type(item.type_id)
+        atype = self.catalog.analysis(item.type_id)
         if atype.requires_synthesizer and not item.synthesizer_id:
             item.synthesizer_id = self.decision.standard_synthesizer().id
         return atype.run(

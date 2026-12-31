@@ -16,7 +16,6 @@ import json
 import re
 from typing import TYPE_CHECKING, Any
 
-from smanp.methods import registry
 from smanp.model.decision import utc_now_iso
 from smanp.model.network import ALTERNATIVES_CLUSTER, Network
 
@@ -243,7 +242,7 @@ def _network_questions(api, net, inverted):
                 {"key": key, "label": comp["label"], "reason": "single option"}
             )
             continue
-        method = registry.get(comp["method"])
+        method = api.catalog.method(comp["method"])
         descriptor = method.elicitation(
             prefer=decision.prefer,
             strongly_prefer=decision.strongly_prefer,

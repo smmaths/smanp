@@ -1,6 +1,6 @@
 # Plugin architecture issue breakdown
 
-**Tracking** — [Parent issue #5](https://github.com/smmaths/smanp/issues/5). A1 through G1 are stable planning IDs. Phases A and B have linked sub-issues. C–G remain proposals.
+**Tracking** — [Parent issue #5](https://github.com/smmaths/smanp/issues/5). A1 through G1 are stable planning IDs. Phases A through C have linked sub-issues. D–G remain proposals.
 
 [Project specification](README.md) · [Delivery plan](03-delivery.md) · [Planning conventions](../../conventions.md)
 
@@ -48,12 +48,12 @@ Follow [contracts](02-contracts.md), [storage rules](01-resolution.md#storage-an
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
-| C1 | Define the public Python API | A1, A2 | Minimal prioritizer and analysis demonstrate typed inputs, settings, diagnostics and explicit calculation entry points. Show where validation and normalization occur without importing Qt. |
-| C2 | Resolve methods per decision | C1 | Preserve legacy IDs through aliases and A1 results through the shared public API. Temporary adapters must be retired by D4 and E2. Two catalogs remain independent and reject collisions. |
-| C3 | Build and load immutable source packages | A2, B3, C1 | Repeated builds yield the same digest. Review exports retain readable source. Approved versions load side by side without pip or global path changes. |
-| C4 | Manage installed and development versions | C3 | Install, list, export, disable, remove and explicitly reload linked sources. Snapshots remain stable after local edits. |
-| C5 | Embed and resolve locked versions | C2, C4 | Test [official references and update messages](01-resolution.md#official-releases), independent embedding, promotion, inactive references and redistribution exceptions in the new schema. Missing and conflicting versions never trigger substitution. |
-| C6 | Preserve unavailable data and saved priorities | C5 | Save As retains opaque data. Only matching, validated saved values work after opt-in. Changes invalidate caches and results show provenance. |
+| C1 [#12](https://github.com/smmaths/smanp/issues/12) | Define the public Python API | A1, A2 | Minimal prioritizer and analysis demonstrate typed inputs, settings, diagnostics and explicit calculation entry points. Show where validation and normalization occur without importing Qt. |
+| C2 [#13](https://github.com/smmaths/smanp/issues/13) | Resolve methods per decision | C1 | Preserve legacy IDs through aliases and A1 results through the shared public API. Temporary adapters must be retired by D4 and E2. Two catalogs remain independent and reject collisions. |
+| C3 [#14](https://github.com/smmaths/smanp/issues/14) | Build and load immutable source packages | A2, B3, C1 | Repeated builds yield the same digest. Review exports retain readable source. Approved versions load side by side without pip or global path changes. |
+| C4 [#15](https://github.com/smmaths/smanp/issues/15) | Manage installed and development versions | C3 | Install, list, export, disable, remove and explicitly reload linked sources. Snapshots remain stable after local edits. |
+| C5 [#16](https://github.com/smmaths/smanp/issues/16) | Embed and resolve locked versions | C2, C4 | Test [official references and update messages](01-resolution.md#official-releases), independent embedding, promotion, inactive references and redistribution exceptions in the new schema. Missing and conflicting versions never trigger substitution. |
+| C6 [#17](https://github.com/smmaths/smanp/issues/17) | Preserve unavailable data and saved priorities | C5 | Save As retains opaque data. Only matching, validated saved values work after opt-in. Changes invalidate caches and results show provenance. |
 
 ## D. First complete prioritizer
 

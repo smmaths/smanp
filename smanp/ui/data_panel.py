@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
 )
 
 from smanp.library import DecisionAPI
-from smanp.methods import registry
 from smanp.ui.comparison_editors import (
     DirectEditor,
     PairwiseEditor,
@@ -366,7 +365,7 @@ class DataPanel(QWidget):
         net = self.api.decision.network(self.network_id)
         method_id = net.comparison_methods.get(key, "pairwise")
         try:
-            method = registry.get(method_id)
+            method = self.api.catalog.method(method_id)
         except KeyError:
             self.editor_title.setText(label)
             self.editor_hint.setText(f"Unavailable prioritizer · {method_id}")
@@ -420,7 +419,7 @@ class DataPanel(QWidget):
         menu = QMenu(self)
         net = self.api.decision.network(self.network_id)
         current = net.comparison_methods.get(self.comparison_key, "pairwise")
-        for method in registry.list_methods():
+        for method in self.api.catalog.methods():
             act = menu.addAction(method.label)
             act.setData(method.id)
             act.setCheckable(True)

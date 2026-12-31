@@ -10,7 +10,6 @@ from pathlib import Path
 from smanp.branding import PRODUCT_NAME, PRODUCT_TAGLINE
 from smanp.ipc.client import WindowUnreachable, call_open_window, find_open_window
 from smanp.library import DecisionAPI
-from smanp.methods import registry
 from smanp.reports.cli_path import remember_running_binary
 
 
@@ -383,8 +382,9 @@ def cmd_add_attachment(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_methods(_: argparse.Namespace) -> int:
-    _print([{"id": m.id, "label": m.label} for m in registry.list_methods()])
+def cmd_methods(args: argparse.Namespace) -> int:
+    api = _api(args.path) if args.path else DecisionAPI()
+    _print([{"id": m.id, "label": m.label} for m in api.catalog.methods()])
     return 0
 
 
@@ -394,8 +394,8 @@ def cmd_list_synthesizers(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_list_analysis_types(_: argparse.Namespace) -> int:
-    from smanp.analysis import list_types
+def cmd_list_analysis_types(args: argparse.Namespace) -> int:
+    api = _api(args.path) if args.path else DecisionAPI()
 
     _print(
         [
@@ -405,7 +405,7 @@ def cmd_list_analysis_types(_: argparse.Namespace) -> int:
                 "description": t.description,
                 "requires_synthesizer": t.requires_synthesizer,
             }
-            for t in list_types()
+            for t in api.list_analysis_types()
         ]
     )
     return 0
@@ -1110,6 +1110,7 @@ def build_parser() -> argparse.ArgumentParser:
     ir.set_defaults(func=cmd_import_responses)
 
     methods = sub.add_parser("methods")
+    methods.add_argument("path", nargs="?")
     methods.set_defaults(func=cmd_methods)
 
     ls = sub.add_parser("list-synthesizers")
@@ -1220,6 +1221,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_.set_defaults(func=cmd_compare_synthesizers)
 
     lat = sub.add_parser("list-analysis-types")
+    lat.add_argument("path", nargs="?")
     lat.set_defaults(func=cmd_list_analysis_types)
 
     la = sub.add_parser("list-analyses")
