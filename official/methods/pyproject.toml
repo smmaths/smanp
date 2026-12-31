@@ -1,0 +1,26 @@
+[project]
+name = "smmaths-methods"
+version = "1.0.0"
+description = "First-party SMAnp prioritizers"
+authors = [{ name = "Saint Martin Mathematics" }]
+
+[project.entry-points."smanp.prioritizers"]
+pairwise = "methods.pairwise:Pairwise"
+simplified = "methods.simplified:Simplified"
+direct = "methods.direct:Direct"
+ratings = "methods.ratings:Ratings"
+ranking = "methods.ranking:Ranking"
+ranking_ties = "methods.ranking_ties:RankingTies"
+
+[tool.smanp]
+id = "smmaths.methods"
+name = "SMAnp methods"
+api = "1.0"
+
+[tool.smanp.data_versions]
+"prioritizer:pairwise" = 1
+"prioritizer:simplified" = 1
+"prioritizer:direct" = 1
+"prioritizer:ratings" = 1
+"prioritizer:ranking" = 1
+"prioritizer:ranking_ties" = 1
