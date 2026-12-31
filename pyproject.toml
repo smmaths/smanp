@@ -39,6 +39,7 @@ where = ["."]
 include = ["smanp*"]
 
 [tool.setuptools.package-data]
+"smanp.plugin" = ["py.typed"]
 smanp = [
   "resources/*.png",
   "resources/report_templates/*",
