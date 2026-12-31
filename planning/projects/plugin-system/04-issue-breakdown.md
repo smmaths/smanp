@@ -33,7 +33,7 @@ See the [A1 regression baseline and execution inventory](A1-baseline.md) and [A2
 
 ## B. Approval before execution
 
-Follow the [open protocol](01-resolution.md#open-protocol). This applies to existing model code as well as new plugins.
+Follow the [open protocol](01-resolution.md#open-protocol) and [B1 inspection contract](B1-inspection.md). This applies to existing model code as well as new plugins.
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|

@@ -1,3 +1,11 @@
+from smanp.storage.archive import InspectionError
+from smanp.storage.inspection import inspect_artifact, inspect_package
 from smanp.storage.package import load_package, save_package
 
-__all__ = ["load_package", "save_package"]
+__all__ = [
+    "InspectionError",
+    "inspect_artifact",
+    "inspect_package",
+    "load_package",
+    "save_package",
+]

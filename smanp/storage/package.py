@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 from smanp.model.decision import Decision
+from smanp.storage.inspection import inspect_package
 
 # 2: cluster comparisons are keyed by source cluster (was: source node).
 SCHEMA_VERSION = 2
@@ -53,6 +54,8 @@ def save_package(decision: Decision, path: str | Path) -> None:
             for att in decision.attachments:
                 inner = f"attachments/{att.id}/{att.original_filename}"
                 zf.writestr(inner, decision.attachment_bytes[att.id])
+        # Never replace an existing file with a package outside our read limits.
+        inspect_package(tmp_path)
         os.replace(tmp_path, path)
     finally:
         if tmp_path.exists():
@@ -60,27 +63,18 @@ def save_package(decision: Decision, path: str | Path) -> None:
 
 
 def load_package(path: str | Path) -> Decision:
-    path = Path(path)
-    with zipfile.ZipFile(path, "r") as zf:
-        names = set(zf.namelist())
-        if MODEL_JSON not in names:
-            raise ValueError("Package missing model.json")
-        data = json.loads(zf.read(MODEL_JSON).decode("utf-8"))
-        if int(data.get("version", 0)) not in READABLE_VERSIONS:
-            raise ValueError(f"Unsupported package version: {data.get('version')}")
-        decision = Decision.from_dict(data)
+    snapshot = inspect_package(path)
+    data = snapshot.model
+    if data["version"] not in READABLE_VERSIONS:
+        raise ValueError(f"Unsupported package version: {data['version']}. Update SMAnp.")
+    if snapshot.plugins or "plugins/saved-priorities.json" in snapshot.files:
+        raise ValueError("Plugin decisions require a newer SMAnp release")
+    decision = Decision.from_dict(data)
+    for doc in decision.documents:
+        member = f"documents/{doc.id}.md"
+        decision.document_bodies[doc.id] = snapshot.files[member].decode("utf-8")
 
-        for doc in decision.documents:
-            member = f"documents/{doc.id}.md"
-            if member not in names:
-                raise ValueError(f"Listed document missing from package: {doc.id}")
-            decision.document_bodies[doc.id] = zf.read(member).decode("utf-8")
-
-        for att in decision.attachments:
-            member = f"attachments/{att.id}/{att.original_filename}"
-            if member not in names:
-                raise ValueError(f"Listed attachment missing from package: {att.id}")
-            decision.attachment_bytes[att.id] = zf.read(member)
-
-        # Ignore unlisted files inside the zip
+    for att in decision.attachments:
+        member = f"attachments/{att.id}/{att.original_filename}"
+        decision.attachment_bytes[att.id] = snapshot.files[member]
     return decision
