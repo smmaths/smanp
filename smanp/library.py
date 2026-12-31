@@ -141,9 +141,11 @@ class DecisionAPI:
             self.decision.subnetwork_mode = subnetwork_mode
         return self.decision
 
-    def open(self, path: str | Path) -> Decision:
+    def open(self, path: str | Path, *, review_package=None) -> Decision:
         target = Path(path)
-        self.decision = load_package(target, approvals=self.approvals, review=self.review)
+        self.decision = load_package(
+            target, approvals=self.approvals, review=self.review, review_package=review_package
+        )
         self._session.clear()
         self.path = target
         return self.decision

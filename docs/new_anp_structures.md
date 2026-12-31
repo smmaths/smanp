@@ -70,7 +70,7 @@ Is used and changes the limit matrix calculation from the standard limit matrix 
 
 ## Reviewing decision code
 
-Opening a model may run Python during the first calculation. In the desktop review prompt, choose **Show Details** to inspect pending source, locations and digests. Use **Approve all** only if you trust everything listed. Code can access files and services with your account permissions. **Cancel** keeps the previous decision or code revision active.
+Opening a model may run Python during the first calculation. To inspect a saved file first, [export it for static review](plugin-review.md). In the desktop review prompt, choose **Show Details** to inspect pending source, locations and digests. Use **Approve all** only if you trust everything listed. Code can access files and services with your account permissions. **Cancel** keeps the previous decision or code revision active.
 
 Approval is local to your account and the decision path. Moving a model, saving a copy or changing source can prompt another review. Unsaved models use temporary approvals. For an official plugin missing from your installation, update SMAnp to a release that includes the required version. Saved results cannot replace that release.
 

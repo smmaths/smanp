@@ -814,12 +814,41 @@ def cmd_compare_synthesizers(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_plugin(args: argparse.Namespace) -> int:
+    from smanp.storage.review import PRIVACY, export_review, trust_digest
+
+    try:
+        if args.action == "review":
+            folder = export_review(args.model, args.out)
+            print(PRIVACY, file=sys.stderr)
+            _print({"folder": str(folder), "prompt": str(folder / "REVIEW.txt")})
+        else:
+            trust_digest(args.model, args.digest)
+            _print({"model": args.model, "approved": args.digest})
+    except GateError:
+        raise
+    except (ValueError, OSError) as exc:
+        raise GateError("plugin_" + args.action + "_failed", str(exc), model=args.model) from exc
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="smanp",
         description=f"{PRODUCT_NAME} — {PRODUCT_TAGLINE} CLI",
     )
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    plugin = sub.add_parser("plugin", help="Review code or grant decision-specific trust")
+    actions = plugin.add_subparsers(dest="action", required=True)
+    review = actions.add_parser("review", help="Export private model data and source without running it")
+    review.add_argument("model")
+    review.add_argument("--out", required=True, help="New local review directory")
+    review.set_defaults(func=cmd_plugin)
+    trust = actions.add_parser("trust", help="Approve one exact digest only on explicit user direction after review")
+    trust.add_argument("digest")
+    trust.add_argument("--model", required=True)
+    trust.set_defaults(func=cmd_plugin)
 
     init = sub.add_parser("init", help="Create a new .smanp package")
     init.add_argument("path")

@@ -179,6 +179,8 @@ class MainWindow(QMainWindow):
         act_open = QAction("Open…", self)
         act_open.triggered.connect(self._open)
         file_menu.addAction(act_open)
+        export_review = file_menu.addAction("Review Decision Code with an AI Agent…")
+        export_review.triggered.connect(self._review_file)
 
         self.recents_menu = file_menu.addMenu("Open &Recent")
         self.recents_menu.setToolTipsVisible(True)
@@ -696,6 +698,15 @@ class MainWindow(QMainWindow):
             return
         self._open_path(path, confirm=False)
 
+    def _review_file(self) -> None:
+        from smanp.ui.approval import export_dialog
+
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Select saved decision for review", "", "SMAnp (*.smanp)"
+        )
+        if path:
+            export_dialog(self, Path(path), self.api.approvals)
+
     def _import_sdmod(self) -> None:
         if not self._confirm_discard():
             return
@@ -740,8 +751,16 @@ class MainWindow(QMainWindow):
             return
         if confirm and not self._confirm_discard():
             return
+        from smanp.ui.approval import export_dialog, review_code
+
+        def review_package(items, snapshot):
+            return review_code(
+                self, items,
+                export=lambda: export_dialog(self, target, self.api.approvals, snapshot),
+            )
+
         try:
-            self.api.open(target)
+            self.api.open(target, review_package=review_package)
         except GateError as exc:
             if exc.payload["code"] != "approval_cancelled":
                 QMessageBox.critical(self, "Open failed", str(exc))

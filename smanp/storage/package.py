@@ -68,12 +68,15 @@ def save_package(decision: Decision, path: str | Path) -> None:
             tmp_path.unlink(missing_ok=True)
 
 
-def load_package(path: str | Path, *, approvals=None, review=None) -> Decision:
+def load_package(
+    path: str | Path, *, approvals=None, review=None, review_package=None
+) -> Decision:
     store = approvals or ApprovalStore()
     snapshot = inspect_package(path, catalog=store.catalog)
 
     def confirm(items):
-        if review(items) is not True:
+        approved = review_package(items, snapshot) if review_package else review(items)
+        if approved is not True:
             return False
         if inspect_package(path, catalog=store.catalog).files != snapshot.files:
             raise GateError(
@@ -83,7 +86,11 @@ def load_package(path: str | Path, *, approvals=None, review=None) -> Decision:
         return True
 
     enforce(
-        store, path, snapshot.code, snapshot.plugins, review=confirm if review else None
+        store,
+        path,
+        snapshot.code,
+        snapshot.plugins,
+        review=confirm if review or review_package else None,
     )
     data = snapshot.model
     if data["version"] not in READABLE_VERSIONS:

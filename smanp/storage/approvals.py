@@ -55,10 +55,17 @@ def _verify(item: Subject) -> str:
 class ApprovalStore:
     """Read committed state afresh on each check, including across processes."""
 
-    def __init__(self, path: Path | None = None, *, catalog: Catalog | None = None):
+    def __init__(
+        self,
+        path: Path | None = None,
+        *,
+        catalog: Catalog | None = None,
+        distribution_sources: dict[tuple[str, str], Path] | None = None,
+    ):
         self.path = path if path is not None else approval_path()
         # Supplied by the host distribution only, never the decision's lock.
         self._catalog = dict(catalog or {})
+        self.distribution_sources = dict(distribution_sources or {})
 
     @contextmanager
     def _connection(self):
