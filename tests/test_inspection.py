@@ -101,7 +101,7 @@ def test_static_inventory_never_constructs_or_executes(tmp_path, monkeypatch):
     assert plugin.uses == (("prioritizer:score", "unused", "clusters:unused:n"),)
     assert plugin.artifact.sources == ("awesome/__init__.py", "awesome/method.py")
     assert plugin.artifact.browser_modules == ("awesome/survey.js",)
-    with pytest.raises(ValueError, match="Plugin decisions"):
+    with pytest.raises(PermissionError, match="unapproved"):
         load_package(path)
     assert not marker.exists()
 

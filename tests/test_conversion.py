@@ -330,3 +330,6 @@ def test_output_integrity_and_synthesizer_lifecycle(tmp_path):
     root.output.combiners.clear()
     with pytest.raises(ValueError, match="missing synthesizer output"):
         api.synthesize()
+
+
+pytestmark = pytest.mark.usefixtures("review_example_code")

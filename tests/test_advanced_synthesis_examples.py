@@ -446,3 +446,6 @@ def test_15_district_reuse_hub_viewpoints() -> None:
     without.set_node_interpreter(_node(without, "Recovery").id, "x")
     without_scores = without.synthesize(_syn(without, "OperationsOnly").id)["scores"]
     assert lead_ratio(with_scores) > lead_ratio(without_scores)
+
+
+pytestmark = pytest.mark.usefixtures("review_example_code")

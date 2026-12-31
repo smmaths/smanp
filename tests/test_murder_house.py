@@ -74,3 +74,6 @@ def test_s3b_gated_goal_soft_veto() -> None:
     assert result["scores"]["MurderHouse"] < 0.05
     assert result["ranks"][-1]["name"] == "MurderHouse"
     assert _other_order(result["scores"]) == _other_order(baseline["scores"])
+
+
+pytestmark = pytest.mark.usefixtures("review_example_code")

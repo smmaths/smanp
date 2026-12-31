@@ -7,6 +7,8 @@ import zipfile
 from pathlib import Path
 
 from smanp.model.decision import Decision
+from smanp.storage.approvals import ApprovalStore
+from smanp.storage.gate import GateError, enforce
 from smanp.storage.inspection import inspect_package
 
 # 2: cluster comparisons are keyed by source cluster (was: source node).
@@ -18,6 +20,10 @@ MODEL_JSON = "model.json"
 
 
 def save_package(decision: Decision, path: str | Path) -> None:
+    if decision.package_snapshot is not None:
+        raise ValueError(
+            "Saving plugin models requires plugin package writing support."
+        )
     path = Path(path)
     if path.suffix != ".smanp":
         path = path.with_suffix(".smanp")
@@ -62,14 +68,31 @@ def save_package(decision: Decision, path: str | Path) -> None:
             tmp_path.unlink(missing_ok=True)
 
 
-def load_package(path: str | Path) -> Decision:
-    snapshot = inspect_package(path)
+def load_package(path: str | Path, *, approvals=None, review=None) -> Decision:
+    store = approvals or ApprovalStore()
+    snapshot = inspect_package(path, catalog=store.catalog)
+
+    def confirm(items):
+        if review(items) is not True:
+            return False
+        if inspect_package(path, catalog=store.catalog).files != snapshot.files:
+            raise GateError(
+                "decision_changed",
+                "The package changed during review. Reopen it to review the new contents.",
+            )
+        return True
+
+    enforce(
+        store, path, snapshot.code, snapshot.plugins, review=confirm if review else None
+    )
     data = snapshot.model
     if data["version"] not in READABLE_VERSIONS:
-        raise ValueError(f"Unsupported package version: {data['version']}. Update SMAnp.")
+        raise ValueError(
+            f"Unsupported package version: {data['version']}. Update SMAnp."
+        )
+    decision = Decision._from_inspected_dict(data)
     if snapshot.plugins or "plugins/saved-priorities.json" in snapshot.files:
-        raise ValueError("Plugin decisions require a newer SMAnp release")
-    decision = Decision.from_dict(data)
+        decision.package_snapshot = snapshot
     for doc in decision.documents:
         member = f"documents/{doc.id}.md"
         decision.document_bodies[doc.id] = snapshot.files[member].decode("utf-8")

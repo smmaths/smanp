@@ -18,7 +18,7 @@ for plugin in snapshot.plugins:
 
 The inventory covers helper code, network and node interpreters, and combiner expressions even when the network or combiner is inactive. Each block digest is SHA-256 over the UTF-8 role, one NUL byte and exact UTF-8 source. A location is empty for decision helpers, a network ID for network code or a network and node ID for node code.
 
-[load_package](../../../smanp/storage/package.py) uses the inspected snapshot before calling Decision.from_dict. It still opens supported legacy files with model code. **Inspection alone does not enforce approval.** B2 and B3 own those checks. Plugin-bearing decisions are refused by the current loader to prevent loss on save. C5 owns actual plugin persistence and the new schema number. Saving validates the temporary archive before replacing the existing file.
+[load_package](../../../smanp/storage/package.py) uses the inspected snapshot and [B3 approval checks](B3-enforcement.md) before constructing the decision. Plugin-bearing packages cannot be saved until C5 supplies lossless persistence and the new schema. Saving validates the temporary archive before replacing the existing file.
 
 ## Metadata contract for subsequent work
 
@@ -26,7 +26,7 @@ The [fixtures](../../../tests/test_inspection.py) show the provisional format. C
 
 - model.json may include a plugins array. Each lock has id, version, api, digest and data_versions. Qualified references such as acme.awesome:score require a matching lock and a declared prioritizer:score or analysis:score data version. Usage records include comparison keys and network IDs or analysis IDs. Legacy bare IDs stay unchanged.
 - Source defaults to independent. An embedded value names an exact plugins/*.smanpplugin member. A declared but absent artifact, altered digest or inconsistent manifest raises InspectionError. Official locks use source = official, may give min_smanp and cannot embed code.
-- Supply trusted catalog and installed mappings keyed by (package ID, version) with digest strings. Neither mapping comes from the model. Results distinguish official, installed, embedded, conflict, missing_official and missing_independent. The inspector gives no approvals. B3 should use missing_official for update guidance. B4 can read the manifest, sources and browser_modules from each available artifact.
+- Supply trusted catalog and installed mappings keyed by (package ID, version) with digest strings. Neither mapping comes from the model. Results distinguish official, installed, embedded, conflict, missing_official and missing_independent. The inspector gives no approvals. B3 checks official requirements for update guidance. B4 can read the manifest, sources and browser_modules from each available artifact.
 - manifest.json repeats id, version, api and data_versions and maps each capability in entry_points to a module:class. The digest stays outside the manifest. The canonical digest starts with the bytes of smanp-artifact-v1 and a NUL. In sorted path order, append each UTF-8 path and each uncompressed file body, each prefixed with its own eight-byte unsigned big-endian length. Include all files and exclude directory entries and ZIP metadata. Store as sha256: followed by lowercase hex.
 
 ## Limits and follow-up

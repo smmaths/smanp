@@ -344,6 +344,14 @@ class DataPanel(QWidget):
         self.comparison_key = key
         self.crumb.setText(label if key else "Select a comparison path.")
         self._clear_editor()
+        try:
+            self.api.require_approved()
+        except PermissionError as exc:
+            self.comparison_key = None
+            self.editor_hint.setText(str(exc))
+            self.method_pill.setVisible(False)
+            self.priority_bars.set_priorities([])
+            return
 
         if not key:
             self.editor_title.setText("Judgments")
@@ -357,7 +365,14 @@ class DataPanel(QWidget):
 
         net = self.api.decision.network(self.network_id)
         method_id = net.comparison_methods.get(key, "pairwise")
-        method = registry.get(method_id)
+        try:
+            method = registry.get(method_id)
+        except KeyError:
+            self.editor_title.setText(label)
+            self.editor_hint.setText(f"Unavailable prioritizer · {method_id}")
+            self.method_pill.setVisible(False)
+            self.priority_bars.set_priorities([])
+            return
         self.editor_title.setText(label)
         self.editor_hint.setText("Enter judgments for this comparison. Click the pill to change method.")
         self.method_pill.setText(f"{method.label} ▾")

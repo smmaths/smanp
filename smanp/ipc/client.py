@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from smanp.storage.gate import GateError
+
 import json
 import socket
 from typing import Any
@@ -61,6 +63,8 @@ def call_open_window(path: str, request: dict[str, Any], *, timeout: float = 60.
         raise WindowUnreachable(_OPEN_MSG) from exc
     if not response.get("ok"):
         err = response.get("error") or "IPC request failed"
+        if isinstance(err, dict):
+            raise GateError(**err)
         raise RuntimeError(str(err))
     result = response.get("result")
     if not isinstance(result, dict):

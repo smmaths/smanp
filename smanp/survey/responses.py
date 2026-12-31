@@ -220,6 +220,7 @@ def import_response(
     exists: ``error`` (default), ``rename`` (append " (2)"), or ``replace``
     (clear that viewpoint's judgments, then import).
     """
+    api.require_approved()
     if on_conflict not in CONFLICT_MODES:
         raise ValueError(f"on_conflict must be one of {CONFLICT_MODES}")
     response = check_response_shape(response)

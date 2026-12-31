@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from smanp.storage.gate import GateError
+
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -83,7 +85,10 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self._prefs = AppPreferences()
+        from smanp.ui.approval import review_code
+
         self.api = DecisionAPI()
+        self.api.review = lambda items: review_code(self, items)
         self._new_decision()
         self._dirty = False
         self._ipc = IpcBridge(self, self.api)
@@ -737,6 +742,10 @@ class MainWindow(QMainWindow):
             return
         try:
             self.api.open(target)
+        except GateError as exc:
+            if exc.payload["code"] != "approval_cancelled":
+                QMessageBox.critical(self, "Open failed", str(exc))
+            return
         except Exception as exc:
             QMessageBox.critical(self, "Open failed", str(exc))
             return
@@ -748,7 +757,11 @@ class MainWindow(QMainWindow):
         if self.api.path is None:
             self._save_as()
             return
-        self.api.save()
+        try:
+            self.api.save()
+        except (ValueError, PermissionError) as exc:
+            QMessageBox.warning(self, "Save failed", str(exc))
+            return
         self._remember_path(self.api.path)
         self._set_dirty(False)
         self._ipc.sync_path(str(self.api.path))
@@ -760,7 +773,11 @@ class MainWindow(QMainWindow):
         )
         if not path:
             return
-        self.api.save(path)
+        try:
+            self.api.save(path)
+        except (ValueError, PermissionError) as exc:
+            QMessageBox.warning(self, "Save failed", str(exc))
+            return
         self._remember_path(path)
         self._set_dirty(False)
         self._ipc.sync_path(str(self.api.path) if self.api.path else None)

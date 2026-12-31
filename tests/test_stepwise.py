@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+import pytest
 from smanp.library import DecisionAPI
 from smanp.model.network import COMBINER_MULTIPLICATIVE
 from smanp.synthesis.stepwise import (
@@ -127,6 +128,7 @@ def test_hierarchy_baseline_murder_ranks_high() -> None:
     assert result["ranks"][0]["name"] == "Good"
 
 
+@pytest.mark.usefixtures("review_example_code")
 def test_network_veto_interpreter() -> None:
     api = _simple_hierarchy_api()
     code = """
@@ -144,6 +146,7 @@ def interpret(x):
     assert result["scores"]["Good"] > 0.9
 
 
+@pytest.mark.usefixtures("review_example_code")
 def test_safety_cutoff_negative_control() -> None:
     api = _simple_hierarchy_api()
     baseline = api.synthesize()["scores"]["Murder"]
@@ -209,6 +212,7 @@ def test_migration_legacy_network_inverted() -> None:
     assert host.is_inverted is True
 
 
+@pytest.mark.usefixtures("review_example_code")
 def test_use_structures_false_ignores_interpreter() -> None:
     api = _simple_hierarchy_api()
     code = """

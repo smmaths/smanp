@@ -303,6 +303,7 @@ def test_v2_child_feeds_connection_priorities() -> None:
     assert result["scores"]["Hybrid"] > result["scores"]["Electric"]
 
 
+@pytest.mark.usefixtures("review_example_code")
 def test_node_inverted_api_round_trip(tmp_path) -> None:
     from pathlib import Path
 

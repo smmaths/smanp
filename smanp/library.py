@@ -57,7 +57,7 @@ from smanp.model.network import (
     Node,
 )
 from smanp.storage import ApprovalStore, load_package, save_package
-from smanp.storage.inspection import code_digest
+from smanp.storage.gate import blocks, enforce
 from smanp.synthesis import compare_synthesizers, run_synthesizer
 from smanp.synthesis.formula import FormulaError, combine_subnet_scores
 from smanp.synthesis.engine import (
@@ -97,7 +97,18 @@ class PreparedSynthesisSession:
 class DecisionAPI:
     """Public mutation API used by CLI, UI, and Jupyter."""
 
+    review = None
+
+    def require_approved(self, *, edits=None, review=None) -> None:
+        snapshot = self.decision.package_snapshot
+        enforce(
+            self.approvals, self.path, blocks(self.decision, edits),
+            snapshot.plugins if snapshot else (), review=review,
+            session=self._session if self.path is None else None,
+        )
+
     def __init__(self, decision: Decision | None = None) -> None:
+        self._session: set[str] = set()
         self.approvals = ApprovalStore()
         self.decision = decision or Decision.new()
         self.path: Path | None = None
@@ -117,6 +128,7 @@ class DecisionAPI:
         Optional ``prefer`` / ``strongly_prefer`` / ``subnetwork_mode`` override the
         library hardcodes (used by the UI for app Configuration defaults).
         """
+        self._session.clear()
         self.decision = Decision.new(name)
         self.path = None
         if prefer is not None:
@@ -131,7 +143,8 @@ class DecisionAPI:
 
     def open(self, path: str | Path) -> Decision:
         target = Path(path)
-        self.decision = load_package(target)
+        self.decision = load_package(target, approvals=self.approvals, review=self.review)
+        self._session.clear()
         self.path = target
         return self.decision
 
@@ -144,6 +157,9 @@ class DecisionAPI:
         from smanp.sdmod_import import import_sdmod_file
 
         result = import_sdmod_file(path)
+        grants = set()
+        enforce(self.approvals, None, blocks(result.decision), review=self.review, session=grants)
+        self._session = grants
         self.decision = result.decision
         self.path = None
         return list(result.warnings)
@@ -154,6 +170,11 @@ class DecisionAPI:
             raise ValueError("No path to save")
         if target.suffix != ".smanp":
             target = target.with_suffix(".smanp")
+        if self.decision.package_snapshot is not None:
+            raise ValueError("Saving plugin models requires plugin package writing support.")
+        self.require_approved(review=self.review)
+        if target != self.path and self.review is not None:
+            enforce(self.approvals, target, blocks(self.decision), review=self.review)
         save_package(self.decision, target)
         self.path = target
         return target
@@ -899,6 +920,7 @@ class DecisionAPI:
     ) -> Node:
         net = self._net(network_id)
         _, node = net.find_node(node_id)
+        self.require_approved(edits={("node interpreter", (net.id, node.id)): str(interpreter or "")}, review=self.review)
         node.interpreter = str(interpreter or "")
         self._touch_model()
         return node
@@ -909,6 +931,7 @@ class DecisionAPI:
         kind: str,
         *,
         expr: str = "",
+        interpreter: str | None = None,
         binding: str | None = None,
         invert_mode: str | None = None,
         network_id: str | None = None,
@@ -921,6 +944,12 @@ class DecisionAPI:
             raise ValueError(f"Unknown formula invert mode: {invert_mode}")
         net = self._net(network_id)
         _, node = net.find_node(node_id)
+        edits = {("combiner", (net.id, node.id)): str(expr or "")}
+        if interpreter is not None:
+            edits[("node interpreter", (net.id, node.id))] = interpreter
+        self.require_approved(edits=edits, review=self.review)
+        if interpreter is not None:
+            node.interpreter = interpreter
         node.combiner = kind
         node.combiner_expr = str(expr or "")
         node.formula_binding = binding
@@ -935,11 +964,13 @@ class DecisionAPI:
         network_id: str | None = None,
     ) -> Network:
         net = self._net(network_id)
+        self.require_approved(edits={("network interpreter", (net.id,)): str(interpreter or "")}, review=self.review)
         net.interpreter = str(interpreter or "")
         self._touch_model()
         return net
 
     def set_helper_code(self, code: str) -> None:
+        self.require_approved(edits={("helper", ()): str(code or "")}, review=self.review)
         self.decision.helper_code = str(code or "")
         self._touch_model()
 
@@ -1064,6 +1095,7 @@ class DecisionAPI:
         method_id: str,
         network_id: str | None = None,
     ) -> None:
+        self.require_approved()
         registry.get(method_id)
         net = self._net(network_id)
         net.comparison_methods[comparison_key] = method_id
@@ -1075,6 +1107,7 @@ class DecisionAPI:
         payload: Any,
         network_id: str | None = None,
     ) -> None:
+        self.require_approved()
         self.decision.view_point(view_point_id)
         net = self._net(network_id)
         method_id = net.comparison_methods.get(comparison_key, "pairwise")
@@ -1252,6 +1285,7 @@ class DecisionAPI:
             for vp_id in vps:
                 self.decision.view_point(vp_id)
 
+        self.require_approved()
         registry.get(method_id)
         filled = 0
         for key, weights in weight_map.items():
@@ -1285,6 +1319,10 @@ class DecisionAPI:
         view_point_id: str | None = None,
         network_id: str | None = None,
     ) -> dict[str, float]:
+        self.require_approved()
+        return self._local_priority(comparison_key, view_point_id, network_id)
+
+    def _local_priority(self, comparison_key, view_point_id, network_id):
         net = self._net(network_id)
         method_id = net.comparison_methods.get(comparison_key, "pairwise")
         method = registry.get(method_id)
@@ -1511,22 +1549,9 @@ class DecisionAPI:
             session=session,
         )
 
-    def _source_key(self) -> tuple[tuple[str, str, str], ...]:
+    def _source_key(self) -> tuple[tuple[str, tuple[str, ...], str], ...]:
         """Track live code, including changes within a single model-clock tick."""
-        sources = []
-
-        def record(network_id: str, node_id: str, role: str, text: str) -> None:
-            if text.strip():
-                sources.append((network_id, node_id, code_digest(role, text)))
-
-        record("", "", "helper", self.decision.helper_code)
-        for net in self.decision.networks.values():
-            record(net.id, "", "network interpreter", net.interpreter)
-            for cluster in net.clusters:
-                for node in cluster.nodes:
-                    record(net.id, node.id, "node interpreter", node.interpreter)
-                    record(net.id, node.id, "combiner", node.combiner_expr)
-        return tuple(sources)
+        return tuple((item.role, item.location, item.digest) for item in blocks(self.decision))
 
     def _prepared_session_key(self, syn: Synthesizer, vp_ids: list[str]) -> tuple[Any, ...]:
         vps = resolve_view_point_ids(syn, vp_ids)
@@ -1863,9 +1888,7 @@ class DecisionAPI:
         session: PreparedSynthesisSession | None = None,
     ) -> dict[str, Any]:
         self.decision.subnetwork_tree()
-        self.approvals.check_revocations(
-            self.path, {digest for _, _, digest in self._source_key()}
-        )
+        self.require_approved()
         vp_ids = [vp.id for vp in self.decision.view_points]
         session = self._ensure_session(syn, vp_ids, session)
         hosts = self.v1_hosts_in_network(self.decision.root.id)
@@ -1922,7 +1945,7 @@ class DecisionAPI:
                 )
                 if fed is not None:
                     return fed
-            return self.local_priority(comparison_key, view_point_id, network_id=network_id)
+            return self._local_priority(comparison_key, view_point_id, network_id)
 
         return _local
 
@@ -2165,6 +2188,7 @@ class DecisionAPI:
         synthesizer_id: str | None = None,
         options: dict[str, Any] | None = None,
     ) -> AnalysisInstance:
+        self.require_approved()
         atype = get_analysis_type(type_id)
         opts = atype.validate_options(options or atype.default_options())
         syn_id: str | None = None
@@ -2193,6 +2217,7 @@ class DecisionAPI:
         options: dict[str, Any] | None = None,
         clear_synthesizer: bool = False,
     ) -> AnalysisInstance:
+        self.require_approved()
         item = self.decision.analysis(analysis_id)
         atype = get_analysis_type(item.type_id)
         if name is not None:
@@ -2218,6 +2243,7 @@ class DecisionAPI:
         self._touch_model()
 
     def run_analysis(self, analysis_id: str) -> dict[str, Any]:
+        self.require_approved()
         item = self.decision.analysis(analysis_id)
         atype = get_analysis_type(item.type_id)
         if atype.requires_synthesizer and not item.synthesizer_id:

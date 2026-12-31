@@ -165,6 +165,7 @@ def structure_fingerprint(api: DecisionAPI, network_id: str | None = None) -> st
 def build_survey(
     api: DecisionAPI, *, title=None, intro=None, network_id=None
 ) -> dict[str, Any]:
+    api.require_approved()
     scope, multi = survey_scope(api, network_id)
     name = api.decision.name
     model = {

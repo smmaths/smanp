@@ -543,7 +543,10 @@ def convert(source: DecisionAPI, mode: str) -> Conversion:
 
     if mode not in ("v1", "v2") or mode == source.decision.subnetwork_mode:
         raise ValueError("Choose the other subnetwork mode.")
+    source.require_approved()
     api = DecisionAPI(deepcopy(source.decision))
+    api.review = source.review
+    api.approvals = source.approvals
     d = api.decision
     native_reverse = mode == "v1" and not d.root.output and bool(d.v2_subnetworks)
     original_alts = list(
@@ -578,5 +581,6 @@ def convert(source: DecisionAPI, mode: str) -> Conversion:
             new.attachment_ids = list(
                 dict.fromkeys(new.attachment_ids + old.attachment_ids)
             )
+    api.require_approved(review=api.review)
     api._touch_model()
     return Conversion(api, report)

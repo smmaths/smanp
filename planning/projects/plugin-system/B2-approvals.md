@@ -21,7 +21,7 @@ The CLI and desktop both use [DecisionAPI.approvals](../../../smanp/library.py).
 
 B2 checks explicit revocations before synthesis and preview, including sessions opened before another process revoked access. The cache key includes live code identities. A failed open leaves the previous decision and path paired.
 
-**Full approval enforcement remains in [#10](https://github.com/smmaths/smanp/issues/10).** Legacy code without a stored decision still follows existing execution behavior until B3. Use the strict require check for all executable items before model construction and again before use, including IPC, live edits and reloads. Keep availability and trust separate. Official catalogs come from the distribution. The current default catalog is empty. B4 owns user-facing review and trust commands. Approval does not sandbox Python or interrupt an operation already running.
+[B3](B3-enforcement.md) applies the shared store before construction and live use, including legacy model Python. The distribution supplies official release identities. B4 owns the review export and trust commands.
 
 ## Verification and resume point
 

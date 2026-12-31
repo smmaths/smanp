@@ -115,6 +115,10 @@ class ApprovalStore:
             )
             return {(digest, path): allowed for digest, path, allowed in rows}
 
+    @property
+    def catalog(self) -> Catalog:
+        return self._catalog.copy()
+
     def status(self, item: Subject, *, decision: str | Path | None = None) -> Status:
         digest = _verify(item)
         rules = self._rules(decision)
@@ -139,7 +143,7 @@ class ApprovalStore:
             raise PermissionError(f"Code {status}: {item.digest}")
 
     def check_revocations(self, decision: str | Path | None, digests: set[str]) -> None:
-        """Block explicit denials in legacy synthesis pending the full B3 gate."""
+        """Check for explicit denials of distribution releases."""
         if not digests:
             return
         rules = self._rules(decision)

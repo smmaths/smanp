@@ -50,19 +50,21 @@ def decision(tmp_path, interpreter="x"):
     goal = api.add_node(api.add_cluster("Goal").id, "Goal")
     for name in ("A", "B"):
         api.connect(goal.id, api.add_alternative(name).id)
-    api.set_network_interpreter(interpreter)
-    path = api.save(tmp_path / "test.smanp")
+    api.decision.root.interpreter = interpreter
+    from smanp.storage import save_package
+    path = tmp_path / "test.smanp"
+    save_package(api.decision, path)
     (item,) = inspect_package(path).code
     return path, item
 
 
 def test_scope_and_save_as(tmp_path, monkeypatch):
     original, item = decision(tmp_path)
-    client = _api(str(original))
-    store = client.approvals
+    store = ApprovalStore()
     assert store.status(item, decision=original) == "unapproved"
     assert not store.path.exists()
     store.approve(item, digest=item.digest, decision=original)
+    client = _api(str(original))
     monkeypatch.chdir(tmp_path)
     other = ApprovalStore()
     assert other.status(item, decision=original.name) == "decision"
@@ -77,11 +79,14 @@ def test_scope_and_save_as(tmp_path, monkeypatch):
 
 def test_exact_role_and_live_bytes(tmp_path):
     path, item = decision(tmp_path)
+    ApprovalStore().approve(item, digest=item.digest, decision=path)
     api = _api(str(path))
-    api.approvals.approve(item, digest=item.digest, decision=path)
-    api.set_helper_code("x")
-    api.set_network_interpreter("x ")
-    api.save()
+    api.decision.helper_code = "x"
+    api.decision.root.interpreter = "x "
+    with pytest.raises(PermissionError):
+        api.save()
+    from smanp.storage import save_package
+    save_package(api.decision, path)
     code = inspect_package(path).code
     assert {block.role for block in code} == {"network interpreter", "helper"}
     assert all(
@@ -164,9 +169,8 @@ def test_model_cannot_supply_approval(tmp_path):
     with zipfile.ZipFile(path, "w") as archive:
         for name, content in files.items():
             archive.writestr(name, content)
-    api = _api(str(path))
     with pytest.raises(PermissionError, match="unapproved"):
-        api.approvals.require(inspect_package(path).code[0], decision=path)
+        _api(str(path))
 
 
 def test_desktop_and_cli_recheck_on_next_synthesis(tmp_path, qapp, qtbot):
@@ -182,6 +186,7 @@ def test_desktop_and_cli_recheck_on_next_synthesis(tmp_path, qapp, qtbot):
         qapp.setApplicationName("Temporary desktop name")
         window = MainWindow()
         qtbot.addWidget(window)
+        window.api.approvals.approve(block, digest=block.digest, decision=path)
         window.api.open(path)
     finally:
         qapp.setApplicationName(name)

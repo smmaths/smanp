@@ -68,6 +68,16 @@ Is used and changes the limit matrix calculation from the standard limit matrix 
 * If an interpreter zeros out a whole column, the column stays all zeros (its priority is dropped, like a sink).
 * Interpreter and custom-combiner code is full Python (trusted files only).
 
+## Reviewing decision code
+
+Opening a model may run Python during the first calculation. In the desktop review prompt, choose **Show Details** to inspect pending source, locations and digests. Use **Approve all** only if you trust everything listed. Code can access files and services with your account permissions. **Cancel** keeps the previous decision or code revision active.
+
+Approval is local to your account and the decision path. Moving a model, saving a copy or changing source can prompt another review. Unsaved models use temporary approvals. For an official plugin missing from your installation, update SMAnp to a release that includes the required version. Saved results cannot replace that release.
+
+The CLI exits with status 1 and writes JSON to standard error when review is required (`plugin_untrusted`) or the installation needs an update (`smanp_update_required`). Open the model in the desktop to review it. Python callers can catch `smanp.storage.GateError` and inspect `exc.payload`. For static inventory without opening a model, use `smanp.storage.inspect_package(path)`.
+
+Plugin-bearing files currently cannot be saved. Keep the original package until plugin writing is available.
+
 ## Interpreter context
 These variables are defined before an interpreter is invoked, and the code can use them:
 * `unscaled_supermatrix`, `scaled_supermatrix`, `limit_matrix` (numpy arrays). These are the matrices for the current evaluation: once for average-then-limit, and once per view point for limit-then-average.

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from smanp.storage.gate import GateError
+
 import json
 import socket
 import threading
@@ -107,6 +109,8 @@ class IpcServer:
                 try:
                     result = self._handler(request)
                     self._send(conn, {"ok": True, "result": result})
+                except GateError as exc:
+                    self._send(conn, {"ok": False, "error": exc.payload})
                 except Exception as exc:  # noqa: BLE001 — surface to CLI
                     self._send(conn, {"ok": False, "error": str(exc)})
         except OSError:

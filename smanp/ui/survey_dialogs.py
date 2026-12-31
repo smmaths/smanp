@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from smanp.library import DecisionAPI
 from smanp.model.decision import ViewPoint
 from smanp.survey import load_response, parse_response
 from smanp.survey.html import render_html
@@ -131,7 +130,8 @@ def preview(api, rows):
     # Reserve names only. The dry run never changes shared networks or judgments.
     decision = copy(api.decision)
     decision.view_points = list(decision.view_points)
-    scratch = DecisionAPI(decision)
+    scratch = copy(api)
+    scratch.decision = decision
     owners = {}
     for number, row in enumerate(rows, 1):
         row.ready = row.changed = row.conflict = False

@@ -341,6 +341,7 @@ class Decision:
     strongly_prefer: float = 7.0
     # Shared Python helpers for interpreters and combiners (trusted files only).
     helper_code: str = ""
+    package_snapshot: Any = field(default=None, repr=False, compare=False)
     # Messages from load-time migrations (not saved).
     migration_notes: list[str] = field(default_factory=list)
     # In-memory document bodies and attachment bytes (not in model.json alone)
@@ -541,6 +542,18 @@ class Decision:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Decision:
+        from smanp.storage.approvals import ApprovalStore
+        from smanp.storage.gate import enforce
+        from smanp.storage.inspection import _inventory
+
+        code, uses = _inventory(data)
+        if data.get("plugins") or uses:
+            raise ValueError("Open the original package to verify plugin locks")
+        enforce(ApprovalStore(), None, code)
+        return cls._from_inspected_dict(data)
+
+    @classmethod
+    def _from_inspected_dict(cls, data: dict[str, Any]) -> Decision:
         networks = {
             str(nid): Network.from_dict(net) for nid, net in data.get("networks", {}).items()
         }

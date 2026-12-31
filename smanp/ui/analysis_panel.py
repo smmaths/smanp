@@ -196,6 +196,16 @@ class AnalysisPanel(QWidget):
         self.refresh()
 
     def refresh(self) -> None:
+        try:
+            self.api.require_approved()
+        except PermissionError as exc:
+            self._last_result = None
+            for layout in (self.list_host, self.options_host, self.result_head_host, self.result_host):
+                self._clear_layout(layout)
+            self.result_host.addWidget(QLabel(str(exc)))
+            self.refresh_btn.setEnabled(False)
+            self.expand_btn.setEnabled(False)
+            return
         analyses = self.api.list_analyses()
         previous = self._selected_id
         if self._selected_id is None and analyses:
@@ -303,7 +313,15 @@ class AnalysisPanel(QWidget):
             return
         self._loading = True
         self.remove_btn.setEnabled(True)
-        atype = get_analysis_type(item.type_id)
+        try:
+            atype = get_analysis_type(item.type_id)
+        except KeyError:
+            self.edit_title.setText(item.name)
+            self.type_pill.setText(f"Unavailable analysis · {item.type_id}")
+            self.syn_combo.setVisible(False)
+            self.syn_hint.setVisible(False)
+            self._loading = False
+            return
         self.edit_title.setText(item.name)
         self.name_edit.setText(item.name)
         need = "needs synthesizer" if atype.requires_synthesizer else "model only"
@@ -349,7 +367,13 @@ class AnalysisPanel(QWidget):
             self.expand_btn.setEnabled(False)
             self.result_host.addWidget(QLabel("No analysis selected."))
             return
-        atype = get_analysis_type(item.type_id)
+        try:
+            atype = get_analysis_type(item.type_id)
+        except KeyError:
+            self.refresh_btn.setEnabled(False)
+            self.expand_btn.setEnabled(False)
+            self.result_host.addWidget(QLabel("Analysis plugin unavailable."))
+            return
         head = QLabel(f"Results · {atype.name}")
         head.setObjectName("paneKicker")
         head.setWordWrap(True)
@@ -443,6 +467,11 @@ class AnalysisPanel(QWidget):
             self._refresh_results()
             return
         if self._running:
+            return
+        try:
+            get_analysis_type(item.type_id)
+        except KeyError:
+            self._refresh_results()
             return
         self._running = True
         self.refresh_btn.setEnabled(False)

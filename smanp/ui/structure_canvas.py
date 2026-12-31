@@ -1235,20 +1235,18 @@ class StructureCanvas(QWidget):
 
         def on_save() -> None:
             try:
-                self.api.set_node_interpreter(
-                    node_id, interp.toPlainText(), network_id=self.network_id
-                )
                 b = binding.currentData()
                 im = invert.currentData()
                 self.api.set_node_combiner(
                     node_id,
                     str(kind.currentData()),
                     expr=expr.toPlainText(),
+                    interpreter=interp.toPlainText(),
                     binding=b or None,
                     invert_mode=im or None,
                     network_id=self.network_id,
                 )
-            except (ValueError, KeyError) as exc:
+            except (ValueError, KeyError, PermissionError) as exc:
                 err.setText(str(exc))
                 return
             self.changed.emit()
@@ -1270,7 +1268,11 @@ class StructureCanvas(QWidget):
         )
         if not ok:
             return
-        self.api.set_network_interpreter(text, network_id=self.network_id)
+        try:
+            self.api.set_network_interpreter(text, network_id=self.network_id)
+        except PermissionError as exc:
+            QMessageBox.warning(self, "Interpreter unchanged", str(exc))
+            return
         self.changed.emit()
         self.refresh()
 

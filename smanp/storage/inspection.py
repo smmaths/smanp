@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import keyword
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Mapping
 
@@ -37,6 +37,7 @@ class Artifact:
     manifest: dict
     digest: str
     files: dict[str, bytes]
+    uses: tuple[tuple[str, ...], ...] = ()
 
     @property
     def sources(self):
@@ -235,6 +236,7 @@ def _requirement(lock, uses, files, budget, catalog, installed):
         for field in ("id", "version", "api", "data_versions"):
             if lock[field] != artifact.manifest[field]:
                 raise InspectionError(f"Manifest and lock disagree on {field}")
+        artifact = replace(artifact, uses=tuple(uses))
         status = "embedded"
     else:
         official = source == "official"

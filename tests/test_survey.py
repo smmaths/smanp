@@ -524,6 +524,7 @@ def grouped_response(spec):
 
 
 @pytest.mark.parametrize("example", ["CarPurchase-BCR", "advanced-synthesis/14-bike-share-docks"])
+@pytest.mark.usefixtures("review_example_code")
 def test_whole_survey_round_trip(example, tmp_path):
     api = DecisionAPI()
     api.open(Path("examples") / (example + ".smanp"))
@@ -572,6 +573,7 @@ def test_reject_shared_and_cyclic_links():
         api.build_survey()
 
 
+@pytest.mark.usefixtures("review_example_code")
 def test_nested_inversion_and_skipped_feed():
     api = DecisionAPI()
     api.open("examples/advanced-synthesis/14-bike-share-docks.smanp")
@@ -595,6 +597,7 @@ def test_nested_inversion_and_skipped_feed():
         api.import_survey_response(data, force=True)
 
 
+@pytest.mark.usefixtures("review_example_code")
 def test_scoped_cli_and_stale_options(tmp_path, capsys):
     api = DecisionAPI()
     api.open("examples/advanced-synthesis/14-bike-share-docks.smanp")
@@ -615,6 +618,7 @@ def test_scoped_cli_and_stale_options(tmp_path, capsys):
         api.import_survey_response(response, force=True)
 
 
+@pytest.mark.usefixtures("review_example_code")
 def test_v1_inverted_wording_and_host_deletion():
     api = DecisionAPI()
     api.open("examples/CarPurchase-BCR.smanp")

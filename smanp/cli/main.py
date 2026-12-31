@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from smanp.storage.gate import GateError
+
 import argparse
 import json
 import sys
@@ -1315,6 +1317,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
+    except GateError as exc:
+        print(json.dumps(exc.payload), file=sys.stderr)
+        return 1
     except Exception as exc:  # noqa: BLE001 - CLI surface
         print(f"error: {exc}", file=sys.stderr)
         return 1
