@@ -24,7 +24,7 @@ Give a researcher unfamiliar with the implementation the distributed source, REA
 
 ## A. Baselines and feasibility
 
-See the [A1 regression baseline and execution inventory](A1-baseline.md). Use [work package A](03-delivery.md#work-packages). Keep prototypes isolated from production loading.
+See the [A1 regression baseline and execution inventory](A1-baseline.md) and [A2 version coexistence experiment](A2-prototype.md). Use [work package A](03-delivery.md#work-packages). Keep prototypes isolated from production loading.
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
