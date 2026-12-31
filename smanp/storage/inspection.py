@@ -17,6 +17,13 @@ _RELEASE = r"[0-9]+(?:\.[0-9]+){1,2}(?:[-+][0-9A-Za-z.+-]+)?"
 _CAPABILITY = r"(?:prioritizer|analysis):[a-z][a-z0-9_-]*"
 
 
+def code_digest(role: str, text: str) -> str:
+    """Bind approval to the exact source and the use made of it."""
+    if role not in ("helper", "network interpreter", "node interpreter", "combiner"):
+        raise InspectionError("Invalid source role")
+    return "sha256:" + hashlib.sha256((role + "\0" + text).encode()).hexdigest()
+
+
 @dataclass(frozen=True)
 class CodeBlock:
     role: str
@@ -160,8 +167,7 @@ def _inventory(model):
             raise InspectionError(f"Invalid {role}")
         if source.strip():
             _text(source, role)
-            digest = hashlib.sha256((role + "\0" + source).encode()).hexdigest()
-            code.append(CodeBlock(role, location, source, "sha256:" + digest))
+            code.append(CodeBlock(role, location, source, code_digest(role, source)))
 
     def reference(value, kind, *location):
         value = _text(value, kind)

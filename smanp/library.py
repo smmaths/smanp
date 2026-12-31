@@ -56,7 +56,8 @@ from smanp.model.network import (
     Network,
     Node,
 )
-from smanp.storage.package import load_package, save_package
+from smanp.storage import ApprovalStore, load_package, save_package
+from smanp.storage.inspection import code_digest
 from smanp.synthesis import compare_synthesizers, run_synthesizer
 from smanp.synthesis.formula import FormulaError, combine_subnet_scores
 from smanp.synthesis.engine import (
@@ -97,6 +98,7 @@ class DecisionAPI:
     """Public mutation API used by CLI, UI, and Jupyter."""
 
     def __init__(self, decision: Decision | None = None) -> None:
+        self.approvals = ApprovalStore()
         self.decision = decision or Decision.new()
         self.path: Path | None = None
 
@@ -128,8 +130,9 @@ class DecisionAPI:
         return self.decision
 
     def open(self, path: str | Path) -> Decision:
-        self.path = Path(path)
-        self.decision = load_package(self.path)
+        target = Path(path)
+        self.decision = load_package(target)
+        self.path = target
         return self.decision
 
     def import_sdmod(self, path: str | Path) -> list[str]:
@@ -1508,12 +1511,29 @@ class DecisionAPI:
             session=session,
         )
 
+    def _source_key(self) -> tuple[tuple[str, str, str], ...]:
+        """Track live code, including changes within a single model-clock tick."""
+        sources = []
+
+        def record(network_id: str, node_id: str, role: str, text: str) -> None:
+            if text.strip():
+                sources.append((network_id, node_id, code_digest(role, text)))
+
+        record("", "", "helper", self.decision.helper_code)
+        for net in self.decision.networks.values():
+            record(net.id, "", "network interpreter", net.interpreter)
+            for cluster in net.clusters:
+                for node in cluster.nodes:
+                    record(net.id, node.id, "node interpreter", node.interpreter)
+                    record(net.id, node.id, "combiner", node.combiner_expr)
+        return tuple(sources)
+
     def _prepared_session_key(self, syn: Synthesizer, vp_ids: list[str]) -> tuple[Any, ...]:
         vps = resolve_view_point_ids(syn, vp_ids)
         return (
             self.decision.model_changed_at,
             self.decision.subnetwork_mode,
-            self.decision.helper_code,
+            self._source_key(),
             syn.id,
             syn.combine,
             syn.limit_method,
@@ -1535,7 +1555,7 @@ class DecisionAPI:
         if session is None:
             return PreparedSynthesisSession(key=key)
         if session.key != key:
-            session.prepared_by_net.clear()
+            session.clear()
             session.key = key
         return session
 
@@ -1843,6 +1863,9 @@ class DecisionAPI:
         session: PreparedSynthesisSession | None = None,
     ) -> dict[str, Any]:
         self.decision.subnetwork_tree()
+        self.approvals.check_revocations(
+            self.path, {digest for _, _, digest in self._source_key()}
+        )
         vp_ids = [vp.id for vp in self.decision.view_points]
         session = self._ensure_session(syn, vp_ids, session)
         hosts = self.v1_hosts_in_network(self.decision.root.id)
