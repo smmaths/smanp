@@ -91,7 +91,14 @@ def test_run_structure_and_monte_carlo() -> None:
     _tiny_hierarchy(api)
     struct = api.add_analysis("structure_summary", "Struct")
     sres = api.run_analysis(struct.id)
-    assert sres["kind"] in ("hierarchy", "network")
+    # One source with two sinks and a 5:1 judgment. W has two nonzeros
+    # in nine entries and W squared is zero.
+    expected = {"Electric": 5 / 6, "Hybrid": 1 / 6}
+    assert api.synthesize()["scores"] == pytest.approx(expected)
+    assert sres["kind"] == "hierarchy"
+    assert sres["levels"] == 2
+    assert sres["connectivity_pct"] == pytest.approx(200 / 9)
+    assert sres["baseline_scores"] == pytest.approx(expected)
     assert "insensitive" in sres and "sensitive" in sres
 
     mc = api.add_analysis(
@@ -102,7 +109,9 @@ def test_run_structure_and_monte_carlo() -> None:
     mres = api.run_analysis(mc.id)
     assert mres["trials"] == 20
     assert abs(sum(mres["means"].values()) - 1.0) < 1e-6
-    assert abs(sum(mres["baseline"].values()) - 1.0) < 1e-6
+    assert mres["baseline"] == pytest.approx(expected)
+    # Independent 5% perturbations cannot reverse a 5:1 lead.
+    assert mres["win_pct"] == {"Electric": 100.0, "Hybrid": 0.0}
     assert mres["rows"]
     for row in mres["rows"]:
         assert row["low"] <= row["score"] <= row["high"] or row["low"] <= row["high"]

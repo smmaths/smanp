@@ -24,7 +24,7 @@ Give a researcher unfamiliar with the implementation the distributed source, REA
 
 ## A. Baselines and feasibility
 
-Use [work package A](03-delivery.md#work-packages). Keep prototypes isolated from production loading.
+See the [A1 regression baseline and execution inventory](A1-baseline.md). Use [work package A](03-delivery.md#work-packages). Keep prototypes isolated from production loading.
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Follow [contracts](02-contracts.md), [storage rules](01-resolution.md#storage-an
 | C2 | Resolve methods per decision | C1 | Built-in adapters preserve A1 results and existing IDs. Two catalogs remain independent and reject collisions. |
 | C3 | Build and load immutable source packages | A2, B3, C1 | Repeated builds yield the same digest. Review exports retain readable source. Approved versions load side by side without pip or global path changes. |
 | C4 | Manage installed and development versions | C3 | Install, list, export, disable, remove and explicitly reload linked sources. Snapshots remain stable after local edits. |
-| C5 | Embed and resolve locked versions | C2, C4 | Schema 3 round trips exact artifacts, promoted plugins, inactive references and redistribution exceptions. Missing and conflicting versions never trigger substitution. |
+| C5 | Embed and resolve locked versions | C2, C4 | A distinct plugin schema round trips exact artifacts, promoted plugins, inactive references and redistribution exceptions. Missing and conflicting versions never trigger substitution. |
 | C6 | Preserve unavailable data and saved priorities | C5 | Save As retains opaque data. Only matching, validated saved values work after opt-in. Changes invalidate caches and results show provenance. |
 
 ## D. First complete prioritizer
