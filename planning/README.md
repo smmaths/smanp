@@ -8,6 +8,7 @@ Start here for proposed changes, their design rationale and how to verify them. 
 |---|---|---|---|
 | [Plugin system](projects/plugin-system/README.md) | Under review | [Work packages A–G and acceptance examples](projects/plugin-system/03-delivery.md) | [#5](https://github.com/smmaths/smanp/issues/5) |
 | [Optional plugin collection](projects/plugin-collection/README.md) | Accepted | Cross-cutting · [Catalog and installed SDK tests](../plugins/optional/) | [#5](https://github.com/smmaths/smanp/issues/5) |
+| [Release readiness](projects/release-readiness/README.md) | Under review | Cross-cutting · Native desktop verification and release decisions R1–R5 | [#18](https://github.com/smmaths/smanp/issues/18) |
 
 ## How to use this space
 

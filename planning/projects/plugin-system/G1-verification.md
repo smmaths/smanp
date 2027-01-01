@@ -30,11 +30,13 @@ Full regression run passed 501 tests. The existing CV-008 full Hamburger import 
 - [First-party tests](../../../tests/test_first_party_runtime.py) exercise priority baselines and construct all six analysis options and result views. A legacy model can require the official method during migration before a DecisionAPI exists. Regression tests cover preserving those judgments.
 - A fresh agent used the installed CLI, examples and public SDK introspection without repository guidance. It built [squared ratings and local spread](../../../tests/fixtures/installed_trial/README.md), checked both projects and archives and reproduced 0.2 and 0.8 with spread 0.6, ties and invalid ratings. Its findings led to a working starter editor, distinct topic guides, a wired result view and removal of copied caches. Its own method remains calculation-only. The installed wheel also ran the agent's verification script.
 
-## Evidence still needed
+## Verification handoff
 
-1. Verify native macOS and Windows desktop behavior, including startup and review dialogs. Record OS, Python, SMAnp build, digest and test output. The [read-only wheel workflow](https://github.com/smmaths/smanp/actions/runs/53082603517) passed the two-profile checks on all three systems. The installed Qt sequence also passed on a Linux Wayland desktop.
-2. After distribution, have independent researchers perform the [manual trace](03-delivery.md#manual-readability-review) on the SDK, first-party sources, ROC, Simos, MACBETH, AI Markdown, Adams AI Discussion and Leave-One-Out. Record where they needed help and repeat after any corrections.
-3. After distribution, give a second researcher the trial kit. Record their independent review, approval choices, results and reopened copy. Automated profile isolation cannot establish usability.
-4. Before closing, compare the evidence with the full [acceptance trials](03-delivery.md#awesome-acceptance-trial). Offscreen construction and automated browser checks do not certify every interactive desktop path or platform.
+The [technical audit](acceptance-audit.md) records the implementation checks. [Release readiness R1](../release-readiness/README.md#r1--native-desktop-verification) owns native desktop verification in [#18](https://github.com/smmaths/smanp/issues/18). Earlier Linux Wayland and offscreen results provide a starting point.
+
+## After distribution
+
+1. Have independent researchers perform the [manual trace](03-delivery.md#manual-readability-review) on the SDK, first-party sources, ROC, Simos, MACBETH, AI Markdown, Adams AI Discussion and Leave-One-Out. Record where they needed help and repeat after any corrections.
+2. Give a second researcher the trial kit. Record their independent review, approval choices, results and reopened copy. Automated profile isolation cannot establish usability.
 
 Local generated artifacts live under the ignored build/plugin-review directory. The ZIP includes the source projects, cases, plugin archives, digest inventory and a model embedding both releases. The wheel and smoke script are separate. Rebuild trial archives from the fixture directories with `smanp plugin build`. The integration test constructs the sample decision.

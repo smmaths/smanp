@@ -8,7 +8,7 @@
 
 A researcher can build a prioritizer or analysis with an agent, check the mathematics by reading the Python, use it in SMAnp and share a reproducible decision with another researcher. The recipient controls whether unfamiliar code runs.
 
-Close the parent after [first-party parity and distribution checks](03-delivery.md#first-party-plugin-acceptance) pass, the eight example capabilities in six packages pass the [example checks](03-delivery.md#example-acceptance), the [Awesome upgrade trial](03-delivery.md#awesome-acceptance-trial) passes, and G1 supplies technical release evidence. External researcher reviews and sharing trials follow distribution. Retain the exclusions and outstanding release decisions in the [project specification](README.md).
+Close the parent after [first-party parity and distribution checks](03-delivery.md#first-party-plugin-acceptance) pass, the eight example capabilities in six packages pass the [example checks](03-delivery.md#example-acceptance), the [Awesome upgrade trial](03-delivery.md#awesome-acceptance-trial) passes, and G1 supplies technical release evidence. External researcher reviews and sharing trials follow distribution. Native desktop verification and release decisions belong to [release readiness](../release-readiness/README.md) in #18.
 
 ## How to assign the work
 
@@ -93,7 +93,7 @@ Use the [prioritizer designs](research/cursor/03-example-data-plugins.md), [anal
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
-| G1 | Verify installed distributions and SDK guidance | F1, F2, F4 | Require the [first-party acceptance tests](03-delivery.md#first-party-plugin-acceptance) on installed builds. Run regression, calculation, Qt and browser suites. Test clean installs on Linux, macOS and Windows. A fresh agent builds both extension types from installed guidance alone. A second researcher reviews and uses them after distribution. Record remaining release decisions and [retain evidence](03-delivery.md#evidence-to-retain). |
+| G1 | Verify installed distributions and SDK guidance | F1, F2, F4 | Require the [first-party acceptance tests](03-delivery.md#first-party-plugin-acceptance) on installed builds. Run regression, calculation, Qt and browser suites. Test clean installs on Linux, macOS and Windows. A fresh agent builds both extension types from installed guidance alone. A second researcher reviews and uses them after distribution. Hand off release decisions to [#18](https://github.com/smmaths/smanp/issues/18) and [retain evidence](03-delivery.md#evidence-to-retain). |
 
 ### #5 extension following the Adams trial
 

@@ -44,13 +44,4 @@ Restricted execution of model Python remains separate work tracked in [existing 
 
 ## Remaining release decisions
 
-These need evidence during implementation. None prevents the first work package.
-
-| Before | Decision or evidence needed |
-|---|---|
-| Publishing SDK 1.0 | Choose and document the API 1 compatibility period, supported runtime matrix, archive limits and licensing terms for templates and examples. |
-| Accepting custom survey modules | Prove a browser test path in the installed distribution. Document which checks require an external browser and how the author sees incomplete verification. |
-| Calling the example MACBETH | Record the exact mathematical formulation, tie-breaking rule, independent reference answers and attribution. Resolve any discrepancy before shipping under that name. |
-| Release | Decide how to communicate the limitations of old hosts opening code-only v2 files and whether future formats should require a newer reader. |
-
-For rationale and alternatives see [Cursor's comparison](research/cursor/08-codex-comparison.md). Keep both research directories intact.
+[Release readiness](../release-readiness/README.md) owns native desktop verification, SDK support and licensing, survey browser checks, MACBETH validation and older-reader compatibility. Track these separately in [#18](https://github.com/smmaths/smanp/issues/18). See the [original research](research/cursor/08-codex-comparison.md) for background.
