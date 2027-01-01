@@ -94,3 +94,7 @@ Use the [prioritizer designs](research/cursor/03-example-data-plugins.md), [anal
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
 | G1 | Verify installed distributions and SDK guidance | F1, F2, F4 | Require the [first-party acceptance tests](03-delivery.md#first-party-plugin-acceptance) on installed builds. Run regression, calculation, Qt and browser suites. Test clean installs on Linux, macOS and Windows. A fresh agent builds both extension types from installed guidance alone. A second researcher reviews and uses them. Record remaining release decisions and [retain evidence](03-delivery.md#evidence-to-retain). |
+
+### #5 extension following the Adams trial
+
+Include [prioritizer operations](02-contracts.md#prioritizer-operations-for-external-agents) in the SDK, CLI, desktop and examples. Run the [agent operation checks](03-delivery.md#agent-operation-acceptance-trial) before closure.

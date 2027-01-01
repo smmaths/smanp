@@ -24,7 +24,10 @@ class IpcBridge(QObject):
         if path is None:
             self.stop()
             return
+        from smanp.plugins.upgrade import revision
+
         path_s = normalize_package_path(path)
+        self._disk_revision = revision(path_s)
         if self._server is not None and self._server.path == path_s:
             return
         self.stop()
@@ -59,28 +62,72 @@ class IpcBridge(QObject):
     def _handle(self, request: dict[str, Any]) -> dict[str, Any]:
         self.api.require_approved()
         op = str(request.get("op") or "")
-        if op in ("get-judgment", "update-scores", "prioritizer-prompt"):
-            from smanp.plugins.markdown_prompt import judgment, prioritizer_prompt, update_scores
-            params = {key: request.get(key) for key in ("comparison","view_point","network")}
+        if op in (
+            "get-judgment",
+            "update-scores",
+            "prioritizer-prompt",
+            "plugin-operation",
+        ):
+            from smanp.plugins.markdown_prompt import (
+                judgment,
+                prioritizer_prompt,
+                update_scores,
+            )
+
+            params = {
+                key: request.get(key) for key in ("comparison", "view_point", "network")
+            }
+            if request.get("path"):
+                from smanp.ipc.paths import normalize_package_path
+
+                if (
+                    not self.api.path
+                    or normalize_package_path(self.api.path) != request["path"]
+                ):
+                    raise ValueError("Window changed decisions. Read again.")
             if op == "get-judgment":
                 return judgment(self.api, **params)
             if op == "prioritizer-prompt":
-                return {"prompt":prioritizer_prompt(self.api.path,api=self.api,all_stale=request.get("all_stale",False),**params)}
+                return {
+                    "prompt": prioritizer_prompt(
+                        self.api.path,
+                        api=self.api,
+                        selector=request.get("selector"),
+                        all_stale=request.get("all_stale", False),
+                        **params,
+                    )
+                }
             from copy import deepcopy
+            from smanp.plugins.operations import dispatch
+
             previous = deepcopy(self.api.decision)
-            dirty = bool(getattr(self._window,"_dirty",False))
+            dirty = bool(getattr(self._window, "_dirty", False))
             try:
-                update_scores(self.api, **params, scores=request["scores"],
-                              expected_hash=request["expected_hash"],expected_revision=request["expected_revision"])
+                if op == "plugin-operation":
+                    result = dispatch(
+                        self.api,
+                        **{k: v for k, v in request.items() if k not in ("op", "path")},
+                    )
+                    if not result.get("updated"):
+                        return result
+                else:
+                    update_scores(
+                        self.api,
+                        **params,
+                        scores=request["scores"],
+                        expected_hash=request["expected_hash"],
+                        expected_revision=request["expected_revision"],
+                    )
+                    result = {"updated": True}
                 if not dirty:
-                    self._save_and_refresh()
+                    self._save_and_refresh(check_disk=True)
             except Exception:
                 self.api.decision = previous
                 raise
-            panel = getattr(self._window,"data_panel",None)
+            panel = getattr(self._window, "data_panel", None)
             if panel is not None:
                 panel.refresh()
-            return {"updated":True,"saved":not dirty,"via":"smanp-ui"}
+            return {**result, "saved": not dirty, "via": "smanp-ui"}
         if op == "ping":
             return {
                 "path": str(self.api.path) if self.api.path else None,
@@ -110,7 +157,10 @@ class IpcBridge(QObject):
             report = request.get("report")
             if not report:
                 raise ValueError("report is required")
-            return {"text": self.api.report_instructions(str(report)), "via": "smanp-ui"}
+            return {
+                "text": self.api.report_instructions(str(report)),
+                "via": "smanp-ui",
+            }
         if op == "add-report":
             name = request.get("name")
             if not name:
@@ -146,10 +196,19 @@ class IpcBridge(QObject):
             return {**rf.to_dict(), "via": "smanp-ui"}
         raise ValueError(f"Unsupported IPC op: {op}")
 
-    def _save_and_refresh(self) -> None:
+    def _save_and_refresh(self, *, check_disk=False) -> None:
         if self.api.path is None:
             raise RuntimeError("Window has no saved package path")
-        self.api.save()
+        from smanp.plugins.upgrade import revision
+
+        def guard():
+            if revision(self.api.path) != self._disk_revision:
+                raise ValueError(
+                    "Decision changed on disk. Reopen it before updating scores."
+                )
+
+        self.api.save(before_replace=guard if check_disk else None)
+        self._disk_revision = revision(self.api.path)
         # Keep the window's remembered disk state in sync (future file watcher).
         remember = getattr(self._window, "_remember_path", None)
         if callable(remember):

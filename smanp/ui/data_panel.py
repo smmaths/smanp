@@ -516,7 +516,7 @@ class DataPanel(QWidget):
                 comparison=comparison.key, view_point=comparison.view_point_id,
                 network=comparison.network_id,
             )
-            return prioritizer_prompt(self.api.path, api=self.api, all_stale=all_stale, **scope)
+            return prioritizer_prompt(self.api.path, api=self.api, selector=self.api.catalog.qualified(method.id), all_stale=all_stale, **scope)
 
         actions = EditorActions(
             prompt=prompt,

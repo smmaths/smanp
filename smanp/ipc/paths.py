@@ -17,6 +17,9 @@ def ipc_runtime_dir() -> Path:
     base = os.environ.get("SMANP_IPC_DIR")
     if base:
         root = Path(base)
+    elif os.name == "nt":
+        # A process-specific directory hides the owner from the CLI.
+        root = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "smanp" / "ipc"
     else:
         xdg = os.environ.get("XDG_RUNTIME_DIR")
         if xdg:

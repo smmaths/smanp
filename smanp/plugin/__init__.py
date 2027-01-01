@@ -18,8 +18,12 @@ from ._contracts import (
     PriorityResult,
 )
 from ._host import calculate, run_analysis
+from .operations import AgentWorkflow, OperationContext, operation
 
 __all__ = [
+    "AgentWorkflow",
+    "OperationContext",
+    "operation",
     "Analysis",
     "AnalysisContext",
     "CalculationError",

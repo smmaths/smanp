@@ -305,7 +305,15 @@ def cmd_set_judgment(args: argparse.Namespace) -> int:
         update_scores(api, **params)
     else:
         net = api.decision.network(args.network)
-        if api.catalog.qualified(net.comparison_methods.get(args.comparison,"pairwise")) == METHOD:
+        active = net.comparison_methods.get(args.comparison,"pairwise")
+        plugin = getattr(api.catalog.method(active), "plugin", None)
+        if getattr(plugin, "agent_workflow", None):
+            prior = net.judgments.get(args.comparison, {}).get(args.view_point)
+            edit = getattr(plugin, "edit_input", None)
+            if edit is None:
+                raise ValueError("Use the declared plugin operations for this method")
+            payload = edit(prior, payload)
+        elif api.catalog.qualified(active) == METHOD:
             if not isinstance(payload,dict) or set(payload)!={"markdown"}:
                 raise ValueError("Supply only markdown or use both score revision checks")
             prior = net.judgments.get(args.comparison,{}).get(args.view_point)
@@ -392,7 +400,7 @@ def cmd_try(args: argparse.Namespace) -> int:
 def cmd_prioritizer_prompt(args: argparse.Namespace) -> int:
     from smanp.plugins.markdown_prompt import prioritizer_prompt
 
-    params = dict(comparison=args.comparison, view_point=args.view_point, network=args.network, all_stale=args.all_stale)
+    params = dict(comparison=args.comparison, view_point=args.view_point, network=args.network, all_stale=args.all_stale, selector=args.plugin)
     live = _live_or_file(args.path, "prioritizer-prompt", **params)
     print(live["prompt"] if live is not None else prioritizer_prompt(args.path, **params))
     return 0
@@ -1099,7 +1107,7 @@ def _plugin_guide(topic=None) -> dict:
             "Run smanp plugin new --analysis summary. Edit src/summary/analysis.py.",
             "The starter requires a synthesizer. The host supplies a session with ctx.synthesize().",
             "For a local analysis remove requires_synthesizer and use AnalysisContext with a comparison and priority result. Test via smanp.plugin.run_analysis.",
-            "Return JSON values. Keep the model unchanged. See leave_one_out for scenario isolation.",
+            "Return JSON values. Keep the model unchanged. See the optional Leave-One-Out plugin for scenario isolation.",
         ],
     }
     return {
@@ -1112,7 +1120,7 @@ def _plugin_guide(topic=None) -> dict:
             "Use relative imports inside the package.",
             "SMAnp normalizes prioritizer output.",
             "Static check never imports project code.",
-            "Copy a shipped example with smanp plugin examples --copy roc dest.",
+            "Copy a shipped example with smanp plugin examples --copy inverse_cost dest.",
         ],
     }
 
@@ -1127,10 +1135,10 @@ def _plugin_examples(name=None, dest=None) -> dict:
     root = _example_root()
     names = sorted(path.name for path in root.iterdir() if (path / "pyproject.toml").is_file())
     if not name:
-        return {"examples": names}
+        return {"examples": names, "optional_plugins": "https://github.com/smmaths/smanp-plugins"}
     source = root / name
     if name not in names:
-        raise ValueError(f"Unknown example {name}")
+        raise ValueError(f"Unknown bundled example {name}. Find optional projects at https://github.com/smmaths/smanp-plugins")
     if dest:
         import shutil
 
@@ -1152,13 +1160,61 @@ def _plugin_examples(name=None, dest=None) -> dict:
     return {"example": name, "path": str(source)}
 
 
+def _operation_data(args):
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("Duplicate JSON keys")
+        return dict(pairs)
+
+    if args.file:
+        raw = Path(args.file).read_text(encoding="utf-8")
+    elif args.stdin or args.payload == "-":
+        raw = sys.stdin.read()
+    elif args.payload is not None:
+        raw = args.payload
+    else:
+        return None
+    value = json.loads(raw, object_pairs_hook=unique)
+    if value is None:
+        raise ValueError("Omit input for reads, or supply JSON data")
+    return value
+
+
+def _plugin_operation(args):
+    from smanp.plugins.operations import dispatch
+    from smanp.plugins.upgrade import revision
+
+    params = dict(action=args.action, selector=args.plugin)
+    if args.action == "invoke":
+        params.update(name=args.operation, comparison=args.comparison, view_point=args.view_point,
+                      network=args.network, expected=args.expect_revision, data=_operation_data(args))
+    try:
+        live = _live_or_file(args.path, "plugin-operation", **params)
+    except SystemExit as exc:
+        raise GateError("plugin_window_unreachable", str(exc), model=args.path) from exc
+    if live is not None:
+        return live
+    original = revision(args.path)
+    api = _api(args.path)
+    result = dispatch(api, **params)
+    if result.get("updated"):
+        def guard():
+            if revision(args.path) != original or find_open_window(args.path):
+                raise ValueError("Decision changed or opened during the operation. Read again.")
+        api.save(before_replace=guard)
+        result.update(saved=True, via="file")
+    return result
+
+
 def cmd_plugin(args: argparse.Namespace) -> int:
     from smanp.plugins.store import PluginStore, StoreError
     from smanp.storage.review import PRIVACY, export_review, trust_digest
 
     store = PluginStore()
     try:
-        if args.action == "review":
+        if args.action in ("invoke", "operations"):
+            _print(_plugin_operation(args))
+        elif args.action == "review":
             folder = export_review(args.model, args.out)
             print(PRIVACY, file=sys.stderr)
             _print({"folder": str(folder), "prompt": str(folder / "REVIEW.txt")})
@@ -1249,11 +1305,13 @@ def cmd_plugin(args: argparse.Namespace) -> int:
             raise StoreError(f"Unknown plugin action: {args.action}")
     except GateError:
         raise
-    except (ValueError, OSError, StoreError) as exc:
+    except (ValueError, OSError, StoreError, RuntimeError, LookupError) as exc:
         raise GateError(
             "plugin_" + args.action + "_failed",
             str(exc),
-            model=getattr(args, "model", None),
+            model=getattr(args, "model", None) or getattr(args, "path", None),
+            plugin=getattr(args, "plugin", None),
+            operation=getattr(args, "operation", None),
         ) from exc
     return 0
 
@@ -1267,6 +1325,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     plugin = sub.add_parser("plugin", help="Discover, install and review plugin releases")
     actions = plugin.add_subparsers(dest="action", required=True)
+    for action in ("operations", "invoke"):
+        command = actions.add_parser(action, help="List or invoke declared prioritizer operations")
+        command.add_argument("path")
+        command.add_argument("plugin", help="Package ID or qualified prioritizer ID")
+        command.set_defaults(func=cmd_plugin)
+        if action == "invoke":
+            command.add_argument("operation")
+            command.add_argument("--comparison", required=True)
+            command.add_argument("--view-point", required=True)
+            command.add_argument("--network")
+            command.add_argument("--expect-revision")
+            source = command.add_mutually_exclusive_group()
+            source.add_argument("--json", dest="payload")
+            source.add_argument("--file")
+            source.add_argument("--stdin", action="store_true")
     review = actions.add_parser("review", help="Export private model data and source without running it")
     review.add_argument("model")
     review.add_argument("--out", required=True, help="New local review directory")
@@ -1629,9 +1702,10 @@ def build_parser() -> argparse.ArgumentParser:
     gj.add_argument("--network")
     gj.set_defaults(func=cmd_get_judgment)
 
-    prompt = sub.add_parser("prioritizer-prompt", help="Write an AI Markdown update prompt")
+    prompt = sub.add_parser("prioritizer-prompt", help="Write a prioritizer update prompt")
     prompt.add_argument("path")
     prompt.add_argument("--network")
+    prompt.add_argument("--plugin", help="Qualified prioritizer ID, defaults to AI Markdown")
     prompt.add_argument("--comparison")
     prompt.add_argument("--view-point", dest="view_point")
     prompt.add_argument("--all-out-of-date", dest="all_stale", action="store_true")

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from examples.plugin_sdk.analysis import Shortlist
-from examples.plugin_sdk.method import InverseCost
+from smanp.resources.examples.inverse_cost.src.inverse_cost.analysis import Shortlist
+from smanp.resources.examples.inverse_cost.src.inverse_cost.method import InverseCost
 from smanp.plugin import (
     AnalysisContext,
     CalculationError,
@@ -53,8 +53,8 @@ def guard(event, args):
     if event=="import" and args[0].startswith(("PySide","PyQt","matplotlib","smanp.library")):
         raise AssertionError(args[0])
 sys.addaudithook(guard)
-from examples.plugin_sdk.analysis import Shortlist
-from examples.plugin_sdk.method import InverseCost
+from smanp.resources.examples.inverse_cost.src.inverse_cost.analysis import Shortlist
+from smanp.resources.examples.inverse_cost.src.inverse_cost.method import InverseCost
 from smanp.plugin import AnalysisContext, calculate, run_analysis
 from smanp.plugin.testing import comparison, assert_priorities
 pair=comparison({"a":"A","b":"B"})
@@ -219,7 +219,7 @@ def test_nested_analysis_result_must_be_finite_json(bad):
 
 
 def test_editor_load_has_no_side_effects(qtbot):
-    from examples.plugin_sdk.ui import CostEditor
+    from smanp.resources.examples.inverse_cost.src.inverse_cost.ui import CostEditor
     from smanp.plugin.ui import EditorActions
 
     writes = []

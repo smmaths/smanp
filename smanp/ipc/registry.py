@@ -14,6 +14,22 @@ _LOCK_SUFFIX = ".lock"
 def _pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
+    if os.name == "nt":
+        # On Windows os.kill(pid, 0) can terminate the target.
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return ctypes.get_last_error() != 87  # ERROR_INVALID_PARAMETER
+        try:
+            return kernel.WaitForSingleObject(handle, 0) != 0
+        finally:
+            kernel.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -109,8 +125,6 @@ def register_window(*, path: str | Path, host: str, port: int, pid: int | None =
     pid_i = int(pid if pid is not None else os.getpid())
     windows = _prune(_read_raw(registry_path()))
     windows = [w for w in windows if not (w["pid"] == pid_i and w["path"] == path_s)]
-    # One registration per path: latest window wins.
-    windows = [w for w in windows if w["path"] != path_s]
     windows.append({"pid": pid_i, "path": path_s, "host": host, "port": int(port)})
     _write_raw(registry_path(), windows)
 
@@ -134,7 +148,7 @@ def find_window(path: str | Path) -> dict[str, Any] | None:
     path_s = normalize_package_path(path)
     windows = _prune(_read_raw(registry_path()))
     _write_raw(registry_path(), windows)
-    for w in windows:
-        if w["path"] == path_s:
-            return w
-    return None
+    matches = [w for w in windows if w["path"] == path_s]
+    if len(matches) > 1:
+        raise RuntimeError("Multiple windows own this decision. Close duplicate windows first.")
+    return matches[0] if matches else None

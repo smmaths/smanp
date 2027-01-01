@@ -70,3 +70,7 @@ Open independent embedded 1.4 and official distribution-only 2.0 simultaneously.
 ## Evidence to retain
 
 Keep source projects, independently calculated cases, reproducible build commands, sample decisions, survey responses, upgrade failures and expected CLI output in test fixtures. Generate installers and large archives as release artifacts. Record exact digests and runtime versions. Keep private research material out of fixtures. Follow the [planning conventions](../../conventions.md) for handoff.
+
+## Agent operation acceptance trial
+
+For AI Markdown and Adams, discover operations and read a scoped judgment through the CLI. Submit raw ID-keyed scores. Check normalized results after reopening. Reject a mismatched method, unknown operation, incomplete or invalid scores and changed answers, settings or options without changing saved bytes. Repeat against a live window. A dirty window must retain unrelated edits and report an unsaved update. An unreachable owner must block disk fallback. Batch prompts exclude fresh and incomplete discussions. Verify legacy Markdown commands, manual Adams exchange and exact older pins.

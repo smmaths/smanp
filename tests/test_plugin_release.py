@@ -1,15 +1,11 @@
 """Release boundaries that require multiple calls, profiles or UI surfaces."""
 
-import json
 import shutil
-from types import SimpleNamespace
 
 import pytest
 
-from smanp.cli.main import main
 from smanp.library import DecisionAPI
 from smanp.plugins.build import build_plugin
-from smanp.plugins.markdown_prompt import judgment, prioritizer_prompt
 from smanp.plugins.upgrade import apply_upgrade, preview_upgrade
 from smanp.storage.inspection import inspect_artifact, inspect_package
 from test_plugin_examples import ROOT, _hierarchy, _install, _seed_official
@@ -127,61 +123,6 @@ def test_unchanged_schema_preview_history_and_independent_copy(awesome, tmp_path
         apply_upgrade(path, out=tmp_path / "copy", **params)
 
 
-def test_markdown_live_and_disk_updates(tmp_path, monkeypatch, capsys):
-    from smanp.ui.ipc_bridge import IpcBridge
-
-    _install(ROOT / "examples/ai_markdown", tmp_path, None)
-    api = DecisionAPI()
-    key, ids = _hierarchy(api, ("A", "B"))
-    vp = api.decision.view_points[0].id
-    api.set_comparison_method(key, "examples.ai-markdown:markdown")
-    text = "  Preserve exactly.\n\n"
-    api.set_judgment(key, vp, {"markdown": text})
-    path = api.save(tmp_path / "research")
-    net = api.decision.root.id
-    row = judgment(api, key, vp, net)
-    scores = {ids[0]: 1, ids[1]: 3}
-    args = [
-        "set-judgment",
-        str(path),
-        key,
-        vp,
-        json.dumps(scores),
-        "--network",
-        net,
-        "--expect-markdown-hash",
-        row["markdown_hash"],
-        "--expect-option-revision",
-    ]
-    assert main(args + ["bad"]) == 1
-    assert main(args + [row["option_revision"]]) == 0
-    api.open(path)
-    stored = judgment(api, key, vp, net)["payload"]
-    assert (
-        stored["markdown"] == text
-        and stored["scores_for"] == row["markdown_hash"]
-        and stored["generated_at"]
-    )
-    assert "set-judgment" not in prioritizer_prompt(path, api=api, all_stale=True)
-    original = path.read_bytes()
-    api.set_judgment(key, vp, {**stored, "markdown": "new"})
-    owner = SimpleNamespace(api=api, _window=SimpleNamespace(_dirty=True))
-
-    def live(path, op, **params):
-        return IpcBridge._handle(owner, dict(op=op, **params))
-
-    monkeypatch.setattr("smanp.cli.main._live_or_file", live)
-    assert main(args + [row["option_revision"]]) == 1
-    row = judgment(api, key, vp, net)
-    args[args.index("--expect-markdown-hash") + 1] = row["markdown_hash"]
-    api.decision.root.find_node(ids[0])[1].name = "Renamed"
-    assert main(args + [row["option_revision"]]) == 1
-    updated = judgment(api, key, vp, net)
-    assert main(args + [updated["option_revision"]]) == 0
-    assert judgment(api, key, vp, net)["payload"]["markdown"] == "new"
-    assert path.read_bytes() == original
-
-
 def test_shared_settings_roundtrip_and_survey(tmp_path):
     from smanp.plugin import Invalid
     from smanp.survey.spec import structure_fingerprint
@@ -214,29 +155,29 @@ def test_installed_trial_plugins_together(tmp_path):
     vp = api.decision.view_points[0].id
     api.set_comparison_method(key, "local.squared:score")
     api.set_judgment(key, vp, {a: 1, b: 2})
-    item = api.add_analysis("local.spread:summary", options={
-        "target": {"key": key, "view_point_id": vp}
-    })
+    item = api.add_analysis(
+        "local.spread:summary", options={"target": {"key": key, "view_point_id": vp}}
+    )
     path = api.save(tmp_path / "trial.smanp")
     second = DecisionAPI()
     second.open(path)
-    assert second.local_priority(key, vp) == pytest.approx({a: .2, b: .8})
-    assert second.run_analysis(item.id)["spread"] == pytest.approx(.6)
+    assert second.local_priority(key, vp) == pytest.approx({a: 0.2, b: 0.8})
+    assert second.run_analysis(item.id)["spread"] == pytest.approx(0.6)
 
 
 def test_installed_example_copy_is_editable(tmp_path, monkeypatch):
     import stat
     from smanp.cli import main as cli
 
-    source = tmp_path / "distribution" / "roc"
-    shutil.copytree(ROOT / "examples/roc", source)
+    source = tmp_path / "distribution" / "inverse_cost"
+    shutil.copytree(ROOT / "smanp/resources/examples/inverse_cost", source)
     monkeypatch.setattr(cli, "_example_root", lambda: source.parent)
     readme = source / "README.md"
     original = readme.stat().st_mode
     try:
         readme.chmod(stat.S_IREAD)
         dest = tmp_path / "editable"
-        cli._plugin_examples("roc", dest)
+        cli._plugin_examples("inverse_cost", dest)
         assert (dest / "README.md").stat().st_mode & stat.S_IWRITE
         assert not list(dest.rglob("__pycache__"))
         with pytest.raises(ValueError):

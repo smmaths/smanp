@@ -1,1 +1,0 @@
-"""Rank-Order Centroid prioritizer."""

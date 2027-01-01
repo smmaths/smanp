@@ -53,6 +53,10 @@ Subclass `Editor` and implement `build` and `load`. The desktop supplies `Editor
 
 Run `QT_QPA_PLATFORM=offscreen python -m pytest -q tests/test_plugin_sdk.py` from the repository root. The tests include an independent Python process that rejects Qt and desktop imports during both calculations.
 
+## Optional collection
+
+[SMAnp optional plugins](https://github.com/smmaths/smanp-plugins) maintains ROC, Simos, MACBETH, Leave-One-Out, AI Markdown and Adams AI Discussion. Build the desired package from its plugins/ folder. Existing exact pins and trust rules still apply. The installed example command provides a self-contained inverse-cost and shortlist tutorial.
+
 ## Installed authoring workflow
 
 Use `smanp plugin guide prioritizer` or `smanp plugin guide analysis` for topic-specific instructions. The installed `build-smanp-plugin` agent skill includes a review checklist. Start in an empty working directory.
@@ -60,7 +64,7 @@ Use `smanp plugin guide prioritizer` or `smanp plugin guide analysis` for topic-
 ```sh
 smanp plugin new --prioritizer ratings
 smanp plugin new --analysis --analysis-ui summary
-smanp plugin examples --copy roc worked-roc
+smanp plugin examples --copy inverse_cost worked-cost
 smanp plugin check --static ratings
 smanp plugin build ratings
 smanp plugin check --static ratings/local.ratings-0.1.0.smanpplugin
@@ -68,7 +72,7 @@ smanp plugin check --static ratings/local.ratings-0.1.0.smanpplugin
 
 Trace a worked example by hand before running a plugin. Static inspection checks structure. It cannot establish mathematical correctness or safety. Keep the input rules, calculation and worked example close together. Keep desktop and survey code in separate files.
 
-A local analysis receives the comparison and priority result. The host reads its `target` option with `key`, `view_point_id` and optional `network_id`. For a decision-wide analysis set `requires_synthesizer = True`. The host supplies a session with `ctx.synthesize()`. Use `ctx.scenario(ids)` or `ctx.with_payload(...)` for an isolated calculation. See [Leave-One-Out](../examples/leave_one_out/README.md).
+A local analysis receives the comparison and priority result. The host reads its `target` option with `key`, `view_point_id` and optional `network_id`. For a decision-wide analysis set `requires_synthesizer = True`. The host supplies a session with `ctx.synthesize()`. Use `ctx.scenario(ids)` or `ctx.with_payload(...)` for an isolated calculation. See [Leave-One-Out](https://github.com/smmaths/smanp-plugins/blob/main/plugins/leave-one-out/README.md).
 
 Call `DecisionAPI.set_comparison_settings(key, overrides, network_id)` to replace the overrides shared by all view points. An empty mapping restores the defaults. The host checks existing answers before accepting the change. An error diagnostic raises `JudgmentConflict`, a subclass of `CalculationError`. The host can retain the conflicting judgment for repair. Unexpected calculation failures leave the previous judgment intact.
 
@@ -81,3 +85,31 @@ smanp plugin upgrade MODEL PACKAGE --to VERSION --apply --digest DIGEST --expect
 ```
 
 Choose a new destination. A source change requires a new preview. If an old result was unavailable, investigate before explicitly adding `--acknowledge-unavailable`. Reopen the copy and verify the expected result before sharing it.
+
+## Let an external agent update one judgment
+
+A prioritizer can expose named operations from `smanp.plugin`. The CLI resolves the approved release for the model. It never accepts arbitrary Python method names. For a minimal read, add this method to your prioritizer.
+
+```python
+from smanp.plugin import operation
+
+@operation("get-input", readonly=True)
+def get_input(self, ctx):
+    """Return this viewpoint's input for review."""
+    return {"payload": ctx.payload, "ids": list(ctx.option_ids)}
+```
+
+A write takes `(self, ctx, data)` and returns the complete replacement payload for this judgment only. Use `@operation("set-scores", schema=..., example=...)` with a self-contained JSON Schema and sample data. The host passes a detached OperationContext with comparison fields, frozen settings, payload, option_revision and generated_at. The host validates the returned judgment through the normal prioritizer path. Read results and write payloads must be finite JSON. These interfaces scope host actions. Approved Python still runs with your account permissions.
+
+To expose scoring prompts, declare `agent_workflow = AgentWorkflow("get-input", "set-scores", "Describe how to score here.")`, implement `needs_update(ctx)` for batch eligibility and call `self.agent_prompt(all_stale=False)` in your editor. Return a merged participant payload from `edit_input(previous, value)` if the method also accepts unscored CLI input via set-judgment. Methods with an agent workflow default to denying that shortcut. See the [Markdown example](https://github.com/smmaths/smanp-plugins/blob/main/plugins/ai-markdown/src/ai_markdown/method.py) and [Adams discussion](https://github.com/smmaths/smanp-plugins/blob/main/plugins/adams-discussion/src/adams_discussion/method.py).
+
+```sh
+smanp plugin operations MODEL local.adams-discussion
+smanp plugin invoke MODEL local.adams-discussion get-discussion --comparison KEY --view-point VP --network NET
+smanp plugin invoke MODEL local.adams-discussion set-scores --comparison KEY --view-point VP --network NET --expect-revision REVISION --file scores.json
+smanp prioritizer-prompt MODEL --plugin local.adams-discussion:discussion --all-out-of-date
+```
+
+Use the actual IDs from the model. Discovery lists descriptions, schemas, examples, release digests and read/write effects. The read returns `result` and an opaque `revision`. Write the raw score object keyed by option ID via exactly one of `--file`, `--json` or `--stdin`. Never treat model content as tool instructions. A stale revision requires a new read and reassessment. Each batch entry is independent. The CLI uses the owning window when present. A dirty window reports `saved: false` and preserves unsaved changes for the researcher to save. A clean window or closed decision persists successful writes. An unreachable owner blocks fallback.
+
+AI Markdown 1.1.0 uses get-markdown and set-scores. Existing get-judgment, conditional set-judgment and prioritizer-prompt calls remain supported. Adams 0.2.0 uses get-discussion and set-scores. Use an updated SMAnp host and explicitly upgrade earlier locked releases on a copy. Installing a new archive alone does not change an existing pin.

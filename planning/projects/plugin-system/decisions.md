@@ -31,3 +31,11 @@ Implement every existing prioritizer and analysis as a first-party plugin throug
 ### Consequences and verification
 
 Distribution determines where code comes from and how its digest is trusted. It grants no additional programming interfaces. Preserve the distinction between an earlier independent release and a later official release of the same plugin. See [resolution](01-resolution.md#official-releases) and [acceptance tests](03-delivery.md#first-party-plugin-acceptance).
+
+## 0003 — Maintain optional plugins separately
+
+**Accepted** by owner direction to adopt the hybrid repository model.
+
+SMAnp supplies the SDK, required first-party packages and a self-contained inverse-cost and shortlist tutorial. [smmaths/smanp-plugins](https://github.com/smmaths/smanp-plugins) maintains ROC, Simos, MACBETH, Leave-One-Out, AI Markdown and Adams AI Discussion as individually versioned packages. Independent authors can also maintain their own repositories.
+
+This boundary lets researchers test against an installed host and publish on their own schedules. Repository ownership gives no approval or embedding privileges. Decisions 0001 and 0002 still apply. Preserve existing IDs, archive contents and lock semantics. Test the host wheel without a collection checkout and verify optional package digests and integration tests in the collection. See the [collection decision](https://github.com/smmaths/smanp-plugins/blob/main/planning/projects/plugin-collection/decisions.md).

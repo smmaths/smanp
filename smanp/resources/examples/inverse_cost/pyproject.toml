@@ -1,0 +1,13 @@
+[project]
+name = "smanp-inverse-cost"
+version = "1.0.0"
+
+[project.entry-points."smanp.prioritizers"]
+cost = "inverse_cost.method:InverseCost"
+
+[project.entry-points."smanp.analyses"]
+shortlist = "inverse_cost.analysis:Shortlist"
+
+[tool.smanp]
+id = "tutorial.inverse-cost"
+api = "1.0"

@@ -51,15 +51,12 @@ def verify(work, *, desktop=False):
             "build-smanp-plugin", target=target, directory=work / target
         )
         assert len(written) >= 2
-    examples = _plugin_examples()["examples"]
-    assert set(examples) == {"roc", "simos", "macbeth", "ai_markdown", "leave_one_out"}
-    for name in examples:
-        _plugin_examples(name, work / name)
-        package = build_plugin(work / name)
-        artifact = inspect_artifact(package)
-        if name == "roc":
-            digest = artifact.digest
-            PluginStore().install(package, digest=digest)
+    assert _plugin_examples()["examples"] == ["inverse_cost"]
+    project = work / "tutorial"
+    _plugin_examples("inverse_cost", project)
+    package = build_plugin(project)
+    digest = inspect_artifact(package).digest
+    PluginStore().install(package, digest=digest)
     api = DecisionAPI()
     goal = api.add_node(api.add_cluster("Goal").id, "Choice")
     nodes = [api.add_alternative(label) for label in ("A", "B")]
@@ -68,8 +65,8 @@ def verify(work, *, desktop=False):
     net = api.decision.root
     key = net.comparison_key_node_cluster(goal.id, net.alternatives_cluster().id)
     vp = api.decision.view_points[0].id
-    api.set_comparison_method(key, "examples.roc:roc")
-    api.set_judgment(key, vp, [node.id for node in nodes])
+    api.set_comparison_method(key, "tutorial.inverse-cost:cost")
+    api.set_judgment(key, vp, {nodes[0].id: 1, nodes[1].id: 3})
     item = api.add_analysis("structure_summary")
     path = api.save(work / "trial.smanp")
     with ZipFile(path) as archive:
@@ -96,7 +93,7 @@ def verify(work, *, desktop=False):
 def verify_desktop(path, digest, key, vp, first, analysis_id):
     """Drive the installed main window and real nested Qt review dialogs."""
     os.environ["SMANP_IPC_DIR"] = str(path.parent / "ipc")
-    from PySide6.QtCore import QModelIndex, QTimer, Qt
+    from PySide6.QtCore import QTimer, Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
     from smanp.ui.main_window import MainWindow
@@ -122,9 +119,7 @@ def verify_desktop(path, digest, key, vp, first, analysis_id):
         # macOS can suppress the QMessageBox title. Verify the review controls
         # and the exact generated release before interacting with this dialog.
         cancel = dialog.button(QMessageBox.StandardButton.Cancel)
-        approve = next(
-            (b for b in dialog.buttons() if b.text() == "Approve all"), None
-        )
+        approve = next((b for b in dialog.buttons() if b.text() == "Approve all"), None)
         if (
             not pending
             or cancel is None
@@ -132,7 +127,7 @@ def verify_desktop(path, digest, key, vp, first, analysis_id):
             or approve is None
             or dialog.buttonRole(approve) != QMessageBox.ButtonRole.AcceptRole
             or digest not in dialog.detailedText().splitlines()
-            or "class RankOrderCentroid" not in dialog.detailedText()
+            or "class InverseCost" not in dialog.detailedText()
         ):
             errors.append((dialog.windowTitle(), dialog.text()))
             dialog.reject()
@@ -160,13 +155,13 @@ def verify_desktop(path, digest, key, vp, first, analysis_id):
         panel.select_comparison(key)
         QTest.qWait(150)
         editor = panel.editor_host.itemAt(0).widget()
-        assert type(editor).__name__ == "RocEditor" and editor.isVisible()
+        assert type(editor).__name__ == "CostEditor" and editor.isVisible()
         assert math.isclose(window.api.local_priority(key, vp)[first], 0.75)
-        model = editor.list.model()
-        assert model.moveRow(QModelIndex(), 0, QModelIndex(), 2)
+        editor.fields[first].setText("9")
+        editor.fields[first].editingFinished.emit()
         assert math.isclose(window.api.local_priority(key, vp)[first], 0.25)
         assert window._dirty
-        print("ROC editor updated priorities", flush=True)
+        print("Inverse cost editor updated priorities", flush=True)
 
         window.show_stage("analysis")
         panel = window.analysis_panel

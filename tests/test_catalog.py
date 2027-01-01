@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from examples.plugin_sdk.analysis import Shortlist
-from examples.plugin_sdk.method import InverseCost
+from smanp.resources.examples.inverse_cost.src.inverse_cost.analysis import Shortlist
+from smanp.resources.examples.inverse_cost.src.inverse_cost.method import InverseCost
 from smanp.catalog import Catalog, Release
 from smanp.cli.main import main
 from smanp.library import DecisionAPI
@@ -185,3 +185,33 @@ def test_unavailable_plugin_method_does_not_use_an_alias():
     with pytest.raises(KeyError, match=METHOD):
         api.set_judgment(key, vp, {a.id: 2, b.id: 4})
     assert "direct" in {method.id for method in api.catalog.methods()}
+
+
+def test_operations_use_declared_handlers_and_detached_inputs():
+    from smanp.plugin import operation
+    from smanp.plugins.operations import discover, invoke
+
+    class EditableCost(InverseCost):
+        @operation("read-costs", readonly=True)
+        def read(self, ctx):
+            return ctx.payload
+
+        @operation("replace-costs")
+        def write(self, ctx, costs):
+            return costs
+
+    api, key, vp, _, a, b = model(OLD, EditableCost)
+    methods = discover(api, OLD.package)["methods"]
+    assert [op["name"] for op in methods[0]["operations"]] == [
+        "read-costs", "replace-costs"
+    ]
+    with pytest.raises(ValueError, match="Unknown operation"):
+        invoke(api, METHOD, "prioritize", key, vp)
+    snapshot = invoke(api, METHOD, "read-costs", key, vp)
+    snapshot["result"][a] = 8
+    assert api.local_priority(key, vp)[a] == pytest.approx(2 / 3)
+    params = dict(data={a: 8, b: 4}, expected=snapshot["revision"])
+    invoke(api, METHOD, "replace-costs", key, vp, **params)
+    assert api.local_priority(key, vp)[a] == pytest.approx(1 / 3)
+    with pytest.raises(ValueError, match="stale"):
+        invoke(api, METHOD, "replace-costs", key, vp, **params)

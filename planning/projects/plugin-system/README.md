@@ -4,7 +4,9 @@
 
 **Design status — Under review.** The owner decisions below are settled. The remaining design recommendations await acceptance. Track implementation in [#5](https://github.com/smmaths/smanp/issues/5).
 
-[Planning index](../../README.md) · [Workflow](../../conventions.md) · [Decisions 0001–0002 — Versioning and official plugins](decisions.md)
+[Planning index](../../README.md) · [Workflow](../../conventions.md) · [Decisions 0001–0003 — Versioning, bundled and optional plugins](decisions.md)
+
+The [optional collection](https://github.com/smmaths/smanp-plugins) owns the six optional packages and their integration tests. See [decision 0003](decisions.md#0003--maintain-optional-plugins-separately).
 
 This is the consolidated specification formerly in plugin-research/codex-final. The [Codex proposal](research/codex/README.md) and [Cursor expansion](research/cursor/README.md) remain available as historical research. Their code observations describe the checkout at review time. Recheck them before implementation, particularly the survey and CLI paths.
 
