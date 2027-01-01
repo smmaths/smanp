@@ -23,4 +23,4 @@ def __getattr__(name: str):
 
 
 __all__ = ["DecisionAPI"]
-__version__ = "0.2.3"
+__version__ = "0.3.0"
