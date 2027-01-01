@@ -14,7 +14,9 @@ QT_QPA_PLATFORM=offscreen python -m pytest -q -rs
 python -m pip wheel --no-deps --wheel-dir dist .
 ```
 
-Install the resulting wheel into a separate environment, without an editable checkout. Run `python -I -B tests/installed_plugin_smoke.py` with that interpreter. The script creates two temporary profiles, installs the agent skill for four targets, copies and builds five examples, checks the mixed ROC and official analysis model, verifies refusal before approval and verifies the reopened results. It approves only the test ROC digest in the disposable profile. Repeat with the application directory read-only. The manual [workflow](../../../.github/workflows/plugin-smoke.yml) runs the wheel smoke check on three systems. It restricts write access to the installed package and verifies that a write fails before exercising both profiles. It does not test a native installer.
+Install the resulting wheel into a separate environment, without an editable checkout. Run `python -I -B tests/installed_plugin_smoke.py` with that interpreter. The script creates two temporary profiles, installs the agent skill for four targets, copies and builds five examples, checks the mixed ROC and official analysis model, verifies refusal before approval and verifies the reopened results. It approves only the test ROC digest in the disposable profile. Repeat with the application directory read-only. The manual [workflow](../../../.github/workflows/plugin-smoke.yml) runs the wheel smoke check on three systems. It restricts write access to the installed package and verifies that a write fails before exercising both profiles. A separate Qt step uses the installed main window, cancels and approves the review dialog for the generated ROC model, reorders the options, refreshes and expands the structure analysis, saves and reopens. The first option must move from 0.75 to 0.25 and stay there after reopening.
+
+Run `python -I -B tests/installed_plugin_smoke.py --qt` on an active desktop or set `QT_QPA_PLATFORM=offscreen` as in CI. The script uses disposable profiles and automatically approves only the generated test release after matching the review details. It drives the editor through its list model. Native installers, file pickers and physical drag gestures still need manual verification.
 
 ## Evidence from this review
 
@@ -28,7 +30,7 @@ Full regression run passed 501 tests. The existing CV-008 full Hamburger import 
 
 ## Evidence still needed
 
-1. Capture macOS and Windows installed runs, including clean profiles, read-only application paths, desktop startup and review dialogs. Record OS, Python, SMAnp build, digest and test output. The [initial workflow run](https://github.com/smmaths/smanp/actions/runs/53082385366) passed the two-profile wheel checks on macOS and Windows. Ubuntu needed additional Qt runtime libraries.
+1. Verify native macOS and Windows desktop behavior, including startup and review dialogs. Record OS, Python, SMAnp build, digest and test output. The [read-only wheel workflow](https://github.com/smmaths/smanp/actions/runs/53082603517) passed the two-profile checks on all three systems. The installed Qt sequence also passed on a Linux Wayland desktop.
 2. Have independent researchers perform the [manual trace](03-delivery.md#manual-readability-review) on the SDK, first-party sources, ROC, Simos, MACBETH, AI Markdown and Leave-One-Out. Record where they needed help and repeat after any corrections.
 3. Give a second researcher the trial kit. Record their independent review, approval choices, results and reopened copy. Automated profile isolation cannot establish usability.
 4. Before closing, compare the evidence with the full [acceptance trials](03-delivery.md#awesome-acceptance-trial). Offscreen construction and automated browser checks do not certify every interactive desktop path or platform.

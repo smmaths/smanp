@@ -44,3 +44,9 @@ jobs:
         env:
           SMANP_VERIFY_READ_ONLY: '1'
         run: python -I -B tests/installed_plugin_smoke.py
+      - name: Exercise installed Qt plugin interface
+        timeout-minutes: 4
+        env:
+          QT_QPA_PLATFORM: offscreen
+          SMANP_VERIFY_READ_ONLY: '1'
+        run: python -I -B tests/installed_plugin_smoke.py --qt
