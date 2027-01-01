@@ -119,25 +119,25 @@ def verify_desktop(path, digest, key, vp, first, analysis_id):
         dialog = app.activeModalWidget()
         if not isinstance(dialog, QMessageBox):
             return
+        # macOS can suppress the QMessageBox title. Verify the review controls
+        # and the exact generated release before interacting with this dialog.
+        cancel = dialog.button(QMessageBox.StandardButton.Cancel)
+        approve = next(
+            (b for b in dialog.buttons() if b.text() == "Approve all"), None
+        )
         if (
-            dialog.windowTitle() != "Review decision code"
-            or not pending
-            or digest not in dialog.detailedText()
+            not pending
+            or cancel is None
+            or dialog.defaultButton() != cancel
+            or approve is None
+            or dialog.buttonRole(approve) != QMessageBox.ButtonRole.AcceptRole
+            or digest not in dialog.detailedText().splitlines()
             or "class RankOrderCentroid" not in dialog.detailedText()
         ):
             errors.append((dialog.windowTitle(), dialog.text()))
             dialog.reject()
             return
-        action = pending.pop(0)
-        button = dialog.button(QMessageBox.StandardButton.Cancel)
-        if action == "approve":
-            button = next(
-                (b for b in dialog.buttons() if b.text() == "Approve all"), None
-            )
-        if button is None:
-            errors.append(f"Missing review button for {action}")
-            dialog.reject()
-            return
+        button = cancel if pending.pop(0) == "cancel" else approve
         button.click()
 
     timer = QTimer()
