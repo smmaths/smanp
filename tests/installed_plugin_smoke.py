@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import sys
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 from zipfile import ZipFile
 
 
@@ -28,6 +29,16 @@ def verify(work):
     from smanp.storage.review import trust_digest
 
     assert Path(smanp.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+    if os.environ.get("SMANP_VERIFY_READ_ONLY") == "1":
+        package = Path(smanp.__file__).resolve().parent
+        probe = package / f".write-check-{uuid4().hex}"
+        try:
+            probe.touch(exist_ok=False)
+        except PermissionError:
+            print("Verified read-only installation")
+        else:
+            probe.unlink()
+            raise AssertionError("Installed package is writable")
     print(platform.platform(), sys.version, smanp.__file__)
     for target in ("generic", "cursor", "claude", "chatgpt"):
         written = install_skill("build-smanp-plugin", target=target, directory=work / target)

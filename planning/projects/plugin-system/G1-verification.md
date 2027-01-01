@@ -2,7 +2,7 @@
 
 [Parent #5](https://github.com/smmaths/smanp/issues/5) · [Criteria](03-delivery.md) · [Decisions](decisions.md)
 
-Base f54f8c8 plus local changes. GitHub remains the work tracker. Keep the release review open until independent evidence is available.
+Implementation baseline d13ba2f. GitHub remains the work tracker. Keep the release review open until independent evidence is available.
 
 ## Reproduce the checks
 
@@ -14,7 +14,7 @@ QT_QPA_PLATFORM=offscreen python -m pytest -q -rs
 python -m pip wheel --no-deps --wheel-dir dist .
 ```
 
-Install the resulting wheel into a separate environment, without an editable checkout. Run `python -I -B tests/installed_plugin_smoke.py` with that interpreter. The script creates two temporary profiles, installs the agent skill for four targets, copies and builds five examples, checks the mixed ROC and official analysis model, verifies refusal before approval and verifies the reopened results. It approves only the test ROC digest in the disposable profile. Repeat with the application directory read-only. The manual [workflow](../../../.github/workflows/plugin-smoke.yml) runs the wheel smoke check on three systems. It does not change file permissions or test a native installer.
+Install the resulting wheel into a separate environment, without an editable checkout. Run `python -I -B tests/installed_plugin_smoke.py` with that interpreter. The script creates two temporary profiles, installs the agent skill for four targets, copies and builds five examples, checks the mixed ROC and official analysis model, verifies refusal before approval and verifies the reopened results. It approves only the test ROC digest in the disposable profile. Repeat with the application directory read-only. The manual [workflow](../../../.github/workflows/plugin-smoke.yml) runs the wheel smoke check on three systems. It restricts write access to the installed package and verifies that a write fails before exercising both profiles. It does not test a native installer.
 
 ## Evidence from this review
 
@@ -28,7 +28,7 @@ Full regression run passed 501 tests. The existing CV-008 full Hamburger import 
 
 ## Evidence still needed
 
-1. Capture macOS and Windows installed runs, including clean profiles, read-only application paths, desktop startup and review dialogs. Record OS, Python, SMAnp build, digest and test output. No remote workflow was dispatched.
+1. Capture macOS and Windows installed runs, including clean profiles, read-only application paths, desktop startup and review dialogs. Record OS, Python, SMAnp build, digest and test output. The [initial workflow run](https://github.com/smmaths/smanp/actions/runs/53082385366) passed the two-profile wheel checks on macOS and Windows. Ubuntu needed additional Qt runtime libraries.
 2. Have independent researchers perform the [manual trace](03-delivery.md#manual-readability-review) on the SDK, first-party sources, ROC, Simos, MACBETH, AI Markdown and Leave-One-Out. Record where they needed help and repeat after any corrections.
 3. Give a second researcher the trial kit. Record their independent review, approval choices, results and reopened copy. Automated profile isolation cannot establish usability.
 4. Before closing, compare the evidence with the full [acceptance trials](03-delivery.md#awesome-acceptance-trial). Offscreen construction and automated browser checks do not certify every interactive desktop path or platform.

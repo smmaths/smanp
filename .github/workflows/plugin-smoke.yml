@@ -13,14 +13,34 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Install Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0
       - name: Install from a wheel
         shell: bash
         run: |
           python -m pip wheel --no-deps --wheel-dir dist .
           python -m pip install dist/smanp-*.whl
+      - name: Protect installed package on Linux and macOS
+        if: runner.os != 'Windows'
+        run: |
+          package=$(python -I -B -c "import pathlib, smanp; print(pathlib.Path(smanp.__file__).parent)")
+          chmod -R a-w "$package"
+      - name: Protect installed package on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $package = python -I -B -c "import pathlib, smanp; print(pathlib.Path(smanp.__file__).parent)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+          icacls $package /deny "${user}:(OI)(CI)(WD,AD)"
       - name: Exercise separate author and reader profiles
+        env:
+          SMANP_VERIFY_READ_ONLY: '1'
         run: python -I -B tests/installed_plugin_smoke.py
