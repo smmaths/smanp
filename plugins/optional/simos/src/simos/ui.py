@@ -1,6 +1,6 @@
 """Card list for Revised Simos. Best rank at the top."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -50,10 +50,24 @@ class SimosEditor(Editor):
         self.ties = {}
         names = {option.id: option.name for option in self.ctx.options}
         ranks = payload.get("ranks") or [[option.id] for option in self.ctx.options]
-        for group in ranks:
+        # Keep gaps only between ranks that were adjacent before deletion.
+        retained = []
+        self._cards = []
+        gaps = payload.get("white_cards") or []
+        for position, rank in enumerate(ranks):
+            group = [key for key in rank if key in names]
+            if not group:
+                continue
+            if retained:
+                previous = retained[-1][0]
+                adjacent = previous + 1 == position
+                self._cards.append(gaps[previous] if adjacent and previous < len(gaps) else -1)
+            retained.append((position, group))
+        groups = [group for _, group in retained]
+        seen = {key for group in groups for key in group}
+        groups.extend([key] for key in names if key not in seen)
+        for group in groups:
             for index, option_id in enumerate(group):
-                if option_id not in names:
-                    continue
                 item = QListWidgetItem()
                 item.setData(Qt.ItemDataRole.UserRole, option_id)
                 row = QWidget(self.list)
@@ -69,8 +83,8 @@ class SimosEditor(Editor):
                 self.list.setItemWidget(item, row)
                 self.ties[option_id] = tick
         self._sync_tie_enabled()
-        self._cards = list(payload.get("white_cards") or [])
-        self.ratio.setValue(float(payload.get("z") or 4))
+        with QSignalBlocker(self.ratio):
+            self.ratio.setValue(float(payload.get("z") or 4))
         self._rebuild_gaps()
 
     def _sync_tie_enabled(self):
@@ -92,13 +106,15 @@ class SimosEditor(Editor):
             if widget is not None:
                 widget.deleteLater()
         groups = self._groups()
+        self.ratio.setEnabled(len(groups) > 1)
         self.gaps = []
         for index in range(max(len(groups) - 1, 0)):
             row = QWidget(self.gap_host)
             box = QHBoxLayout(row)
             box.setContentsMargins(0, 0, 0, 0)
             spin = QSpinBox(row)
-            spin.setRange(0, 20)
+            spin.setRange(-1, 2147483647)
+            spin.setSpecialValueText("Enter new gap")
             spin.setValue(int(self._cards[index]) if index < len(self._cards) else 0)
             spin.valueChanged.connect(self._changed)
             box.addWidget(QLabel(f"White cards after rank {index + 1}"))
@@ -131,4 +147,6 @@ class SimosEditor(Editor):
             self._cards = cards
             self._rebuild_gaps()
             cards = [int(spin.value()) for spin in self.gaps]
+        if -1 in cards:
+            return
         self.commit({"ranks": ranks, "white_cards": cards, "z": float(self.ratio.value())})

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -17,10 +18,13 @@ class ReportStatus:
 def report_status(decision: Decision, report: Report) -> ReportStatus:
     if not report.files:
         return ReportStatus(kind="none", label="Not generated", chip="")
-    model_stale = any(f.generated_at < decision.model_changed_at for f in report.files)
-    instr_stale = any(
-        f.generated_at < report.instructions_changed_at for f in report.files
-    )
+    # Legacy timestamps omit fractions. String order puts "00Z" after "00.123Z".
+    try:
+        oldest = min(datetime.fromisoformat(f.generated_at) for f in report.files)
+        model_stale = oldest < datetime.fromisoformat(decision.model_changed_at)
+        instr_stale = oldest < datetime.fromisoformat(report.instructions_changed_at)
+    except (ValueError, TypeError):
+        return ReportStatus(kind="both", label="Out of date · invalid timestamp", chip="warn")
     if model_stale and instr_stale:
         return ReportStatus(
             kind="both",

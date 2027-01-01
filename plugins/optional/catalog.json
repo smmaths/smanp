@@ -61,13 +61,13 @@
       "path": "simos",
       "id": "examples.simos",
       "name": "Revised Simos",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "api": "1.0",
       "capabilities": {
         "analysis:ratio": 1,
         "prioritizer:simos": 1
       },
-      "digest": "sha256:e4cd7eeedd6e6574928dbe0695ac93c308da675b80d33f53b8a8b041eb645017"
+      "digest": "sha256:5dbbf69b4ef7d312fbf2eee5cf1dba9f80ce43d24eb11d11b34b42be283e234c"
     }
   ]
 }

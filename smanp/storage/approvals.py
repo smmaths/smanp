@@ -64,8 +64,15 @@ class ApprovalStore:
     ):
         self.path = path if path is not None else approval_path()
         # Supplied by the host distribution only, never the decision's lock.
-        self._catalog = dict(catalog or {})
-        self.distribution_sources = dict(distribution_sources or {})
+        self._provided_catalog = dict(catalog or {})
+        self._provided_sources = dict(distribution_sources or {})
+        self._catalog = self._provided_catalog.copy()
+        self.distribution_sources = self._provided_sources.copy()
+
+    def refresh_host(self, catalog, sources):
+        """Replace transient discovery results while preserving explicit host inputs."""
+        self._catalog = self._provided_catalog.copy() or dict(catalog)
+        self.distribution_sources = {**sources, **self._provided_sources}
 
     @contextmanager
     def _connection(self):

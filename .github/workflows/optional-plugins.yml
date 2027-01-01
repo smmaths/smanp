@@ -4,6 +4,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -30,6 +31,16 @@ jobs:
           python tests/check_optional_exclusion.py dist/*.whl dist/*.tar.gz
           python -m pip install dist/smanp-*.whl
           command -v google-chrome || command -v chromium
+      - name: Check first-party parity and upgrades against the installed wheel
+        run: |
+          mkdir "$RUNNER_TEMP/acceptance"
+          cp -R tests official "$RUNNER_TEMP/acceptance/"
+          cd "$RUNNER_TEMP/acceptance"
+          python -I -B -m pytest -q -rs \
+            tests/test_first_party_runtime.py tests/test_plugin_baseline.py \
+            tests/test_migrate.py tests/test_analysis.py tests/test_plugin_release.py \
+            tests/test_plugin_examples.py tests/test_plugin_locks.py tests/test_saved_priorities.py \
+            tests/test_approvals.py tests/test_inspection.py tests/test_enforcement.py tests/test_reports.py
       - name: Verify catalog, calculations, desktop and offline surveys
         run: |
           cp -R plugins/optional "$RUNNER_TEMP/optional"

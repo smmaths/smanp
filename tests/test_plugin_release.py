@@ -5,6 +5,7 @@ import shutil
 import pytest
 
 from smanp.library import DecisionAPI
+from smanp.resources import RESOURCES_DIR
 from smanp.plugins.build import build_plugin
 from smanp.plugins.upgrade import apply_upgrade, preview_upgrade
 from smanp.storage.inspection import inspect_artifact, inspect_package
@@ -170,7 +171,7 @@ def test_installed_example_copy_is_editable(tmp_path, monkeypatch):
     from smanp.cli import main as cli
 
     source = tmp_path / "distribution" / "inverse_cost"
-    shutil.copytree(ROOT / "smanp/resources/examples/inverse_cost", source)
+    shutil.copytree(RESOURCES_DIR / "examples/inverse_cost", source)
     monkeypatch.setattr(cli, "_example_root", lambda: source.parent)
     readme = source / "README.md"
     original = readme.stat().st_mode
@@ -184,3 +185,89 @@ def test_installed_example_copy_is_editable(tmp_path, monkeypatch):
             cli._plugin_examples("..", tmp_path / "escape")
     finally:
         readme.chmod(original)
+
+
+def test_awesome_desktop_cli_and_report(awesome, tmp_path, monkeypatch, qtbot, capsys):
+    import json
+    from smanp.cli.main import main
+    from smanp.ui.main_window import MainWindow
+
+    path, _, target = awesome
+    author = DecisionAPI()
+    author.open(path)
+    root = author.decision.root
+    key = next(iter(root.judgments))
+    vp = author.decision.view_points[0].id
+    ids = root.judgments[key][vp]
+    report = author.add_report("Before upgrade")
+    author.add_report_attachment(report.id, "results", data=b"old scores")
+    author.save()
+    original = path.read_bytes()
+    copy = tmp_path / "upgraded.smanp"
+    apply_upgrade(path, out=copy, **prepare(path, target))
+    assert path.read_bytes() == original
+    monkeypatch.setattr("smanp.storage.approvals.approval_path", lambda: tmp_path / "reader/db")
+    new, old = MainWindow(), MainWindow()
+    for window in (new, old):
+        qtbot.addWidget(window)
+    new.open_path(str(copy))
+    monkeypatch.setattr("smanp.ui.approval.review_code", lambda *a, **kw: False)
+    old.open_path(str(path))
+    assert old.api.path is None
+    assert new.api.path == copy
+    monkeypatch.setattr("smanp.ui.approval.review_code", lambda *a, **kw: True)
+    old.open_path(str(path))
+    for window, file, weight in ((old, path, 0.7), (new, copy, 0.4)):
+        assert window.api.local_priority(key, vp)[ids[0]] == pytest.approx(weight)
+        capsys.readouterr()
+        assert main(["priority", str(file), key, "--view-point", vp]) == 0
+        assert json.loads(capsys.readouterr().out)[ids[0]] == pytest.approx(weight)
+    assert old.api.get_report_status(report.id).kind == "current"
+    assert new.api.get_report_status(report.id).kind == "model"
+    extra = old.api.add_node(old.api.add_cluster("More").id, "Other")
+    for option in ids:
+        old.api.connect(extra.id, option)
+    net = old.api.decision.root
+    second = net.comparison_key_node_cluster(extra.id, net.alternatives_cluster().id)
+    old.api.set_comparison_method(second, "examples.awesome:score")
+    old.api.set_judgment(second, vp, ids)
+    assert old.api.local_priority(second, vp)[ids[0]] == pytest.approx(0.7)
+    assert new.api.local_priority(key, vp)[ids[0]] == pytest.approx(0.4)
+
+
+def test_awesome_reference_requires_matching_saved_result(awesome, tmp_path, monkeypatch, capsys):
+    import json
+    import zipfile
+    from smanp.cli.main import main
+
+    path, _, target = awesome
+    api = DecisionAPI()
+    api.open(path)
+    root = api.decision.root
+    key = next(iter(root.judgments))
+    vp = api.decision.view_points[0].id
+    first = root.judgments[key][vp][0]
+    expected = api.local_priority(key, vp)
+    api.save()
+    snapshot = inspect_package(path)
+    lock = next(row for row in snapshot.model["plugins"] if row["id"] == "examples.awesome")
+    member = lock.pop("embedded")
+    reference = tmp_path / "reference.smanp"
+    with zipfile.ZipFile(reference, "w") as output:
+        output.writestr("model.json", json.dumps(snapshot.model))
+        for name, data in snapshot.files.items():
+            if name not in ("model.json", member):
+                output.writestr(name, data)
+    monkeypatch.setattr("smanp.storage.approvals.approval_path", lambda: tmp_path / "reader/db")
+    reader = DecisionAPI()
+    reader.open(reference)
+    with pytest.raises(KeyError, match="Unavailable"):
+        reader.local_priority(key, vp)
+    assert reader.local_priority(key, vp, use_saved_priorities=True) == pytest.approx(expected)
+    assert main(["priority", str(reference), key, "--view-point", vp, "--use-saved-priorities"]) == 0
+    row = json.loads(capsys.readouterr().out)
+    assert row["provenance"] == "saved"
+    assert row["priorities"][first] == pytest.approx(0.7)
+    reader.decision.root.judgments[key][vp].reverse()
+    with pytest.raises((KeyError, ValueError)):
+        reader.local_priority(key, vp, use_saved_priorities=True)

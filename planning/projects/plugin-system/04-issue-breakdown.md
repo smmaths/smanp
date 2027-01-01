@@ -8,7 +8,7 @@
 
 A researcher can build a prioritizer or analysis with an agent, check the mathematics by reading the Python, use it in SMAnp and share a reproducible decision with another researcher. The recipient controls whether unfamiliar code runs.
 
-Close the parent after [first-party parity and distribution checks](03-delivery.md#first-party-plugin-acceptance) pass, the eight example capabilities in six packages pass the [example checks](03-delivery.md#example-acceptance), the [Awesome upgrade trial](03-delivery.md#awesome-acceptance-trial) passes, and G1 supplies release and human review evidence. Retain the exclusions and outstanding release decisions in the [project specification](README.md).
+Close the parent after [first-party parity and distribution checks](03-delivery.md#first-party-plugin-acceptance) pass, the eight example capabilities in six packages pass the [example checks](03-delivery.md#example-acceptance), the [Awesome upgrade trial](03-delivery.md#awesome-acceptance-trial) passes, and G1 supplies technical release evidence. External researcher reviews and sharing trials follow distribution. Retain the exclusions and outstanding release decisions in the [project specification](README.md).
 
 ## How to assign the work
 
@@ -18,7 +18,7 @@ Each row defines one assignment. **Needs** lists direct prerequisites for comple
 
 ## Researcher readability across issues
 
-Apply the [readability requirements](02-contracts.md#researcher-readable-plugins) to handwritten and agent-generated plugins alike. The first review is part of D5, while the API can still change. Repeat it for E3, F1–F3 and the fresh agent trial in G1.
+Apply the [readability requirements](02-contracts.md#researcher-readable-plugins) to handwritten and agent-generated plugins alike. Keep worked cases for D5, E3, F1–F3 and G1 available for external review after distribution.
 
 Give a researcher unfamiliar with the implementation the distributed source, README and worked inputs. Ask them to find the calculation, trace one input through the method and identify what SMAnp does for it. Record the case, files followed, unclear steps, corrections and repeat review. If they need the agent or host internals to explain an essential step, fix the responsible SDK, scaffold or example before accepting it. Allow for the complexity of the mathematics. See the [manual review procedure](03-delivery.md#manual-readability-review).
 
@@ -93,7 +93,7 @@ Use the [prioritizer designs](research/cursor/03-example-data-plugins.md), [anal
 
 | ID | Assignment | Needs | Evidence for acceptance |
 |---|---|---|---|
-| G1 | Verify installed distributions and SDK guidance | F1, F2, F4 | Require the [first-party acceptance tests](03-delivery.md#first-party-plugin-acceptance) on installed builds. Run regression, calculation, Qt and browser suites. Test clean installs on Linux, macOS and Windows. A fresh agent builds both extension types from installed guidance alone. A second researcher reviews and uses them. Record remaining release decisions and [retain evidence](03-delivery.md#evidence-to-retain). |
+| G1 | Verify installed distributions and SDK guidance | F1, F2, F4 | Require the [first-party acceptance tests](03-delivery.md#first-party-plugin-acceptance) on installed builds. Run regression, calculation, Qt and browser suites. Test clean installs on Linux, macOS and Windows. A fresh agent builds both extension types from installed guidance alone. A second researcher reviews and uses them after distribution. Record remaining release decisions and [retain evidence](03-delivery.md#evidence-to-retain). |
 
 ### #5 extension following the Adams trial
 

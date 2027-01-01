@@ -2,7 +2,7 @@
 
 [Parent #5](https://github.com/smmaths/smanp/issues/5) · [Criteria](03-delivery.md) · [Decisions](decisions.md)
 
-Implementation baseline d13ba2f. GitHub remains the work tracker. Keep the release review open until independent evidence is available.
+Implementation baseline d13ba2f. GitHub remains the work tracker. See the [subsequent technical audit](acceptance-audit.md). External researcher testing follows distribution.
 
 ## Reproduce the checks
 
@@ -33,8 +33,8 @@ Full regression run passed 501 tests. The existing CV-008 full Hamburger import 
 ## Evidence still needed
 
 1. Verify native macOS and Windows desktop behavior, including startup and review dialogs. Record OS, Python, SMAnp build, digest and test output. The [read-only wheel workflow](https://github.com/smmaths/smanp/actions/runs/53082603517) passed the two-profile checks on all three systems. The installed Qt sequence also passed on a Linux Wayland desktop.
-2. Have independent researchers perform the [manual trace](03-delivery.md#manual-readability-review) on the SDK, first-party sources, ROC, Simos, MACBETH, AI Markdown and Leave-One-Out. Record where they needed help and repeat after any corrections.
-3. Give a second researcher the trial kit. Record their independent review, approval choices, results and reopened copy. Automated profile isolation cannot establish usability.
+2. After distribution, have independent researchers perform the [manual trace](03-delivery.md#manual-readability-review) on the SDK, first-party sources, ROC, Simos, MACBETH, AI Markdown, Adams AI Discussion and Leave-One-Out. Record where they needed help and repeat after any corrections.
+3. After distribution, give a second researcher the trial kit. Record their independent review, approval choices, results and reopened copy. Automated profile isolation cannot establish usability.
 4. Before closing, compare the evidence with the full [acceptance trials](03-delivery.md#awesome-acceptance-trial). Offscreen construction and automated browser checks do not certify every interactive desktop path or platform.
 
 Local generated artifacts live under the ignored build/plugin-review directory. The ZIP includes the source projects, cases, plugin archives, digest inventory and a model embedding both releases. The wheel and smoke script are separate. Rebuild trial archives from the fixture directories with `smanp plugin build`. The integration test constructs the sample decision.

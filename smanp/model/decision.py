@@ -14,13 +14,8 @@ def _new_catalog():
 
 
 def utc_now_iso() -> str:
-    """UTC timestamp with second resolution, Z suffix."""
-    return (
-        datetime.now(timezone.utc)
-        .replace(microsecond=0)
-        .isoformat()
-        .replace("+00:00", "Z")
-    )
+    """Keep successive report generation and model changes distinguishable."""
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 @dataclass
 class ViewPoint:

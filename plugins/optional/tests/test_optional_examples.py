@@ -145,7 +145,7 @@ def test_ai_markdown_equal_cached_and_stale(tmp_path):
     assert stale.priorities["b"] == pytest.approx(0.8)
 
 
-def test_leave_one_out_ann_changes_winner(tmp_path):
+def test_leave_one_out_ann_changes_winner(tmp_path, qtbot):
     _install(ROOT / "leave-one-out", tmp_path, None)
     api = DecisionAPI()
     api.new("Cars")
@@ -168,6 +168,12 @@ def test_leave_one_out_ann_changes_winner(tmp_path):
     assert ann_row["winners"] == ["Y"]
     assert ann_row["max_change"] == pytest.approx(13 / 120)
     assert ann_row["kendall_tau_b"] == pytest.approx(-1 / 3)
+    analysis = api.catalog.analysis(item.type_id)
+    for expanded in (False, True):
+        view = analysis.result_widget(api, result, expanded=expanded)
+        qtbot.addWidget(view)
+        view.canvas.draw()
+        assert view.figure.axes[0].images[0].get_array().shape == (3, 3)
 
 
 def test_plugin_survey_module_is_embedded(tmp_path):
@@ -185,23 +191,45 @@ def test_plugin_survey_module_is_embedded(tmp_path):
     assert "http://" not in html
 
 
-def test_roc_cli_round_trip(tmp_path, monkeypatch):
+def test_roc_cli_round_trip(tmp_path, monkeypatch, qtbot):
     monkeypatch.setattr(
         "smanp.plugins.store.official_root", lambda: tmp_path / "official"
     )
     (tmp_path / "official").mkdir()
-    _install(ROOT / "roc", tmp_path, monkeypatch)
+    artifact = _install(ROOT / "roc", tmp_path, monkeypatch)
     path = tmp_path / "roc.smanp"
     api = DecisionAPI()
     api.new("ROC")
     key, ids = _hierarchy(api, ("A", "B", "C"))
     api.set_comparison_method(key, "examples.roc:roc")
     vp = api.decision.view_points[0].id
-    api.set_judgment(key, vp, ids)
+    from smanp.plugin import Invalid
+    from smanp.ui.data_panel import DataPanel
+
+    with pytest.raises(Invalid):
+        api.set_judgment(key, vp, [ids[0], ids[0], ids[2]])
+    api.set_judgment(key, vp, ids[:2])
     api.save(path)
+    api.open(path)
+    assert api.decision.root.judgments[key][vp] == ids[:2]
+    panel = DataPanel(api)
+    qtbot.addWidget(panel)
+    panel.comparison_key = key
+    panel.view_point_id = vp
+    panel.network_id = api.decision.root.id
+    panel._load_current_comparison()
+    editor = panel.editor_host.itemAt(0).widget()
+    from PySide6.QtCore import QModelIndex
+    assert editor.list.model().moveRow(QModelIndex(), 2, QModelIndex(), 0)
+    assert api.local_priority(key, vp)[ids[2]] == pytest.approx(11 / 18)
+    api.save()
+    assert main(["set-judgment", str(path), key, vp, json.dumps(ids)]) == 0
+    monkeypatch.setattr("smanp.storage.approvals.approval_path", lambda: tmp_path / "reader/db")
     opened = DecisionAPI()
+    opened.approvals.approve(artifact, digest=artifact.digest, decision=path)
     opened.open(path)
     assert opened.local_priority(key, vp)[ids[0]] == pytest.approx(11 / 18)
+    assert opened.synthesize()["scores"]["A"] == pytest.approx(11 / 18)
 
 
 def test_simos_winner_changes_with_z(tmp_path):
@@ -261,6 +289,16 @@ def test_simos_winner_changes_with_z(tmp_path):
             if abs(value - best) <= 1e-12
         )
         assert got == winners
+        if z == 4:
+            item = api.add_analysis("examples.simos:ratio", "Ratio")
+            rows = api.run_analysis(item.id)["rows"]
+            assert [row["z"] for row in rows] == list(expected)
+            for row in rows:
+                x_value, y_value, names = expected[row["z"]]
+                assert row["scores"] == pytest.approx({"X": x_value, "Y": y_value})
+                assert row["local"][criteria[0].id] == pytest.approx(x_value)
+                assert row["winners"] == names
+            assert api.decision.root.judgments[goal_key][vp]["z"] == 4
 
 
 def test_leave_one_out_skips_zero_weight(tmp_path):
@@ -394,3 +432,95 @@ def test_markdown_live_and_disk_updates(tmp_path, monkeypatch, capsys):
     assert main(args + [updated["option_revision"]]) == 0
     assert judgment(api, key, vp, net)["payload"]["markdown"] == "new"
     assert path.read_bytes() == original
+
+
+def test_simos_one_rank_and_independent_sweeps(tmp_path):
+    _install(ROOT / "simos", tmp_path, None)
+    api = DecisionAPI()
+    key, ids = _hierarchy(api)
+    api.set_comparison_method(key, "examples.simos:simos")
+    one = api.decision.view_points[0].id
+    two = api.add_view_point("Second").id
+    api.decision.standard_synthesizer().view_point_weights = {one: 1, two: 1}
+    item = api.add_analysis("examples.simos:ratio", "Ratio")
+    for vp, z in ((one, 9), (two, 10)):
+        api.set_judgment(key, vp, {"ranks": [[ids[0]], ids[1:]], "white_cards": [0], "z": z})
+    rows = api.run_analysis(item.id)["rows"]
+    assert len(rows) == 12
+    api.set_judgment(key, one, {"ranks": [ids], "white_cards": [], "z": 4})
+    assert api.local_priority(key, one) == pytest.approx(dict.fromkeys(ids, 1/3))
+    rows = api.run_analysis(item.id)["rows"]
+    assert len(rows) == 6
+    assert all(row["view_point"] == "Second" for row in rows)
+
+
+def test_macbeth_raw_conflict_and_equalities(tmp_path, capsys):
+    _install(ROOT / "macbeth", tmp_path, None)
+    api = DecisionAPI()
+    key, ids = _hierarchy(api)
+    a, b, c = ids
+    api.set_comparison_method(key, "examples.macbeth:macbeth")
+    vp = api.decision.view_points[0].id
+    item = api.add_analysis("examples.macbeth:consistency", "Consistency")
+    pairs = {pair: {"equal": True} for pair in (f"{a}|{b}", f"{a}|{c}", f"{b}|{c}")}
+    api.set_judgment(key, vp, {"pairs": pairs})
+    assert api.local_priority(key, vp) == pytest.approx(dict.fromkeys(ids, 1/3))
+    assert api.run_analysis(item.id)["winner"] == ["X", "Y", "Z"]
+    pairs[f"{a}|{b}"] = {"better": a, "categories": ["weak", "moderate"]}
+    path = api.save(tmp_path / "conflict")
+    assert main(["set-judgment", str(path), key, vp, json.dumps({"pairs": pairs})]) == 0
+    assert "Saved for repair" in capsys.readouterr().err
+    api.open(path)
+    from smanp.plugin import JudgmentConflict
+    with pytest.raises(JudgmentConflict):
+        api.synthesize()
+    result = api.run_analysis(item.id)
+    assert result["inconsistent"] and not result["changes"] and not result["winner"]
+    pairs[f"{a}|{c}"] = {"better": a, "categories": ["weak"]}
+    api.set_judgment(key, vp, {"pairs": pairs})
+    changes = api.run_analysis(item.id)["changes"]
+    assert any(row["to"] == ["moderate", "strong"] and row["status"] == "infeasible"
+               for row in changes)
+
+
+def test_simos_editor_requires_new_gap(tmp_path, qtbot):
+    from importlib import import_module
+    from smanp.plugin.ui import EditorActions
+
+    artifact = _install(ROOT / "simos", tmp_path, None)
+    method = resolve_release(artifact)[0]["simos"]
+    editor_type = import_module(method.__module__.rsplit(".", 1)[0] + ".ui").SimosEditor
+    commits = []
+    actions = EditorActions(commits.append, None, None, None, None)
+    editor = editor_type(comparison({"a": "A", "c": "C", "d": "D"}), actions)
+    qtbot.addWidget(editor)
+    editor.display({"ranks": [["a"], ["b"], ["c"], ["d"]], "white_cards": [1, 2, 3], "z": 8})
+    assert [gap.value() for gap in editor.gaps] == [-1, 3]
+    editor.ratio.setValue(6)
+    assert not commits
+    editor.gaps[0].setValue(0)
+    assert commits[-1]["white_cards"] == [0, 3]
+    editor.display({"ranks": [["a", "c", "d"]], "white_cards": [], "z": 4})
+    assert not editor.ratio.isEnabled()
+
+
+def test_original_adams_trial_remains_pinned(tmp_path):
+    from smanp.storage.inspection import inspect_package
+
+    _install(ROOT / "adams-discussion", tmp_path, None)
+    trial = ROOT / "adams-discussion/trial"
+    path = trial / "Morning commute.smanp"
+    api = DecisionAPI()
+    artifact = inspect_artifact(trial / "local.adams-discussion-0.1.0.smanpplugin")
+    api.approvals.approve(artifact, digest=artifact.digest, decision=path)
+    api.open(path)
+    net = api.decision.root
+    key = next(iter(net.judgments))
+    assert len(api.decision.view_points) == 5
+    for i, vp in enumerate(api.decision.view_points, 1):
+        scores = json.loads((trial / f"reply-{i}.json").read_text())["scores"]
+        expected = {key: value / sum(scores.values()) for key, value in scores.items()}
+        assert api.local_priority(key, vp.id) == pytest.approx(expected)
+    saved = inspect_package(api.save(tmp_path / "copy"))
+    lock = next(row for row in saved.model["plugins"] if row["id"] == "local.adams-discussion")
+    assert lock["version"] == "0.1.0" and lock["digest"] == artifact.digest

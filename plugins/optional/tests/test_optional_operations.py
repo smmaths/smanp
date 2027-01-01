@@ -216,3 +216,40 @@ def test_input_edits_cannot_bypass_guard(model):
     injected = {**api.decision.root.judgments[key][vp], "scores": dict.fromkeys(ids, 1)}
     assert main(["set-judgment", str(api.path), key, vp, json.dumps(injected)]) == 1
     assert api.path.read_bytes() == before
+
+
+def test_scoped_batch_across_networks(tmp_path):
+    _install(ROOT / "ai-markdown", tmp_path, None)
+    api = DecisionAPI()
+    first_key, ids = _hierarchy(api, ("A", "B"))
+    other = DecisionAPI()
+    second_key, _ = _hierarchy(other, ("C", "D"))
+    second = other.decision.root
+    api.decision.networks[second.id] = second
+    ann = api.decision.view_points[0]
+    ann.name = "Ann"
+    ben = api.add_view_point("Ben")
+    expected = set()
+    for net, key in ((api.decision.root, first_key), (second, second_key)):
+        api.set_comparison_method(key, MARKDOWN, network_id=net.id)
+        for vp in (ann, ben):
+            payload = {"markdown": f"Private {vp.name} in {net.id}"}
+            api.set_judgment(key, vp.id, payload, network_id=net.id)
+            expected.add((net.id, key, vp.id))
+    api.save(tmp_path / "batch")
+
+    def scopes(**kwargs):
+        prompt = agent_prompt(api, MARKDOWN, **kwargs)
+        assert "Private" not in prompt
+        commands = [shlex.split(line) for line in prompt.splitlines() if " get-markdown " in line]
+        return {tuple(command[command.index(flag) + 1]
+                      for flag in ("--network", "--comparison", "--view-point"))
+                for command in commands}
+
+    root = api.decision.root.id
+    assert scopes(network=root, comparison=first_key, view_point=ann.id) == {(root, first_key, ann.id)}
+    assert scopes(all_stale=True) == expected
+    row = invoke(api, MARKDOWN, "get-markdown", first_key, ann.id, network=root)
+    invoke(api, MARKDOWN, "set-scores", first_key, ann.id, network=root,
+           data=dict.fromkeys(ids, 1), expected=row["revision"])
+    assert scopes(all_stale=True) == expected - {(root, first_key, ann.id)}

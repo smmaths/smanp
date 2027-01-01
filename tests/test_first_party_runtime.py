@@ -127,3 +127,70 @@ def test_official_analysis_presentation(qtbot, name):
     qtbot.addWidget(options)
     result = analysis.result_widget(api, None, expanded=False)
     qtbot.addWidget(result)
+
+
+@pytest.mark.parametrize("method_id", PRIORITIZERS)
+def test_official_editor_loads_through_data_panel(method_id, qtbot):
+    api, key, _ = model()
+    api.set_comparison_method(key, method_id)
+    panel = DataPanel(api)
+    qtbot.addWidget(panel)
+    panel.comparison_key = key
+    panel.view_point_id = api.decision.view_points[0].id
+    panel.network_id = api.decision.root.id
+    panel._load_current_comparison()
+    from smanp.plugin.ui import Editor
+    widgets = (panel.editor_host.itemAt(i).widget() for i in range(panel.editor_host.count()))
+    editor, = [widget for widget in widgets if isinstance(widget, Editor)]
+    assert editor.__class__.__name__ == method_id.title().replace("-", "") + "Editor"
+
+
+def test_missing_distribution_blocks_desktop_and_cli(qtbot, tmp_path, monkeypatch, capsys):
+    from smanp.cli.main import main
+    from smanp.ui.main_window import MainWindow
+
+    monkeypatch.setenv("SMANP_IPC_DIR", str(tmp_path / "ipc"))
+    monkeypatch.setattr("smanp.storage.approvals.approval_path", lambda: tmp_path / "db")
+    api, key, ids = model()
+    api.set_comparison_method(key, "direct")
+    vp = api.decision.view_points[0].id
+    api.set_judgment(key, vp, dict(zip(ids, (2, 3, 5))))
+    api.add_analysis("structure_summary", "Structure")
+    path = api.save(tmp_path / "both")
+    original = path.read_bytes()
+    win = MainWindow()
+    qtbot.addWidget(win)
+    previous = win.api.decision
+    errors = []
+    with monkeypatch.context() as patch:
+        patch.setattr("smanp.plugins.store.official_root", lambda: tmp_path / "missing")
+        patch.setattr("smanp.ui.main_window.QMessageBox.critical",
+                      lambda parent, title, message: errors.append((title, message)))
+        patch.setattr("smanp.ui.approval.review_code", lambda *a, **kw: pytest.fail("premature review"))
+        win.open_path(str(path))
+        assert win.api.decision is previous
+        assert errors[0][0] == "Update SMAnp"
+        assert main(["info", str(path)]) == 1
+        for message in (errors[0][1], capsys.readouterr().err):
+            for requirement in ("Update SMAnp", "smmaths.methods", "smmaths.analyses", "1.0.0"):
+                assert requirement in message
+    assert path.read_bytes() == original
+    win.open_path(str(path))
+    assert win.api.local_priority(key, vp)[ids[0]] == pytest.approx(0.2)
+
+
+@pytest.mark.parametrize("package", ["methods", "analyses"])
+def test_distribution_matches_public_build(package, tmp_path):
+    from pathlib import Path
+    from smanp.plugins.build import build_plugin
+    from smanp.plugins.check import check_target
+    from smanp.plugins.official import official_archive_dir
+    from smanp.storage.inspection import inspect_artifact
+
+    project = Path(__file__).resolve().parents[1] / "official" / package
+    built = build_plugin(project, tmp_path / "rebuilt.smanpplugin")
+    shipped = official_archive_dir() / f"smmaths-{package}.smanpplugin"
+    for target in (project, built, shipped):
+        findings = check_target(target)
+        assert findings["ok"], findings
+    assert inspect_artifact(built).digest == inspect_artifact(shipped).digest

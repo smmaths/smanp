@@ -216,3 +216,14 @@ def test_rename_delete_report_no_clock_bump() -> None:
     api.remove_report(r.id)
     assert api.decision.model_changed_at == clock
     assert api.list_reports() == []
+
+
+def test_subsecond_model_edit_invalidates_legacy_report():
+    api = DecisionAPI()
+    report = api.add_report("Legacy")
+    file = api.add_report_attachment(report.id, "results", data=b"results")
+    file.generated_at = report.instructions_changed_at = "2026-12-02T14:10:00Z"
+    api.decision.model_changed_at = "2026-12-02T14:10:00.000001Z"
+    assert api.get_report_status(report.id).kind == "model"
+    file.generated_at = "2026-12-02T14:10:00.000002Z"
+    assert api.get_report_status(report.id).kind == "current"

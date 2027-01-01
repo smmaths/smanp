@@ -10,11 +10,11 @@ These work packages define scope and acceptance criteria. Use their stable lette
 - **D. Complete ROC end to end.** Scaffold, check, install, enter judgments in Qt and CLI, survey a second view point, import, synthesize, save and reopen on a clean profile after approval. Include the plugin manager, method changes and settings tests using a small test-only method.
 - **E. Complete analysis and upgrades.** Build Leave-One-Out with generated and custom views. Exercise scenario isolation and cancellation. Run the Awesome acceptance trial below before freezing the SDK.
 - **F. Complete the remaining examples.** Implement browser modules, solver diagnostics, analysis charts, AI prompt generation and conditional updates. Test all eight capabilities, survey version changes, reports, plans and missing-plugin behavior.
-- **G. Validate distribution.** Run the full existing and new suites, calculation verification, offscreen Qt tests and offline browser tests. Install on Linux, macOS and Windows using clean profiles and read-only application directories. Have a fresh agent build a new method and analysis from installed guidance alone. Repeat sharing with a second user. Record reproducible verification instructions here and attach run results to the relevant change or issue.
+- **G. Validate distribution.** Run the full existing and new suites, calculation verification, offscreen Qt tests and offline browser tests. Install on Linux, macOS and Windows using clean profiles and read-only application directories. Have a fresh agent build a new method and analysis from installed guidance alone. After distribution, repeat sharing with a second researcher. Record reproducible verification instructions here and attach run results to the relevant change or issue.
 
 ## Manual readability review
 
-During SDK and scaffold design (C–D), have a researcher unfamiliar with the implementation inspect the generated plugin and trace the ROC example from a three-option ranking to its weights. Repeat for the shipped examples and a fresh agent-built plugin before release (E–G).
+The owner scheduled external testing after distribution. Keep readability requirements in development. Ask an unfamiliar researcher to inspect the generated plugin and trace ROC from a three-option ranking to weights. Repeat for the SDK, first-party packages, optional examples and a fresh agent-built plugin. See the [technical audit](acceptance-audit.md).
 
 Using only the distributed source, documentation and worked cases, can the reviewer quickly locate the entry point, follow one input to its result and explain which steps SMAnp performs? For MACBETH, ask them to locate the constraints and scale selection rule. For AI Markdown, ask them to identify when stored scores are reused.
 

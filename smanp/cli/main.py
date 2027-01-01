@@ -287,6 +287,9 @@ def cmd_set_judgment(args: argparse.Namespace) -> int:
     from smanp.plugins.markdown_prompt import METHOD, update_scores
     from smanp.plugins.upgrade import revision
 
+    from smanp.plugin import JudgmentConflict
+
+    conflict = None
     payload = _read_payload(args)
     params = dict(comparison=args.comparison, view_point=args.view_point, network=args.network)
     conditional = args.expect_markdown_hash is not None or args.expect_option_revision is not None
@@ -319,11 +322,18 @@ def cmd_set_judgment(args: argparse.Namespace) -> int:
             prior = net.judgments.get(args.comparison,{}).get(args.view_point)
             if isinstance(prior,dict):
                 payload = {**prior,**payload}
-        api.set_judgment(args.comparison,args.view_point,payload,network_id=args.network)
+        try:
+            api.set_judgment(args.comparison, args.view_point, payload, network_id=args.network)
+        except JudgmentConflict as exc:
+            # Structurally valid judgments remain available for consistency analysis.
+            conflict = str(exc)
+
     def guard():
         if revision(args.path)!=original or find_open_window(args.path):
             raise ValueError("Decision changed or opened while preparing the update")
     api.save(before_replace=guard)
+    if conflict:
+        print(f"Saved for repair. Synthesis blocked. {conflict}", file=sys.stderr)
     print("ok")
     return 0
 

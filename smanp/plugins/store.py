@@ -323,10 +323,7 @@ def _split_id(value: str) -> tuple[str, str | None]:
 def attach_host(store: ApprovalStore, plugins: PluginStore | None = None) -> PluginStore:
     """Give the approval store the host catalog and verified source paths."""
     plugins = plugins or PluginStore()
-    if not store._catalog:
-        store._catalog.update(plugins.official_catalog())
-    for key, path in plugins.sources().items():
-        store.distribution_sources.setdefault(key, path)
+    store.refresh_host(plugins.official_catalog(), plugins.sources())
     return plugins
 
 

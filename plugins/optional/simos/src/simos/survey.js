@@ -74,7 +74,11 @@
       number("White cards after rank " + (i + 1), draft.white_cards[i], 0, 1,
              function (value) { draft.white_cards[i] = value; });
     });
-    number("Best to worst ratio", draft.z, 1, "any", function (value) { draft.z = value; });
+    if (groups(draft).length > 1) {
+      number("Best to worst ratio", draft.z, 1, "any", function (value) { draft.z = value; });
+    } else {
+      draft.z = 4; // Neutral placeholder for the existing payload format.
+    }
     var confirm = document.createElement("button");
     confirm.textContent = "Confirm ranking";
     confirm.onclick = function () { draft.confirmed = true; refresh(); };

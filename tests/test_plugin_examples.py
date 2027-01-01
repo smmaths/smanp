@@ -9,6 +9,7 @@ import pytest
 
 from smanp.cli.main import main
 from smanp.library import DecisionAPI
+from smanp.resources import RESOURCES_DIR
 from smanp.plugin import Invalid
 from smanp.plugins.build import build_plugin
 from smanp.plugins.check import check_target
@@ -76,7 +77,7 @@ def test_cli_describe_and_static_check(tmp_path, capsys):
             [
                 "plugin",
                 "check",
-                str(ROOT / "smanp/resources/examples/inverse_cost"),
+                str(RESOURCES_DIR / "examples/inverse_cost"),
                 "--static",
             ]
         )

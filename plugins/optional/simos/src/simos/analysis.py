@@ -40,7 +40,7 @@ class RatioSensitivity(Analysis[Options]):
             for comparison in ctx.comparisons(network_id):
                 if options.comparison and comparison["key"] != options.comparison:
                     continue
-                if not str(ctx.method_id(comparison["key"], network_id)).endswith("simos"):
+                if ctx.method_id(comparison["key"], network_id) not in self.requires_methods:
                     continue
                 for vid, vp_name, weight in ctx.view_points():
                     if weight <= 0:
@@ -49,10 +49,10 @@ class RatioSensitivity(Analysis[Options]):
                     if not isinstance(payload, dict) or payload.get("z") is None:
                         skipped += 1
                         continue
+                    if len(payload.get("ranks", [])) == 1:
+                        continue  # No best-to-worst ratio exists for a single rank.
                     stored = float(payload["z"])
-                    if stored not in z_values:
-                        z_values.append(stored)
-                    for z in z_values:
+                    for z in dict.fromkeys([*z_values, stored]):
                         changed = dict(payload)
                         changed["z"] = z
                         scenario = ctx.with_payload(comparison["key"], vid, changed, network_id)
@@ -73,6 +73,8 @@ class RatioSensitivity(Analysis[Options]):
                         rows.append(
                             {
                                 "comparison": comparison["key"],
+                                "network": network_id,
+                                "view_point_id": vid,
                                 "view_point": vp_name,
                                 "z": z,
                                 "local": local,
