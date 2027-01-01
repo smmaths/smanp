@@ -7,3 +7,9 @@ skills:
       write plan.yaml; render HTML brief for review; apply only after confirmation.
     targets: [cursor, claude, chatgpt, generic]
     path: design-decision-model
+  - id: build-smanp-plugin
+    title: Build a SMAnp plugin
+    version: "1.0.0"
+    description: Build and check a readable prioritizer or analysis using the installed SDK.
+    targets: [cursor, claude, chatgpt, generic]
+    path: build-smanp-plugin

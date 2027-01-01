@@ -270,12 +270,131 @@ def cmd_set_method(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_payload(args: argparse.Namespace):
+    sources = [bool(getattr(args, "payload", None)), bool(getattr(args, "file", None)), bool(getattr(args, "stdin", False))]
+    if sum(sources) > 1:
+        raise ValueError("Use one of inline JSON, --file or stdin")
+    if getattr(args, "file", None):
+        return json.loads(Path(args.file).read_text(encoding="utf-8"))
+    if getattr(args, "stdin", False) or getattr(args, "payload", None) == "-":
+        return json.loads(sys.stdin.read())
+    if getattr(args, "payload", None):
+        return json.loads(args.payload)
+    raise ValueError("Provide a JSON payload")
+
+
 def cmd_set_judgment(args: argparse.Namespace) -> int:
+    from smanp.plugins.markdown_prompt import METHOD, update_scores
+    from smanp.plugins.upgrade import revision
+
+    payload = _read_payload(args)
+    params = dict(comparison=args.comparison, view_point=args.view_point, network=args.network)
+    conditional = args.expect_markdown_hash is not None or args.expect_option_revision is not None
+    if conditional:
+        params.update(scores=payload, expected_hash=args.expect_markdown_hash,
+                      expected_revision=args.expect_option_revision)
+        live = _live_or_file(args.path, "update-scores", **params)
+        if live is not None:
+            _print(live)
+            return 0
+    elif find_open_window(args.path):
+        raise ValueError("Close the owning window before an unconditional write")
+    original = revision(args.path)
     api = _api(args.path)
-    payload = json.loads(args.payload)
-    api.set_judgment(args.comparison, args.view_point, payload, network_id=args.network)
-    api.save()
+    if conditional:
+        update_scores(api, **params)
+    else:
+        net = api.decision.network(args.network)
+        if api.catalog.qualified(net.comparison_methods.get(args.comparison,"pairwise")) == METHOD:
+            if not isinstance(payload,dict) or set(payload)!={"markdown"}:
+                raise ValueError("Supply only markdown or use both score revision checks")
+            prior = net.judgments.get(args.comparison,{}).get(args.view_point)
+            if isinstance(prior,dict):
+                payload = {**prior,**payload}
+        api.set_judgment(args.comparison,args.view_point,payload,network_id=args.network)
+    def guard():
+        if revision(args.path)!=original or find_open_window(args.path):
+            raise ValueError("Decision changed or opened while preparing the update")
+    api.save(before_replace=guard)
     print("ok")
+    return 0
+
+
+def cmd_get_judgment(args: argparse.Namespace) -> int:
+    from smanp.plugins.markdown_prompt import judgment
+
+    params = dict(comparison=args.comparison, view_point=args.view_point, network=args.network)
+    live = _live_or_file(args.path, "get-judgment", **params)
+    _print(live if live is not None else judgment(_api(args.path), **params))
+    return 0
+
+
+def cmd_describe(args: argparse.Namespace) -> int:
+    api = _api(args.model) if args.model else DecisionAPI()
+    capability = args.capability
+    kind = "prioritizer"
+    try:
+        item = api.catalog.method(capability)
+        plugin = getattr(item, "plugin", None)
+        name = item.label
+    except KeyError:
+        item = api.catalog.analysis(capability)
+        plugin = getattr(item, "plugin", None)
+        name = item.name
+        kind = "analysis"
+    readme = ""
+    if plugin is not None:
+        package = api.catalog.qualified(capability).split(":", 1)[0] if ":" in api.catalog.qualified(capability) else ""
+        files = api.catalog.files(package) if package else {}
+        raw = files.get("README.md")
+        if raw:
+            readme = raw.decode("utf-8")
+    payload = {
+        "id": capability,
+        "kind": kind,
+        "name": name,
+        "docs": readme,
+        "contributor_text_untrusted": True,
+    }
+    if plugin is not None:
+        payload["editor"] = getattr(plugin, "editor", None) or getattr(plugin, "result_view", None)
+        elicit = getattr(plugin, "elicitation", None)
+        if callable(elicit):
+            try:
+                payload["survey"] = elicit()
+            except TypeError:
+                payload["survey"] = None
+    if args.model and args.comparison and kind == "prioritizer":
+        payload["options"] = api.comparison_options(None, args.comparison)
+    _print(payload)
+    return 0
+
+
+def cmd_try(args: argparse.Namespace) -> int:
+    api = DecisionAPI()
+    method = api.catalog.method(args.capability)
+    case = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    options = case.get("options") or {key: key for key in (case.get("expected") or {})}
+    from smanp.plugin.testing import comparison
+
+    ctx = comparison({key: key for key in options})
+    if hasattr(method, "plugin"):
+        from smanp.plugin import calculate
+
+        result = calculate(method.plugin, case["payload"], ctx, settings=case.get("settings"), capability_id=method.id)
+        _print({"status": result.status, "priorities": dict(result.priorities)})
+    else:
+        weights = method.local_priority(case["payload"], list(options))
+        _print({"status": "ready", "priorities": weights})
+    return 0
+
+
+def cmd_prioritizer_prompt(args: argparse.Namespace) -> int:
+    from smanp.plugins.markdown_prompt import prioritizer_prompt
+
+    params = dict(comparison=args.comparison, view_point=args.view_point, network=args.network, all_stale=args.all_stale)
+    live = _live_or_file(args.path, "prioritizer-prompt", **params)
+    print(live["prompt"] if live is not None else prioritizer_prompt(args.path, **params))
     return 0
 
 
@@ -829,6 +948,9 @@ def cmd_compare_synthesizers(args: argparse.Namespace) -> int:
 
 
 def _scaffold_plugin(dest: Path) -> dict:
+    package_name = dest.name.replace("-", "_")
+    if not package_name.isascii() or not package_name.isidentifier() or not package_name[0].isalpha():
+        raise ValueError("Start the project name with a letter and use letters, digits, underscores or hyphens")
     dest.mkdir(parents=True, exist_ok=False)
     plugin_id = "local." + dest.name.replace("-", "_")
     (dest / "src" / dest.name.replace("-", "_")).mkdir(parents=True)
@@ -862,21 +984,172 @@ def _scaffold_plugin(dest: Path) -> dict:
         encoding="utf-8",
     )
     (dest / "src" / package / "ui.py").write_text(
-        "from PySide6.QtWidgets import QLabel, QVBoxLayout\n\n"
-        "from smanp.plugin.ui import Editor\n\n\n"
-        "class MethodEditor(Editor):\n"
-        "    def build(self):\n"
-        "        layout = QVBoxLayout(self)\n"
-        '        layout.addWidget(QLabel("Enter one positive score per option."))\n\n'
-        "    def load(self, payload):\n"
-        "        return None\n",
+        """from PySide6.QtWidgets import QFormLayout, QLineEdit, QPushButton
+
+from smanp.plugin.ui import Editor
+
+
+class MethodEditor(Editor):
+    def build(self):
+        layout = QFormLayout(self)
+        self.fields = {}
+        for option in self.ctx.options:
+            field = QLineEdit(self)
+            field.setPlaceholderText("Positive score")
+            self.fields[option.id] = field
+            layout.addRow(option.name, field)
+        save = QPushButton("Apply scores", self)
+        save.clicked.connect(self.save)
+        layout.addRow(save)
+
+    def load(self, payload):
+        for key, field in self.fields.items():
+            field.setText(str((payload or {}).get(key, "")))
+
+    def save(self):
+        scores = {}
+        for key, field in self.fields.items():
+            try:
+                scores[key] = float(field.text())
+            except ValueError:
+                field.setFocus()
+                field.selectAll()
+                return
+        self.commit(scores)
+""",
         encoding="utf-8",
     )
     (dest / "README.md").write_text(
-        f"# {dest.name}\n\nCalculation: `src/{package}/method.py` `Method.prioritize`.\n",
+        f"# {dest.name}\n\n"
+        f"Open `src/{package}/method.py`. `Method.prioritize` returns one raw score per option. "
+        "The payload is one number per option ID. SMAnp normalizes the weights.\n\n"
+        f"The editor is `src/{package}/ui.py`. A worked input is `cases.json`.\n",
+        encoding="utf-8",
+    )
+    (dest / "cases.json").write_text(
+        '{\n  "worked": {"payload": {"a": 1, "b": 2}, "expected": {"a": 0.3333333333333333, "b": 0.6666666666666666}}\n}\n',
         encoding="utf-8",
     )
     return {"project": str(dest), "id": plugin_id}
+
+
+def _scaffold_analysis(dest: Path, *, ui: bool = False) -> dict:
+    package_name = dest.name.replace("-", "_")
+    if not package_name.isascii() or not package_name.isidentifier() or not package_name[0].isalpha():
+        raise ValueError("Start the project name with a letter and use letters, digits, underscores or hyphens")
+    dest.mkdir(parents=True, exist_ok=False)
+    plugin_id = "local." + dest.name.replace("-", "_")
+    package = dest.name.replace("-", "_")
+    (dest / "src" / package).mkdir(parents=True)
+    (dest / "pyproject.toml").write_text(
+        "\n".join(
+            [
+                "[project]",
+                f'name = "{dest.name}"',
+                'version = "0.1.0"',
+                '[project.entry-points."smanp.analyses"]',
+                f'summary = "{package}.analysis:Summary"',
+                "[tool.smanp]",
+                f'id = "{plugin_id}"',
+                'api = "1.0"',
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (dest / "src" / package / "__init__.py").write_text("", encoding="utf-8")
+    view_declaration = '    result_view = "ui:SummaryView"\n' if ui else ""
+    (dest / "src" / package / "analysis.py").write_text(
+        '"""Return the current alternative scores. SMAnp never stores this result."""\n\n'
+        "from smanp.plugin import Analysis\n\n\n"
+        "class Summary(Analysis):\n"
+        '    name = "Score summary"\n'
+        f"{view_declaration}"
+        "    requires_synthesizer = True\n\n"
+        "    def run(self, ctx, options):\n"
+        "        return {\"scores\": ctx.synthesize().get(\"scores\") or {}}\n",
+        encoding="utf-8",
+    )
+    if ui:
+        (dest / "src" / package / "ui.py").write_text(
+            "from PySide6.QtWidgets import QLabel, QVBoxLayout\n\n"
+            "from smanp.plugin.ui import ResultView\n\n\n"
+            "class SummaryView(ResultView):\n"
+            "    def show_result(self, result, expanded):\n"
+            "        layout = self.layout() or QVBoxLayout(self)\n"
+            "        layout.addWidget(QLabel(str((result or {}).get(\"scores\"))))\n",
+            encoding="utf-8",
+        )
+    (dest / "README.md").write_text(
+        f"# {dest.name}\n\nOpen `src/{package}/analysis.py`. `Summary.run` reads the session and returns scores.\n",
+        encoding="utf-8",
+    )
+    return {"project": str(dest), "id": plugin_id}
+
+
+def _plugin_guide(topic=None) -> dict:
+    guides = {
+        "prioritizer": [
+            "Run smanp plugin new --prioritizer ratings. Edit src/ratings/method.py.",
+            "Map every ctx.option_ids entry to a nonnegative raw score with a positive total.",
+            "Check cases.json with smanp.plugin.calculate(method, payload, comparison). Test ties and invalid inputs.",
+            "Editor.load displays saved data. Call self.commit only after a user action.",
+        ],
+        "analysis": [
+            "Run smanp plugin new --analysis summary. Edit src/summary/analysis.py.",
+            "The starter requires a synthesizer. The host supplies a session with ctx.synthesize().",
+            "For a local analysis remove requires_synthesizer and use AnalysisContext with a comparison and priority result. Test via smanp.plugin.run_analysis.",
+            "Return JSON values. Keep the model unchanged. See leave_one_out for scenario isolation.",
+        ],
+    }
+    return {
+        "topic": topic or "overview",
+        "steps": guides.get(topic, ["Try smanp plugin guide prioritizer or smanp plugin guide analysis."]),
+        "verification": ["smanp plugin check --static PROJECT", "smanp plugin build PROJECT", "smanp plugin check --static ARCHIVE"],
+        "layout": "src/<package>/method.py or analysis.py, ui.py beside it, README points to the calculation",
+        "rules": [
+            "Keep Qt out of prioritize() and run().",
+            "Use relative imports inside the package.",
+            "SMAnp normalizes prioritizer output.",
+            "Static check never imports project code.",
+            "Copy a shipped example with smanp plugin examples --copy roc dest.",
+        ],
+    }
+
+
+def _example_root() -> Path:
+    from smanp.resources import RESOURCES_DIR
+
+    return RESOURCES_DIR / "examples"
+
+
+def _plugin_examples(name=None, dest=None) -> dict:
+    root = _example_root()
+    names = sorted(path.name for path in root.iterdir() if (path / "pyproject.toml").is_file())
+    if not name:
+        return {"examples": names}
+    source = root / name
+    if name not in names:
+        raise ValueError(f"Unknown example {name}")
+    if dest:
+        import shutil
+
+        # Installed examples may live in a read-only application directory.
+        # Copy content and let the user's umask set permissions on new files.
+        target = Path(dest)
+        if target.resolve().is_relative_to(source.resolve()):
+            raise ValueError("Copy the example outside its source directory")
+        target.mkdir(parents=True, exist_ok=False)
+        for path in source.rglob("*"):
+            relative = path.relative_to(source)
+            if "__pycache__" in relative.parts or path.suffix in (".pyc", ".smanpplugin"):
+                continue
+            if path.is_file():
+                output = target / relative
+                output.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, output)
+        return {"copied": name, "dest": dest}
+    return {"example": name, "path": str(source)}
 
 
 def cmd_plugin(args: argparse.Namespace) -> int:
@@ -932,10 +1205,46 @@ def cmd_plugin(args: argparse.Namespace) -> int:
             archive = build_plugin(args.target, args.out)
             _print(store.inspect(archive))
         elif args.action == "check":
-            _print(store.inspect(args.target))
+            from smanp.plugins.check import check_target
+
+            _print(check_target(args.target, static=bool(getattr(args, "static", True))))
         elif args.action == "new":
             dest = Path(args.name)
-            _print(_scaffold_plugin(dest))
+            if getattr(args, "analysis", False):
+                _print(_scaffold_analysis(dest, ui=bool(getattr(args, "analysis_ui", False))))
+            else:
+                _print(_scaffold_plugin(dest))
+        elif args.action == "guide":
+            _print(_plugin_guide(getattr(args, "topic", None)))
+        elif args.action == "examples":
+            _print(_plugin_examples(getattr(args, "copy", None), getattr(args, "dest", None)))
+        elif args.action == "preview":
+            from smanp.plugins.build import build_plugin
+
+            archive = build_plugin(args.target)
+            info = store.inspect(archive)
+            info["preview"] = "Built a disposable archive. Dynamic editor screenshots need a desktop session."
+            _print(info)
+        elif args.action == "upgrade":
+            from smanp.ipc.client import find_open_window
+            from smanp.plugins.upgrade import apply_upgrade, preview_upgrade
+
+            if args.apply and find_open_window(args.path) is not None:
+                raise StoreError("Refuse in-place upgrade while a window owns the file")
+            if args.apply or args.out:
+                _print(
+                    apply_upgrade(
+                        args.path,
+                        args.plugin,
+                        args.to,
+                        digest=args.digest,
+                        out=args.out,
+                        expected_revision=args.expect_revision,
+                        acknowledge=args.acknowledge_unavailable,
+                    )
+                )
+            else:
+                _print(preview_upgrade(args.path, args.plugin, args.to, digest=args.digest))
         else:
             raise StoreError(f"Unknown plugin action: {args.action}")
     except GateError:
@@ -1008,10 +1317,32 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("target", nargs="?", default=".")
     check.add_argument("--static", action="store_true", default=True)
     check.set_defaults(func=cmd_plugin)
-    new = actions.add_parser("new", help="Create a starter prioritizer project")
+    new = actions.add_parser("new", help="Create a starter prioritizer or analysis project")
     new.add_argument("name")
     new.add_argument("--prioritizer", action="store_true", default=True)
+    new.add_argument("--analysis", action="store_true")
+    new.add_argument("--analysis-ui", action="store_true")
     new.set_defaults(func=cmd_plugin)
+    guide = actions.add_parser("guide", help="Show installed plugin authoring guidance")
+    guide.add_argument("topic", nargs="?")
+    guide.set_defaults(func=cmd_plugin)
+    examples = actions.add_parser("examples", help="List or copy shipped example plugins")
+    examples.add_argument("--copy")
+    examples.add_argument("dest", nargs="?")
+    examples.set_defaults(func=cmd_plugin)
+    preview = actions.add_parser("preview", help="Build a disposable archive from a source project")
+    preview.add_argument("target", nargs="?", default=".")
+    preview.set_defaults(func=cmd_plugin)
+    upgrade = actions.add_parser("upgrade", help="Preview or apply an explicit plugin upgrade")
+    upgrade.add_argument("path")
+    upgrade.add_argument("plugin")
+    upgrade.add_argument("--to", required=True)
+    upgrade.add_argument("--digest")
+    upgrade.add_argument("--expect-revision")
+    upgrade.add_argument("--acknowledge-unavailable", action="store_true")
+    upgrade.add_argument("--apply", action="store_true")
+    upgrade.add_argument("--out")
+    upgrade.set_defaults(func=cmd_plugin)
 
     init = sub.add_parser("init", help="Create a new .smanp package")
     init.add_argument("path")
@@ -1142,8 +1473,12 @@ def build_parser() -> argparse.ArgumentParser:
     sj.add_argument("path")
     sj.add_argument("comparison")
     sj.add_argument("view_point")
-    sj.add_argument("payload", help="JSON payload")
+    sj.add_argument("payload", nargs="?", help="JSON payload")
+    sj.add_argument("--file")
+    sj.add_argument("--stdin", action="store_true")
     sj.add_argument("--network")
+    sj.add_argument("--expect-option-revision")
+    sj.add_argument("--expect-markdown-hash", dest="expect_markdown_hash")
     sj.set_defaults(func=cmd_set_judgment)
 
     bf = sub.add_parser(
@@ -1280,6 +1615,32 @@ def build_parser() -> argparse.ArgumentParser:
     methods = sub.add_parser("methods")
     methods.add_argument("path", nargs="?")
     methods.set_defaults(func=cmd_methods)
+
+    describe = sub.add_parser("describe", help="Describe a prioritizer or analysis")
+    describe.add_argument("capability")
+    describe.add_argument("--model")
+    describe.add_argument("--comparison")
+    describe.set_defaults(func=cmd_describe)
+
+    gj = sub.add_parser("get-judgment")
+    gj.add_argument("path")
+    gj.add_argument("comparison")
+    gj.add_argument("--view-point", dest="view_point", required=True)
+    gj.add_argument("--network")
+    gj.set_defaults(func=cmd_get_judgment)
+
+    prompt = sub.add_parser("prioritizer-prompt", help="Write an AI Markdown update prompt")
+    prompt.add_argument("path")
+    prompt.add_argument("--network")
+    prompt.add_argument("--comparison")
+    prompt.add_argument("--view-point", dest="view_point")
+    prompt.add_argument("--all-out-of-date", dest="all_stale", action="store_true")
+    prompt.set_defaults(func=cmd_prioritizer_prompt)
+
+    try_cmd = sub.add_parser("try", help="Run one prioritizer calculation without a decision")
+    try_cmd.add_argument("capability")
+    try_cmd.add_argument("--input", required=True)
+    try_cmd.set_defaults(func=cmd_try)
 
     ls = sub.add_parser("list-synthesizers")
     ls.add_argument("path")

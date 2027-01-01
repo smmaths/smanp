@@ -13,6 +13,7 @@ from ._contracts import (
     Analysis,
     AnalysisContext,
     CalculationError,
+    JudgmentConflict,
     Comparison,
     Diagnostic,
     Incomplete,
@@ -27,6 +28,12 @@ from .inputs import _number
 def _scalar(name: str, expected: type, value: object) -> object:
     if expected is float:
         return _number(value)
+    if expected is str:
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return str(value)
+        if type(value) is not str:
+            raise Invalid(f"Invalid value or unsupported type for {name}")
+        return value
     if expected not in (str, bool, int) or type(value) is not expected:
         raise Invalid(f"Invalid value or unsupported type for {name}")
     return value
@@ -141,9 +148,19 @@ def calculate(
             if item.option_id is not None and item.option_id not in ids:
                 raise ValueError("Unknown diagnostic option ID")
             if item.severity == "error":
-                raise ValueError(item.message)
-        raw = method.prioritize(parsed, ctx)
-        return PriorityResult(_normalize(raw, ids), "ready", diagnostics)
+                raise JudgmentConflict(f"{where}: {item.message}")
+        try:
+            raw = method.prioritize(parsed, ctx)
+        except Invalid:
+            raise
+        except Exception as exc:
+            raise CalculationError(f"{where}: {exc}") from exc
+        try:
+            return PriorityResult(_normalize(raw, ids), "ready", diagnostics)
+        except Exception as exc:
+            raise CalculationError(f"{where}: {exc}") from exc
+    except (Invalid, JudgmentConflict):
+        raise
     except Exception as exc:
         raise CalculationError(f"{where}: {exc}") from exc
 
@@ -173,9 +190,15 @@ def run_analysis(
         raise CalculationError(
             _location(capability_id or "Unavailable analysis", ctx.comparison)
         )
-    where = _location(capability_id or analysis.name, ctx.comparison)
+    comparison = getattr(ctx, "comparison", None)
+    where = (
+        _location(capability_id or analysis.name, comparison)
+        if comparison is not None
+        else (capability_id or analysis.name)
+    )
     try:
-        if analysis.requires_synthesizer or analysis.requires_methods:
+        session = hasattr(ctx, "synthesize")
+        if (analysis.requires_synthesizer or analysis.requires_methods) and not session:
             raise Invalid(
                 "This local analysis context cannot supply synthesis or method dependencies"
             )

@@ -46,13 +46,18 @@
         "subnetwork_mode": { "type": "string", "enum": ["v1", "v2"] },
         "default_judgment_method": {
           "type": "string",
-          "enum": [
-            "pairwise",
-            "simplified",
-            "direct",
-            "ratings",
-            "ranking",
-            "ranking-ties"
+          "anyOf": [
+            {
+              "enum": [
+                "pairwise",
+                "simplified",
+                "direct",
+                "ratings",
+                "ranking",
+                "ranking-ties"
+              ]
+            },
+            { "type": "string", "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+:[a-z][a-z0-9_-]*$" }
           ]
         },
         "judgment_overrides": {
@@ -64,14 +69,18 @@
             "properties": {
               "scope": { "type": "string" },
               "method": {
-                "type": "string",
-                "enum": [
-                  "pairwise",
-                  "simplified",
-                  "direct",
-                  "ratings",
-                  "ranking",
-                  "ranking-ties"
+                "anyOf": [
+                  {
+                    "enum": [
+                      "pairwise",
+                      "simplified",
+                      "direct",
+                      "ratings",
+                      "ranking",
+                      "ranking-ties"
+                    ]
+                  },
+                  { "type": "string", "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+:[a-z][a-z0-9_-]*$" }
                 ]
               },
               "rationale": { "type": "string" }

@@ -7,7 +7,6 @@ import shutil
 from pathlib import Path
 
 from smanp.plugins.build import BuildError, build_plugin
-from smanp.resources import RESOURCES_DIR
 from smanp.storage import approvals
 from smanp.storage.approvals import ApprovalStore
 from smanp.storage.archive import InspectionError
@@ -25,7 +24,9 @@ def plugin_root() -> Path:
 
 
 def official_root() -> Path:
-    return RESOURCES_DIR / "plugins"
+    from smanp.plugins.official import ensure_official_archives
+
+    return ensure_official_archives()
 
 
 class PluginStore:
@@ -65,7 +66,10 @@ class PluginStore:
                         "path": str(path),
                     }
                 )
-        return official + list(self._index()["releases"])
+        installed = list(self._index()["releases"])
+        if any(row.get("source") not in ("installed", "link") for row in installed):
+            raise StoreError("Invalid installed release source")
+        return official + installed
 
     def official_catalog(self) -> dict[tuple[str, str], str]:
         return {

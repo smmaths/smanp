@@ -1,0 +1,16 @@
+{
+  "cases": [
+    {
+      "name": "pairwise",
+      "capability": "pairwise",
+      "payload": {"a|b": 3, "a|c": 3, "b|c": 1},
+      "expected": {"a": 0.6, "b": 0.2, "c": 0.2}
+    },
+    {
+      "name": "direct",
+      "capability": "direct",
+      "payload": {"a": 2, "b": 3, "c": 5},
+      "expected": {"a": 0.2, "b": 0.3, "c": 0.5}
+    }
+  ]
+}

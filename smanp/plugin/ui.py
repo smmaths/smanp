@@ -18,6 +18,7 @@ class EditorActions:
     preview: Callable[[Any], PriorityResult]
     set_draft: Callable[[Any], None]
     clear: Callable[[], None]
+    prompt: Callable[[bool], str] | None = None
 
 
 class Editor(QWidget):
@@ -63,6 +64,11 @@ class Editor(QWidget):
     def clear(self) -> None:
         if not self._loading:
             self._actions.clear()
+
+    def agent_prompt(self, *, all_stale: bool = False) -> str:
+        if self._actions.prompt is None:
+            raise ValueError("Prompt generation is unavailable")
+        return self._actions.prompt(all_stale)
 
     def preview(self, payload: Any) -> PriorityResult:
         return self._actions.preview(payload)

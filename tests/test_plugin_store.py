@@ -220,7 +220,7 @@ def test_cli_list_inspect_and_install(tmp_path, capsys):
     capsys.readouterr()
     assert main(["plugin", "list"]) == 0
     listed = json.loads(capsys.readouterr().out)
-    assert listed["installed"][0]["digest"] == digest
+    assert digest in {row["digest"] for row in listed["installed"]}
     path, _key, _a, _b = decision_with(tmp_path, inspect_artifact(archive))
     assert main(["plugin", "list", "--model", str(path)]) == 0
     inventory = json.loads(capsys.readouterr().out)

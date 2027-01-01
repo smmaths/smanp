@@ -1,0 +1,4 @@
+{
+  "double": {"payload":{"a":1,"b":2},"expected":{"a":0.2,"b":0.8}},
+  "tie": {"payload":{"a":10,"b":10},"expected":{"a":0.5,"b":0.5}}
+}

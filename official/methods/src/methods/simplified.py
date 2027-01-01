@@ -4,8 +4,24 @@ from dataclasses import dataclass
 
 from smanp.plugin import Invalid, Prioritizer
 
+from . import survey
 from .matrix import pairwise_weights
-from .pairwise import PairInput
+
+
+class SimplifiedInput:
+    def parse(self, value, option_ids):
+        if not isinstance(value, dict):
+            raise Invalid("Expected simplified pairwise codes")
+        known = set(option_ids)
+        parsed = {}
+        for key, raw in value.items():
+            if not isinstance(key, str) or "|" not in key:
+                raise Invalid("Expected pair keys such as a|b")
+            left, right = key.split("|", 1)
+            if left not in known or right not in known:
+                raise Invalid("Unknown pairwise option")
+            parsed[(left, right)] = int(raw)
+        return parsed
 
 
 @dataclass(frozen=True)
@@ -16,7 +32,7 @@ class PreferSettings:
 
 class Simplified(Prioritizer[dict, PreferSettings]):
     name = "Simplified pairwise"
-    payload = PairInput()
+    payload = SimplifiedInput()
     Settings = PreferSettings
     editor = "ui:SimplifiedEditor"
 
@@ -35,3 +51,6 @@ class Simplified(Prioritizer[dict, PreferSettings]):
                 raise Invalid("Unknown simplified code")
             ratios[pair] = scale[value]
         return pairwise_weights(ratios, ctx.option_ids)
+
+    def elicitation(self, ctx=None, **kwargs):
+        return survey.simplified()

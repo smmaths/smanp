@@ -2,10 +2,17 @@
 
 from smanp.plugin import Invalid, Prioritizer
 
+from . import survey
+
 
 class RatingInput:
     def parse(self, value, option_ids):
-        if not isinstance(value, dict) or set(value) != set(option_ids):
+        if not isinstance(value, dict):
+            raise Invalid("Expected one rating per option")
+        extra = set(value) - set(option_ids)
+        if extra:
+            raise Invalid("answer contains IDs outside the current options")
+        if set(value) != set(option_ids):
             raise Invalid("Expected one rating per option")
         return dict(value)
 
@@ -26,3 +33,9 @@ class Ratings(Prioritizer):
                 raise Invalid(f"Unknown rating word: {raw}")
             scores[option_id] = float(ctx.rating_scales[word])
         return scores
+
+    def elicitation(self, ctx=None, **kwargs):
+        scale = kwargs.get("rating_scale")
+        if ctx is not None:
+            scale = dict(ctx.rating_scales)
+        return survey.ratings(scale)

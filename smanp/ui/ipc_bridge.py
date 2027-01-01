@@ -59,6 +59,28 @@ class IpcBridge(QObject):
     def _handle(self, request: dict[str, Any]) -> dict[str, Any]:
         self.api.require_approved()
         op = str(request.get("op") or "")
+        if op in ("get-judgment", "update-scores", "prioritizer-prompt"):
+            from smanp.plugins.markdown_prompt import judgment, prioritizer_prompt, update_scores
+            params = {key: request.get(key) for key in ("comparison","view_point","network")}
+            if op == "get-judgment":
+                return judgment(self.api, **params)
+            if op == "prioritizer-prompt":
+                return {"prompt":prioritizer_prompt(self.api.path,api=self.api,all_stale=request.get("all_stale",False),**params)}
+            from copy import deepcopy
+            previous = deepcopy(self.api.decision)
+            dirty = bool(getattr(self._window,"_dirty",False))
+            try:
+                update_scores(self.api, **params, scores=request["scores"],
+                              expected_hash=request["expected_hash"],expected_revision=request["expected_revision"])
+                if not dirty:
+                    self._save_and_refresh()
+            except Exception:
+                self.api.decision = previous
+                raise
+            panel = getattr(self._window,"data_panel",None)
+            if panel is not None:
+                panel.refresh()
+            return {"updated":True,"saved":not dirty,"via":"smanp-ui"}
         if op == "ping":
             return {
                 "path": str(self.api.path) if self.api.path else None,

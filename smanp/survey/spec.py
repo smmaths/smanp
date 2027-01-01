@@ -65,13 +65,22 @@ def _network_fingerprint(api: DecisionAPI, network_id: str | None = None) -> str
     net = api.decision.network(network_id)
     rows = []
     for comp in net.list_comparisons():
-        rows.append(
-            [
-                comp["key"],
-                comp["method"],
-                list(api.comparison_options(network_id, comp["key"])),
-            ]
-        )
+        row = [
+            comp["key"],
+            comp["method"],
+            list(api.comparison_options(network_id, comp["key"])),
+        ]
+        if ":" in str(comp["method"]):
+            qualified = api.catalog.qualified(comp["method"])
+            package = qualified.split(":", 1)[0]
+            try:
+                release = api.catalog.release(package)
+                row.extend([release.digest, api._plugin_data_version(qualified)])
+            except KeyError:
+                row.extend(["missing", 1])
+        if comp["key"] in net.comparison_settings:
+            row.append(net.comparison_settings[comp["key"]])
+        rows.append(row)
     rows.sort(key=lambda r: r[0])
     blob = json.dumps(rows, separators=(",", ":"), sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
@@ -257,6 +266,25 @@ def _network_questions(api, net, inverted):
                 }
             )
             continue
+        if descriptor.get("type") == "module":
+            package = api.catalog.qualified(method.id).split(":", 1)[0]
+            files = api.catalog.files(package)
+            source = None
+            for name, data in files.items():
+                if name.endswith("survey.js") or name.endswith("/survey.js"):
+                    source = data.decode("utf-8")
+                    break
+            if not source:
+                skipped.append(
+                    {
+                        "key": key,
+                        "label": comp["label"],
+                        "reason": f"method '{method.id}' has no survey module",
+                    }
+                )
+                continue
+            descriptor = dict(descriptor)
+            descriptor["module_source"] = source
 
         if comp["kind"] == "node_cluster":
             source_cluster, source_node = net.find_node(comp["source_node_id"])

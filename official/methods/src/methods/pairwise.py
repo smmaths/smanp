@@ -1,7 +1,8 @@
 """Pairwise eigenvector priorities from Saaty ratios."""
 
-from smanp.plugin import Invalid, Prioritizer, inputs
+from smanp.plugin import Invalid, Prioritizer
 
+from . import survey
 from .matrix import pairwise_weights
 
 
@@ -18,6 +19,8 @@ class PairInput:
             if left not in known or right not in known:
                 raise Invalid("Unknown pairwise option")
             parsed[(left, right)] = float(raw)
+            if parsed[(left, right)] <= 0:
+                raise Invalid("Pairwise ratios must be positive")
         return parsed
 
 
@@ -28,3 +31,6 @@ class Pairwise(Prioritizer):
 
     def prioritize(self, payload, ctx):
         return pairwise_weights(payload, ctx.option_ids)
+
+    def elicitation(self, ctx=None, **kwargs):
+        return survey.pairwise()

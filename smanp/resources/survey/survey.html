@@ -228,7 +228,28 @@
       var ok = d.confirmed && d.order && d.order.length === o.length;
       return { payload: ok ? d.order.slice() : null, done: ok ? o.length : 0, total: o.length };
     }
+    if (t === "module") {
+      var mod = moduleFor(item);
+      if (!mod) return { payload: null, done: 0, total: 1 };
+      var result = mod.evaluate(item, d) || {};
+      return { payload: result.payload || null, done: result.done || 0, total: result.total || 1 };
+    }
     return { payload: null, done: 0, total: 1 };
+  }
+  var MODULES = {};
+  function moduleFor(item) {
+    var key = (item.method || "") + ":" + ((item.input && item.input.module) || "survey");
+    if (MODULES[key]) return MODULES[key];
+    if (!item.input || !item.input.module_source) return null;
+    try {
+      var factory = (new Function("return (" + item.input.module_source + ")"))();
+      var mod = typeof factory === "function" ? factory() : factory;
+      if (!mod || typeof mod.render !== "function" || typeof mod.evaluate !== "function") return null;
+      MODULES[key] = mod;
+      return mod;
+    } catch (e) {
+      return null;
+    }
   }
   function answeredCount() {
     return ITEMS.filter(function (it) { return evaluate(it).payload !== null; }).length;
@@ -385,6 +406,11 @@
       return d;
     }
     if (t === "order") return { order: payload.slice(), confirmed: true };
+    if (t === "module") {
+      var mod = moduleFor(item);
+      if (mod && mod.load) return mod.load(item, payload);
+      return payload && typeof payload === "object" ? payload : {};
+    }
     var out = {};
     Object.keys(payload).forEach(function (k) { out[k] = String(payload[k]); });
     return out;
@@ -415,6 +441,13 @@
     else if (t === "categories") renderCategories(item, body, refresh);
     else if (t === "levels") renderLevels(item, body, refresh);
     else if (t === "order") renderOrder(item, body, refresh);
+    else if (t === "module") {
+      var key = draftKey(item);
+      if (!state.drafts[key]) state.drafts[key] = {};
+      var mod = moduleFor(item);
+      if (!mod) body.appendChild(el("p", { text: "This plugin survey module could not be loaded." }));
+      else mod.render(body, item, state.drafts[key], refresh);
+    }
     else body.appendChild(el("p", { text: "This question type is not supported by this questionnaire file." }));
     refresh();
 

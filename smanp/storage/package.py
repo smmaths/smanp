@@ -21,7 +21,7 @@ READABLE_VERSIONS = (1, 2, OUTPUT_VERSION, PLUGIN_VERSION)
 MODEL_JSON = "model.json"
 
 
-def save_package(decision: Decision, path: str | Path) -> None:
+def save_package(decision: Decision, path: str | Path, *, before_replace=None) -> None:
     path = Path(path)
     if path.suffix != ".smanp":
         path = path.with_suffix(".smanp")
@@ -52,11 +52,6 @@ def save_package(decision: Decision, path: str | Path) -> None:
         payload["version"] = PLUGIN_VERSION
         payload["plugins"] = locks
         payload["plugin_history"] = list(getattr(decision, "plugin_history", []) or [])
-        if decision.package_snapshot is not None:
-            payload["plugin_history"] = list(
-                decision.package_snapshot.model.get("plugin_history")
-                or payload["plugin_history"]
-            )
     else:
         payload["version"] = OUTPUT_VERSION if decision.root.output else SCHEMA_VERSION
         payload.pop("plugins", None)
@@ -81,12 +76,13 @@ def save_package(decision: Decision, path: str | Path) -> None:
             if rows:
                 zf.writestr(MEMBER, dump_rows(rows))
         # Never replace an existing file with a package outside our read limits.
-        inspect_package(tmp_path)
         written = inspect_package(tmp_path)
         for requirement in written.plugins:
             if requirement.lock.get("source") == "official":
                 if requirement.artifact is not None or "embedded" in requirement.lock:
                     raise ValueError("Official releases cannot be embedded")
+        if before_replace is not None:
+            before_replace()
         os.replace(tmp_path, path)
     finally:
         if tmp_path.exists():

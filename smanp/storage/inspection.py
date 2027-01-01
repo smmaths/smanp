@@ -158,7 +158,7 @@ def inspect_artifact(path: str | Path) -> Artifact:
     return _artifact(read_archive(Path(path), Budget()))
 
 
-def _inventory(model):
+def _inventory(model, *, aliases=False):
     code = []
     uses = {}
 
@@ -172,6 +172,11 @@ def _inventory(model):
 
     def reference(value, kind, *location):
         value = _text(value, kind)
+        if ":" not in value and aliases:
+            from smanp.catalog import LEGACY_ANALYSES, LEGACY_PRIORITIZERS
+
+            mapping = LEGACY_PRIORITIZERS if kind == "prioritizer" else LEGACY_ANALYSES
+            value = mapping.get(value, value)
         if ":" in value:
             package, local = value.split(":", 1)
             capability = _text(f"{kind}:{local}", "capability", _CAPABILITY)
@@ -288,7 +293,7 @@ def inspect_package(
     version = model.get("version")
     if type(version) is not int or version < 1:
         raise InspectionError("Invalid package version")
-    code, uses = _inventory(model)
+    code, uses = _inventory(model, aliases=version >= 4 or "plugins" in model)
     plugins = {}
     embedded = set()
     for lock in _records(model, "plugins"):

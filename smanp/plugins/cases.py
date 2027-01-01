@@ -40,16 +40,19 @@ def _run(artifact, cases) -> list[dict]:
     prioritizers, _analyses = resolve_release(artifact)
     if not prioritizers:
         return []
-    method = next(iter(prioritizers.values()))()
+    default = next(iter(prioritizers))
     drifts = []
     for name, case in _cases(cases):
         expected = case["expected"]
         payload = case["payload"] if "payload" in case else {key: case[key] for key in expected}
+        local = case.get("capability", default)
+        method = prioritizers[local]()
         result = calculate(
             method,
             payload,
             comparison({key: key for key in expected}),
-            capability_id=f"{artifact.manifest['id']}:{next(iter(prioritizers))}",
+            settings=case.get("settings"),
+            capability_id=f"{artifact.manifest['id']}:{local}",
         )
         actual = dict(result.priorities)
         if result.status != "ready" or any(

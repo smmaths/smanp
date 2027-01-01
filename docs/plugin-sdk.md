@@ -2,7 +2,7 @@
 
 Start with the [inverse-cost calculation and shortlist analysis](../examples/plugin_sdk/README.md). The calculation API works in a Python process without Qt. Official and independent authors use the same imports and checks.
 
-This SDK supports local calculations on a single comparison. Package a `src` layout project with `smanp.plugins.build.build_plugin`. Inspect the archive, then install it with the exact digest. SMAnp loads an approved installed or embedded archive under a digest-private import name. Calling a Python object directly still runs its code. For unfamiliar packages, use [static review](plugin-review.md). Saving plugin locks in a decision remains a later step.
+This SDK supports local calculations on a single comparison. Package a `src` layout project with `smanp.plugins.build.build_plugin`. Inspect the archive, then install it with the exact digest. SMAnp loads an approved installed or embedded archive under a digest-private import name. Calling a Python object directly still runs its code. For unfamiliar packages, use [static review](plugin-review.md). Schema 4 decisions lock exact releases. Redistributable independent code travels with the model. Official releases are references and require a matching SMAnp installation. See [model storage](new_anp_structures.md).
 
 ```sh
 smanp plugin inspect awesome-1.4.smanpplugin
@@ -52,3 +52,32 @@ The local context exposes `ctx.comparison` and `ctx.result`, including status an
 Subclass `Editor` and implement `build` and `load`. The desktop supplies `EditorActions` for commit, shared settings, drafts, clear and preview. Call `display(payload)` when populating controls. It suppresses writes triggered while loading. The host owns validation and persistence. An optional `ResultView` implements `show_result(result, expanded)`.
 
 Run `QT_QPA_PLATFORM=offscreen python -m pytest -q tests/test_plugin_sdk.py` from the repository root. The tests include an independent Python process that rejects Qt and desktop imports during both calculations.
+
+## Installed authoring workflow
+
+Use `smanp plugin guide prioritizer` or `smanp plugin guide analysis` for topic-specific instructions. The installed `build-smanp-plugin` agent skill includes a review checklist. Start in an empty working directory.
+
+```sh
+smanp plugin new --prioritizer ratings
+smanp plugin new --analysis --analysis-ui summary
+smanp plugin examples --copy roc worked-roc
+smanp plugin check --static ratings
+smanp plugin build ratings
+smanp plugin check --static ratings/local.ratings-0.1.0.smanpplugin
+```
+
+Trace a worked example by hand before running a plugin. Static inspection checks structure. It cannot establish mathematical correctness or safety. Keep the input rules, calculation and worked example close together. Keep desktop and survey code in separate files.
+
+A local analysis receives the comparison and priority result. The host reads its `target` option with `key`, `view_point_id` and optional `network_id`. For a decision-wide analysis set `requires_synthesizer = True`. The host supplies a session with `ctx.synthesize()`. Use `ctx.scenario(ids)` or `ctx.with_payload(...)` for an isolated calculation. See [Leave-One-Out](../examples/leave_one_out/README.md).
+
+Call `DecisionAPI.set_comparison_settings(key, overrides, network_id)` to replace the overrides shared by all view points. An empty mapping restores the defaults. The host checks existing answers before accepting the change. An error diagnostic raises `JudgmentConflict`, a subclass of `CalculationError`. The host can retain the conflicting judgment for repair. Unexpected calculation failures leave the previous judgment intact.
+
+## Revising a locked release
+
+Preview with `smanp plugin upgrade MODEL PACKAGE --to VERSION`. Review the target digest, changed judgments, scores, ranks and any unavailable comparisons. Use the returned `revision` and `to.digest` in the second call.
+
+```sh
+smanp plugin upgrade MODEL PACKAGE --to VERSION --apply --digest DIGEST --expect-revision REVISION --out COPY.smanp
+```
+
+Choose a new destination. A source change requires a new preview. If an old result was unavailable, investigate before explicitly adding `--acknowledge-unavailable`. Reopen the copy and verify the expected result before sharing it.

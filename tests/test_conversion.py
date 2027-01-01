@@ -323,7 +323,7 @@ def test_output_integrity_and_synthesizer_lifecycle(tmp_path):
     )
     api.update_alternative(alt.id, name="Updated")
     api.save(tmp_path / "changed")
-    assert DecisionAPI().open(api.path).version == 3
+    assert DecisionAPI().open(api.path).version == 4
     api.open(api.path)
     assert api.synthesize()["scores"]["Updated"] == previous
     root = api.decision.root

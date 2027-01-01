@@ -96,6 +96,7 @@ def bind_artifact(catalog: Catalog, artifact: Artifact) -> None:
     )
     prioritizers, analyses = resolve_release(artifact)
     catalog.bind(release, prioritizers=prioritizers, analyses=analyses)
+    catalog.remember_files(release.package, artifact.files)
 
 
 def bind_snapshot(catalog: Catalog, snapshot, store: ApprovalStore, path) -> None:

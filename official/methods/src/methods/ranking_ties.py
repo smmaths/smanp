@@ -2,10 +2,17 @@
 
 from smanp.plugin import Invalid, Prioritizer
 
+from . import survey
+
 
 class LevelInput:
     def parse(self, value, option_ids):
-        if not isinstance(value, dict) or set(value) != set(option_ids):
+        if not isinstance(value, dict):
+            raise Invalid("Expected one level per option")
+        extra = set(value) - set(option_ids)
+        if extra:
+            raise Invalid("answer contains IDs outside the current options")
+        if set(value) != set(option_ids):
             raise Invalid("Expected one level per option")
         return {key: int(value[key]) for key in option_ids}
 
@@ -23,3 +30,6 @@ class RankingTies(Prioritizer):
             option_id: float(n - rank_of[payload[option_id]] + 1) / n
             for option_id in ctx.option_ids
         }
+
+    def elicitation(self, ctx=None, **kwargs):
+        return survey.ranking_ties()

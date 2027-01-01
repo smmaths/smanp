@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from smanp.catalog import LocalMethod
-from smanp.plugin import CalculationError, calculate
+from smanp.plugin import CalculationError, JudgmentConflict, Incomplete, Invalid, calculate
 from smanp.model.decision import ViewPoint
 from smanp.model.ids import new_id
 from smanp.survey.spec import RESPONSE_FORMAT, build_survey
@@ -101,19 +101,33 @@ def participant_names(response: dict[str, Any]) -> tuple[str, str]:
     return name or viewpoint, viewpoint
 
 
-def _all_finite(value: Any) -> bool:
+def _all_finite(value: Any, *, allow_bool=False) -> bool:
     if isinstance(value, bool):
-        return False
+        return allow_bool
     if isinstance(value, (int, float)):
         return math.isfinite(float(value))
     if isinstance(value, dict):
-        return all(_all_finite(v) for v in value.values() if not isinstance(v, str))
+        return all(_all_finite(v, allow_bool=allow_bool) for v in value.values() if not isinstance(v, str))
     if isinstance(value, list):
-        return all(_all_finite(v) for v in value if not isinstance(v, str))
+        return all(_all_finite(v, allow_bool=allow_bool) for v in value if not isinstance(v, str))
     return True
 
 
 PAIRWISE_METHODS = ("pairwise", "simplified")
+
+
+def _require_plugin_pairwise(method_id, qualified, payload, options) -> None:
+    pairwise = method_id in PAIRWISE_METHODS or qualified.endswith(":pairwise") or qualified.endswith(":simplified")
+    if not pairwise:
+        return
+    if not isinstance(payload, dict) or not pairs_connect_options(payload, options):
+        raise ValueError(
+            "the compared pairs must connect every option (a spanning set of "
+            f"at least {len(options) - 1} comparisons)"
+        )
+    if method_id == "pairwise" or qualified.endswith(":pairwise"):
+        if any(float(value) <= 0 for value in payload.values()):
+            raise ValueError("pairwise ratios must be positive")
 
 
 def pairs_connect_options(payload: dict[str, Any], option_ids: list[str]) -> bool:
@@ -146,18 +160,32 @@ def _validate_answer(
         raise ResponseError(f"Unknown comparison: {key}") from exc
     method_id = net.comparison_methods.get(key, "pairwise")
     method = api.catalog.method(method_id)
+    if api.catalog.qualified(method_id) == "examples.ai-markdown:markdown":
+        if not isinstance(payload, dict) or set(payload) != {"markdown"} or not isinstance(payload["markdown"], str) or not payload["markdown"].strip():
+            raise ResponseError("Markdown survey responses must contain only participant text")
     if not isinstance(payload, (dict, list)):
         raise ResponseError(f"{key}: answer must be an object or list")
-    if not _all_finite(payload):
+    if not _all_finite(payload, allow_bool=":" in method_id):
         raise ResponseError(f"{key}: answer contains a non-finite number")
     try:
         if isinstance(method, LocalMethod):
             ctx = api._comparison(net, key, "survey", options)
-            result = calculate(
-                method.plugin, payload, ctx, capability_id=method.id
-            )
+
+            try:
+                result = calculate(
+                    method.plugin,
+                    payload,
+                    ctx,
+                    settings=api._plugin_settings(method, net, key),
+                    capability_id=method.id,
+                )
+            except JudgmentConflict:
+                method.plugin.payload.parse(payload, tuple(options))
+                _require_plugin_pairwise(method_id, method.id, payload, options)
+                return
             if result.status != "ready":
                 raise ValueError("answer is incomplete")
+            _require_plugin_pairwise(method_id, method.id, payload, options)
             return
         method.validate(payload, options)
         if method_id in ("ratings", "direct", "ranking-ties") and set(payload) - set(
@@ -199,7 +227,7 @@ def _validate_answer(
             strongly_prefer=api.decision.strongly_prefer,
             rating_scale=api._rating_scale_map(),
         )
-    except (CalculationError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    except (CalculationError, Invalid, Incomplete, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ResponseError(f"{key}: {exc}") from exc
 
 

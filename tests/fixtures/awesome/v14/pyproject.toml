@@ -1,0 +1,15 @@
+[project]
+name = "awesome"
+version = "1.4.0"
+description = "Awesome 1.4 fixture"
+
+[project.entry-points."smanp.prioritizers"]
+score = "awesome.method:Awesome"
+
+[tool.smanp]
+id = "examples.awesome"
+name = "Awesome"
+api = "1.0"
+
+[tool.smanp.data_versions]
+"prioritizer:score" = 1

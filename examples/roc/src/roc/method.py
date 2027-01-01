@@ -28,3 +28,12 @@ class RankOrderCentroid(Prioritizer[tuple[str, ...], None]):
     def validate(self, payload, ctx):
         if len(payload) != len(ctx.option_ids):
             raise Incomplete("Rank every option")
+
+    def elicitation(self, ctx=None, **kwargs):
+        return {
+            "type": "order",
+            "instructions": (
+                "Arrange the items from most important (top) to least important (bottom), "
+                "then confirm."
+            ),
+        }

@@ -266,6 +266,7 @@ class ConfigurationPanel(QWidget):
             ("Link…", self._link_plugin),
             ("Reload", self._reload_plugin),
             ("Unlink", self._unlink_plugin),
+            ("Upgrade…", self._upgrade_plugin),
         ):
             button = QPushButton(label)
             button.clicked.connect(slot)
@@ -457,6 +458,63 @@ class ConfigurationPanel(QWidget):
             QMessageBox.warning(self, "Reload plugin", str(exc))
             return
         self.refresh()
+
+    def _upgrade_plugin(self) -> None:
+        if not self._decision_path:
+            QMessageBox.information(self, "Upgrade plugin", "Open a saved decision first.")
+            return
+        target = self._selected_plugin()
+        if not target:
+            return
+        plugin_id, _current = target.split("@", 1)
+        from smanp.plugins.upgrade import apply_upgrade, preview_upgrade
+
+        version, ok = QInputDialog.getText(
+            self, "Upgrade plugin", f"Upgrade {plugin_id} to version:"
+        )
+        if not ok or not version.strip():
+            return
+        version = version.strip()
+        digest = None
+        for row in self._store().records():
+            if row["id"] == plugin_id and row["version"] == version:
+                digest = row["digest"]
+                break
+        try:
+            preview = preview_upgrade(self._decision_path, plugin_id, version, digest=digest)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Upgrade plugin", str(exc))
+            return
+        if not preview["changed"]:
+            QMessageBox.information(self, "Upgrade plugin", "Already using this release.")
+            return
+        import json
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Review plugin upgrade")
+        dialog.setText("Review the changes under Show Details before saving a copy.")
+        if preview["unavailable"]:
+            dialog.setInformativeText("Some original results are unavailable. Continue without a complete baseline?")
+        dialog.setDetailedText(json.dumps(preview, indent=2))
+        dialog.setStandardButtons(QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Cancel)
+        dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        if dialog.exec() != QMessageBox.StandardButton.Save:
+            return
+        dest, _ = QFileDialog.getSaveFileName(
+            self, "Save upgraded copy", "", "SMAnp decisions (*.smanp)"
+        )
+        if not dest:
+            return
+        try:
+            apply_upgrade(self._decision_path, plugin_id, version, digest=preview["to"]["digest"], expected_revision=preview["revision"], acknowledge=True, out=dest)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Upgrade plugin", str(exc))
+            return
+        QMessageBox.information(
+            self,
+            "Upgrade plugin",
+            f"Saved an upgraded copy to {dest}. The original file is unchanged.\n"
+            f"Preview changed={preview.get('changed')}.",
+        )
 
     def _unlink_plugin(self) -> None:
         target = self._selected_plugin()

@@ -31,14 +31,31 @@ def qualified_uses(decision) -> dict[str, set[str]]:
     uses: dict[str, set[str]] = {}
 
     def add(value: str, kind: str) -> None:
+        from smanp.catalog import LEGACY_ANALYSES, LEGACY_PRIORITIZERS
+
+        aliases = LEGACY_PRIORITIZERS if kind == "prioritizer" else LEGACY_ANALYSES
+        mapped = aliases.get(value, value)
+        if mapped != value:
+            package = mapped.split(":", 1)[0]
+            try:
+                decision.catalog.release(package)
+            except KeyError:
+                return
+        value = mapped
         if not isinstance(value, str) or ":" not in value:
             return
         package, local = value.split(":", 1)
         uses.setdefault(package, set()).add(f"{kind}:{local}")
 
     for net in decision.networks.values():
-        for method in net.comparison_methods.values():
-            add(method, "prioritizer")
+        seen = set()
+        for item in net.list_comparisons():
+            key = item["key"]
+            seen.add(key)
+            add(net.comparison_methods.get(key, "pairwise"), "prioritizer")
+        for key, method in net.comparison_methods.items():
+            if key not in seen:
+                add(method, "prioritizer")
     for analysis in decision.analyses:
         add(analysis.type_id, "analysis")
     return uses

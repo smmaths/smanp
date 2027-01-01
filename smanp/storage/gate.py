@@ -34,7 +34,7 @@ def enforce(store, path, code, plugins=(), *, review=None, session=None):
         lock = plugin.lock
         if lock.get("source") == "official":
             key = lock["id"], lock["version"]
-            if store.catalog.get(key) != lock["digest"]:
+            if plugin.status == "conflict" or store.catalog.get(key) != lock["digest"]:
                 missing.append(
                     {
                         k: lock[k]

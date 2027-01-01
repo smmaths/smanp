@@ -1,0 +1,8 @@
+[project]
+name = "spread"
+version = "0.1.0"
+[project.entry-points."smanp.analyses"]
+summary = "spread.analysis:Summary"
+[tool.smanp]
+id = "local.spread"
+api = "1.0"

@@ -124,16 +124,23 @@ class DecisionAPI:
             for row in store.records()
             if row["id"] == package and row.get("enabled", True)
         ]
+        official = [row for row in matches if row.get("source") == "official"]
+        if len(official) == 1:
+            matches = official
         if len(matches) != 1:
             raise KeyError(f"Unknown judgment method: {capability_id}")
         row = matches[0]
         artifact = inspect_artifact(row["path"])
+        if (artifact.digest != row["digest"] or artifact.manifest["id"] != package
+                or artifact.manifest["version"] != row["version"]):
+            raise ValueError("Installed plugin does not match its release record")
         self.approvals.require(artifact, decision=self.path)
         bind_artifact(
             self.catalog,
             artifact,
         )
         self.catalog.pin(Release(row["id"], row["version"], row["digest"]))
+        self.catalog.install_legacy_aliases()
 
     def _bind_available_plugins(self) -> None:
         from smanp.plugins.loader import bind_artifact
@@ -151,13 +158,19 @@ class DecisionAPI:
                 continue
             except KeyError:
                 pass
-            if len(rows) != 1:
+            official = [row for row in rows if row.get("source") == "official"]
+            chosen = official if len(official) == 1 else rows
+            if len(chosen) != 1:
                 continue
-            row = rows[0]
+            row = chosen[0]
             try:
                 artifact = inspect_artifact(row["path"])
+                if (artifact.digest != row["digest"] or artifact.manifest["id"] != package
+                        or artifact.manifest["version"] != row["version"]):
+                    continue
                 self.approvals.require(artifact, decision=self.path)
                 bind_artifact(self.catalog, artifact)
+                self.catalog.install_legacy_aliases()
             except Exception:
                 continue
 
@@ -232,9 +245,10 @@ class DecisionAPI:
         self._session = grants
         self.decision = result.decision
         self.path = None
+        self._bind_available_plugins()
         return list(result.warnings)
 
-    def save(self, path: str | Path | None = None) -> Path:
+    def save(self, path: str | Path | None = None, *, before_replace=None) -> Path:
         target = Path(path) if path else self.path
         if target is None:
             raise ValueError("No path to save")
@@ -243,7 +257,7 @@ class DecisionAPI:
         self.require_approved(review=self.review)
         if target != self.path and self.review is not None:
             enforce(self.approvals, target, blocks(self.decision), review=self.review)
-        save_package(self.decision, target)
+        save_package(self.decision, target, before_replace=before_replace)
         from smanp.plugins.store import attach_host, inspect_kwargs
         from smanp.storage.inspection import inspect_package
 
@@ -1176,7 +1190,33 @@ class DecisionAPI:
         self._ensure_plugin(method_id)
         self.catalog.method(method_id)
         net = self._net(network_id)
-        net.comparison_methods[comparison_key] = method_id
+        if net.comparison_methods.get(comparison_key, "pairwise") != method_id:
+            net.comparison_settings.pop(comparison_key, None)
+            net.comparison_methods[comparison_key] = method_id
+            self._touch_model()
+        else:
+            net.comparison_methods[comparison_key] = method_id
+
+    def set_comparison_settings(self, comparison_key, settings, network_id=None):
+        """Replace shared overrides only after validation for every respondent."""
+        from smanp.plugin._host import _configuration
+
+        self.require_approved()
+        net = self._net(network_id)
+        method = self.catalog.method(net.comparison_methods.get(comparison_key, "pairwise"))
+        options = self.comparison_options(net.id, comparison_key)
+        _configuration(method.plugin.Settings, settings)
+        values = {**(self._plugin_settings(method) or {}), **settings}
+        for vp in self.decision.view_points:
+            payload = net.judgments.get(comparison_key, {}).get(vp.id)
+            if payload is not None:
+                calculate(method.plugin, payload, self._comparison(net, comparison_key, vp.id, options),
+                          settings=values, capability_id=method.id)
+        if settings:
+            net.comparison_settings[comparison_key] = dict(settings)
+        else:
+            net.comparison_settings.pop(comparison_key, None)
+        self._touch_model()
 
     def set_judgment(
         self,
@@ -1192,8 +1232,27 @@ class DecisionAPI:
         method = self.catalog.method(method_id)
         options = self.comparison_options(network_id, comparison_key)
         if isinstance(method, LocalMethod):
+            from smanp.plugin import JudgmentConflict, Incomplete, Invalid
+
             ctx = self._comparison(net, comparison_key, view_point_id, options)
-            calculate(method.plugin, payload, ctx, capability_id=method.id)
+            try:
+                method.plugin.payload.parse(payload, tuple(options))
+            except Incomplete:
+                pass
+            except Invalid:
+                raise
+            try:
+                calculate(
+                    method.plugin,
+                    payload,
+                    ctx,
+                    settings=self._plugin_settings(method, net, comparison_key),
+                    capability_id=method.id,
+                )
+            except JudgmentConflict:
+                net.judgments.setdefault(comparison_key, {})[view_point_id] = payload
+                self._touch_model()
+                raise
         else:
             method.validate(payload, options)
         net.judgments.setdefault(comparison_key, {})[view_point_id] = payload
@@ -1412,6 +1471,32 @@ class DecisionAPI:
         finally:
             self.use_saved_priorities = previous
 
+    def _plugin_settings(self, method, net=None, key=None):
+        plugin = getattr(method, "plugin", None)
+        schema = getattr(plugin, "Settings", None) if plugin is not None else None
+        if schema is None:
+            return None
+        from dataclasses import fields
+
+        names = {item.name for item in fields(schema)}
+        values = {}
+        if "prefer" in names:
+            values["prefer"] = self.decision.prefer
+        if "strongly_prefer" in names:
+            values["strongly_prefer"] = self.decision.strongly_prefer
+        if net is not None:
+            values.update(net.comparison_settings.get(key, {}))
+        return values
+
+    def _plugin_data_version(self, qualified):
+        import json
+
+        package, local = qualified.split(":", 1)
+        manifest = self.catalog.files(package).get("manifest.json")
+        if manifest:
+            return json.loads(manifest)["data_versions"].get(f"prioritizer:{local}", 1)
+        return 1
+
     def _comparison(self, net, key, vp, ids):
         if key.startswith("clusters:"):
             kind = "clusters"
@@ -1446,22 +1531,36 @@ class DecisionAPI:
         method = self.catalog.method(net.comparison_methods.get(key, "pairwise"))
         payload = net.judgments.get(key, {}).get(view_point_id)
         if isinstance(method, LocalMethod):
-            result = calculate(method.plugin, payload, ctx, capability_id=method.id)
+            result = calculate(
+                method.plugin,
+                payload,
+                ctx,
+                settings=self._plugin_settings(method, net, key),
+                capability_id=method.id,
+            )
         else:
             weights = self._local_priority(key, view_point_id, net.id)
             result = PriorityResult(weights, "unanswered" if payload is None else "ready")
         return AnalysisContext(ctx, result)
 
+    def plugin_session(self, synthesizer_id: str | None = None):
+        from smanp.plugin.session import SessionContext
+
+        self.require_approved()
+        syn = self._resolve_synthesizer(synthesizer_id)
+        return SessionContext(self, syn.id)
+
     def _priority_record(self, net, comparison_key, view_point_id, method_id, payload, options):
         ctx = self._comparison(net, comparison_key, view_point_id, options)
         release = None
-        if ":" in method_id:
+        qualified = self.catalog.qualified(method_id)
+        if ":" in qualified:
             try:
-                release = self.catalog.release(method_id.split(":", 1)[0])
+                release = self.catalog.release(qualified.split(":", 1)[0])
             except KeyError:
                 release = None
         record = {
-            "capability": method_id,
+            "capability": qualified,
             "digest": None if release is None else release.digest,
             "data_version": 1,
             "payload": payload,
@@ -1484,15 +1583,17 @@ class DecisionAPI:
             },
             "subnetwork_mode": self.decision.subnetwork_mode,
         }
+        if comparison_key in net.comparison_settings:
+            record["settings"]["overrides"] = dict(net.comparison_settings[comparison_key])
+        if release is not None:
+            record["data_version"] = self._plugin_data_version(qualified)
         snapshot = self.decision.package_snapshot
         if snapshot is not None and release is not None:
             for requirement in snapshot.plugins:
-                if requirement.lock["id"] == release.package:
+                if requirement.lock["digest"] == release.digest:
                     versions = requirement.lock.get("data_versions") or {}
-                    kind = "prioritizer" if method_id.split(":", 1)[1] else "prioritizer"
-                    record["data_version"] = versions.get(
-                        f"prioritizer:{method_id.split(':', 1)[1]}", 1
-                    )
+                    local = qualified.split(":", 1)[1] if ":" in qualified else qualified
+                    record["data_version"] = versions.get(f"prioritizer:{local}", 1)
                     break
         return record
 
@@ -1547,7 +1648,15 @@ class DecisionAPI:
             return self._saved_fallback(record, options)
         if isinstance(method, LocalMethod):
             ctx = self._comparison(net, comparison_key, view_point_id, options)
-            weights = method.local_priority(payload, options, comparison=ctx)
+            weights = method.local_priority(
+                payload,
+                options,
+                comparison=ctx,
+                settings=self._plugin_settings(method, net, comparison_key),
+                prefer=self.decision.prefer,
+                strongly_prefer=self.decision.strongly_prefer,
+                rating_scale=self._rating_scale_map(),
+            )
             self._remember_priority(record, weights)
             return weights
         return method.local_priority(
@@ -1560,6 +1669,7 @@ class DecisionAPI:
 
     def _cleanup_judgments(self, net: Network) -> None:
         valid = {c["key"] for c in net.list_comparisons()}
+        net.comparison_settings = {k: v for k, v in net.comparison_settings.items() if k in valid}
         net.comparison_methods = {k: v for k, v in net.comparison_methods.items() if k in valid}
         net.judgments = {k: v for k, v in net.judgments.items() if k in valid}
         net.comparison_survey = {k: v for k, v in net.comparison_survey.items() if k in valid}
@@ -1760,6 +1870,8 @@ class DecisionAPI:
     ) -> dict[str, Any]:
         """Run synthesis with temporary perspective overrides (does not mutate the model)."""
         syn = self._resolve_synthesizer(synthesizer_id)
+        if view_point_ids is not None and not list(view_point_ids):
+            raise ValueError("Select at least one view point")
         preview = replace(
             syn,
             locked=False,
@@ -2500,6 +2612,7 @@ class DecisionAPI:
         kept = {}
         for net in self.decision.networks.values():
             for comparison, method_id in net.comparison_methods.items():
+                method_id = self.catalog.qualified(method_id)
                 if ":" not in method_id:
                     continue
                 try:

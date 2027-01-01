@@ -48,6 +48,7 @@ smanp = [
   "resources/design/**/*",
   "resources/agent_skills/**/*",
   "resources/plugins/*",
+  "resources/examples/**/*",
 ]
 
 [tool.pytest.ini_options]
@@ -64,3 +65,6 @@ source = ["smanp.methods", "smanp.synthesis", "smanp.analysis"]
 [tool.coverage.report]
 fail_under = 85
 show_missing = true
+
+[tool.setuptools.exclude-package-data]
+"*" = ["**/__pycache__/*", "**/*.pyc", "**/*.pyo"]

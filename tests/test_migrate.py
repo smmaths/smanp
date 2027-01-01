@@ -124,7 +124,8 @@ def test_legacy_archive_upgrades_once(tmp_path, agree):
     assert legacy.read_bytes() == original
     with zipfile.ZipFile(upgraded) as archive:
         model = json.loads(archive.read("model.json"))
-    assert model["version"] == 2
+    assert model["version"] == 4
+    assert model["plugins"][0]["id"] == "smmaths.methods"
     assert set(model["networks"][network]["judgments"]) == {key}
     reopened = DecisionAPI()
     again = reopened.open(upgraded)

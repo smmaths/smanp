@@ -151,6 +151,7 @@ class Network:
     clusters: list[Cluster] = field(default_factory=list)
     connections: list[Connection] = field(default_factory=list)
     # Comparison method by comparison key (node->cluster or cluster comparison)
+    comparison_settings: dict[str, dict[str, Any]] = field(default_factory=dict)
     comparison_methods: dict[str, str] = field(default_factory=dict)
     # Judgments: {comparison_key: {viewpoint_id: payload}}
     judgments: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -295,6 +296,7 @@ class Network:
             "name": self.name,
             "clusters": [c.to_dict() for c in self.clusters],
             "connections": [c.to_dict() for c in self.connections],
+            "comparison_settings": {k: dict(v) for k, v in self.comparison_settings.items()},
             "comparison_methods": dict(self.comparison_methods),
             "judgments": dict(self.judgments),
             "interpreter": self.interpreter,
@@ -313,6 +315,7 @@ class Network:
             output=ControlOutput(**data["output"]) if data.get("output") else None,
             clusters=[Cluster.from_dict(c) for c in data.get("clusters", [])],
             connections=[Connection.from_dict(c) for c in data.get("connections", [])],
+            comparison_settings={k: dict(v) for k, v in data.get("comparison_settings", {}).items()},
             comparison_methods={str(k): str(v) for k, v in data.get("comparison_methods", {}).items()},
             judgments=dict(data.get("judgments", {})),
             comparison_survey={

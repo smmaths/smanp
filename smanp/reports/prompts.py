@@ -23,6 +23,22 @@ def _cli() -> str:
     return _q(raw)
 
 
+def _plugin_note(decision: Decision) -> str:
+    locks = []
+    snapshot = getattr(decision, "package_snapshot", None)
+    if snapshot is not None:
+        locks = [item.lock for item in snapshot.plugins]
+    if not locks:
+        return ""
+    lines = ["Plugin releases locked in this decision:"]
+    for lock in locks:
+        lines.append(
+            f"- {lock.get('id')} {lock.get('version')} {lock.get('digest')} ({lock.get('source', 'independent')})"
+        )
+    lines.append("Unavailable plugins and stale AI Markdown scores must be reported, not silently replaced.")
+    return "\n".join(lines) + "\n\n"
+
+
 def _saved_priority_note(decision: Decision) -> str:
     rows = getattr(decision, "saved_priorities", None) or {}
     if not rows:
@@ -55,7 +71,7 @@ def report_prompt(decision: Decision, report: Report, package_path: str) -> str:
             f"{cli} report-instructions {pkg} --report {rname}\n\n"
             f"Follow those instructions. Attach each finished file under a stable name:\n"
             f"{cli} add-report-attachment {pkg} --report {rname} --name \"<name>\" --file \"<path>\"\n\n"
-            f"{_saved_priority_note(decision)}".rstrip()
+            f"{_plugin_note(decision)}{_saved_priority_note(decision)}".rstrip()
         )
     attach_lines = "\n".join(
         f"{cli} add-report-attachment {pkg} --report {rname} --name {_q(f.name)} --file \"<path>\""
@@ -77,7 +93,7 @@ def report_prompt(decision: Decision, report: Report, package_path: str) -> str:
         f"so it replaces the current file:\n"
         f"{attach_lines}\n\n"
         f"Current files:\n{current}\n\n"
-        f"{_saved_priority_note(decision)}".rstrip()
+        f"{_plugin_note(decision)}{_saved_priority_note(decision)}".rstrip()
     )
 
 

@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMenu,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSplitter,
@@ -39,6 +40,7 @@ class DataPanel(QWidget):
         self.comparison_key: str | None = None
         self._cmp_type = "node"  # node | cluster
         self._loading = False
+        self._drafts: dict[tuple, object] = {}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -386,13 +388,22 @@ class DataPanel(QWidget):
         payload = None
         if self.view_point_id:
             payload = net.judgments.get(key, {}).get(self.view_point_id)
+            draft_key = (self.network_id, key, self.view_point_id)
+            if draft_key in self._drafts:
+                payload = self._drafts[draft_key]
 
         if not options:
             self.editor_host.addWidget(QLabel("No options for this comparison."))
             self._update_priority()
             return
 
-        if method_id == "pairwise":
+        if isinstance(method, LocalMethod):
+            editor = self._plugin_editor(method, payload)
+            if method.id in ("ratings", "smmaths.methods:ratings"):
+                self.editor_host.addWidget(
+                    QLabel("Rating scales are edited in Setup. This comparison uses the current scale words.")
+                )
+        elif method_id == "pairwise":
             editor = PairwiseEditor(options, labels, payload)
             editor.changed.connect(self._save_payload)
         elif method_id == "simplified":
@@ -408,8 +419,6 @@ class DataPanel(QWidget):
         elif method_id in ("ranking", "ranking-ties"):
             editor = RankingEditor(options, labels, payload, ties=method_id == "ranking-ties")
             editor.changed.connect(self._save_payload)
-        elif isinstance(method, LocalMethod):
-            editor = self._plugin_editor(method, payload)
         else:
             editor = QLabel(f"Editor for {method_id}")
         self.editor_host.addWidget(editor)
@@ -430,7 +439,23 @@ class DataPanel(QWidget):
         chosen = menu.exec(self.method_pill.mapToGlobal(self.method_pill.rect().bottomLeft()))
         if chosen is None:
             return
-        self.api.set_comparison_method(self.comparison_key, chosen.data(), network_id=self.network_id)
+        next_method = chosen.data()
+        if next_method == current:
+            return
+        stored = net.judgments.get(self.comparison_key) or {}
+        if any(stored.values()):
+            answer = QMessageBox.question(
+                self,
+                "Change method",
+                "Changing the method discards the current judgments for this comparison. Continue?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            net.judgments.pop(self.comparison_key, None)
+            for key in list(self._drafts):
+                if key[0] == self.network_id and key[1] == self.comparison_key:
+                    self._drafts.pop(key, None)
+        self.api.set_comparison_method(self.comparison_key, next_method, network_id=self.network_id)
         self.changed.emit()
         self._load_current_comparison()
 
@@ -451,7 +476,7 @@ class DataPanel(QWidget):
     def _plugin_editor(self, method: LocalMethod, payload):
         import importlib
 
-        from smanp.plugin import calculate
+        from smanp.plugin import PriorityContext, calculate
         from smanp.plugin.ui import EditorActions
 
         reference = getattr(method.plugin, "editor", "")
@@ -464,21 +489,73 @@ class DataPanel(QWidget):
         except (ImportError, AttributeError) as exc:
             return QLabel(f"Plugin editor unavailable: {exc}")
         net = self.api.decision.network(self.network_id)
-        ctx = self.api._comparison(
+        comparison = self.api._comparison(
             net, self.comparison_key, self.view_point_id, self.api.comparison_options(self.network_id, self.comparison_key)
         )
+        settings = self.api._plugin_settings(method, net, self.comparison_key)
+        from smanp.plugin._host import _configuration
+
+        ctx = PriorityContext(
+            network_id=comparison.network_id,
+            key=comparison.key,
+            view_point_id=comparison.view_point_id,
+            options=comparison.options,
+            kind=comparison.kind,
+            source=comparison.source,
+            inverted=comparison.inverted,
+            rating_scales=comparison.rating_scales,
+            settings=_configuration(method.plugin.Settings, settings),
+        )
+
+        def prompt(all_stale):
+            from smanp.plugins.markdown_prompt import prioritizer_prompt
+
+            if not self.api.path:
+                raise ValueError("Save the decision before copying a prompt.")
+            scope = {} if all_stale else dict(
+                comparison=comparison.key, view_point=comparison.view_point_id,
+                network=comparison.network_id,
+            )
+            return prioritizer_prompt(self.api.path, api=self.api, all_stale=all_stale, **scope)
+
         actions = EditorActions(
+            prompt=prompt,
             commit=self._save_payload_ok,
-            commit_settings=lambda _settings: False,
+            commit_settings=self._save_settings,
             preview=lambda value: calculate(
-                method.plugin, value, ctx, capability_id=method.id
+                method.plugin,
+                value,
+                comparison,
+                settings=settings,
+                capability_id=method.id,
             ),
-            set_draft=lambda _draft: None,
+            set_draft=self._store_draft,
             clear=lambda: self._save_payload(None),
         )
         editor = cls(ctx, actions)
         editor.display(payload)
         return editor
+
+    def _draft_key(self):
+        if not self.comparison_key or not self.view_point_id:
+            return None
+        net = self.api.decision.network(self.network_id)
+        return (self.network_id, self.comparison_key, self.view_point_id,
+                id(self.api.decision), net.comparison_methods.get(self.comparison_key, "pairwise"))
+
+    def _store_draft(self, draft) -> None:
+        key = self._draft_key()
+        if key is not None:
+            self._drafts[key] = draft
+
+    def _save_settings(self, settings) -> bool:
+        from dataclasses import asdict, is_dataclass
+
+        values = asdict(settings) if is_dataclass(settings) else settings
+        self.api.set_comparison_settings(self.comparison_key, values, self.network_id)
+        self.changed.emit()
+        self._load_current_comparison()
+        return True
 
     def _save_payload_ok(self, payload) -> bool:
         self._save_payload(payload)
@@ -487,12 +564,24 @@ class DataPanel(QWidget):
     def _save_payload(self, payload) -> None:
         if not self.comparison_key or not self.view_point_id:
             return
-        self.api.set_judgment(
-            self.comparison_key,
-            self.view_point_id,
-            payload,
-            network_id=self.network_id,
-        )
+        key = self._draft_key()
+        try:
+            self.api.set_judgment(
+                self.comparison_key,
+                self.view_point_id,
+                payload,
+                network_id=self.network_id,
+            )
+            if key is not None:
+                self._drafts.pop(key, None)
+        except Exception:
+            stored = (
+                self.api.decision.network(self.network_id)
+                .judgments.get(self.comparison_key, {})
+                .get(self.view_point_id)
+            )
+            if stored != payload:
+                raise
         self.changed.emit()
         self._update_priority()
 

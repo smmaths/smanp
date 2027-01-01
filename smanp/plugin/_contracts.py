@@ -21,6 +21,10 @@ class CalculationError(RuntimeError):
     """The capability failed or returned unusable output."""
 
 
+class JudgmentConflict(CalculationError):
+    """A validated judgment has a reported conflict and can be kept for repair."""
+
+
 @dataclass(frozen=True)
 class Option:
     id: str
@@ -97,6 +101,76 @@ class AnalysisContext:
             raise Invalid("Analysis priorities must match the comparison's option IDs")
 
 
+class DecisionContext:
+    """Read-only decision view for analyses that need synthesis or judgments."""
+
+    synthesizer_id: str
+
+    def view_points(self) -> tuple[tuple[str, str, float], ...]:
+        raise NotImplementedError
+
+    def alternatives(self) -> tuple[Option, ...]:
+        raise NotImplementedError
+
+    def synthesize(self) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def scenario(self, view_point_ids: tuple[str, ...] | list[str]) -> "DecisionContext":
+        raise NotImplementedError
+
+    def local_priority(
+        self, comparison: str, view_point_id: str, network_id: str | None = None
+    ) -> dict[str, float]:
+        raise NotImplementedError
+
+    def payload(
+        self, comparison: str, view_point_id: str, network_id: str | None = None
+    ) -> Any:
+        raise NotImplementedError
+
+    def comparisons(self, network_id: str | None = None) -> tuple[dict[str, Any], ...]:
+        raise NotImplementedError
+
+    def networks(self) -> tuple[tuple[str, str], ...]:
+        raise NotImplementedError
+
+    def all_view_points(self) -> tuple[tuple[str, str], ...]:
+        raise NotImplementedError
+
+    def synthesizer_info(self) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def node_order(self) -> tuple[dict[str, Any], ...]:
+        raise NotImplementedError
+
+    def cluster_mates(self, node_id: str) -> list[int]:
+        raise NotImplementedError
+
+    def method_id(self, comparison: str, network_id: str | None = None) -> str:
+        raise NotImplementedError
+
+    def nodes(self, network_id: str | None = None) -> tuple[dict[str, Any], ...]:
+        raise NotImplementedError
+
+    def supermatrix(self) -> list[list[float]]:
+        raise NotImplementedError
+
+    def scores_from_priority(self, values) -> dict[str, float]:
+        raise NotImplementedError
+
+    def limit_matrix(self, matrix=None):
+        raise NotImplementedError
+
+    def limit_scores(self, matrix=None) -> dict[str, float]:
+        raise NotImplementedError
+
+    def scores_at_p(self, row: int, p: float, *, cluster_nodes, p0mode=0.5) -> dict[str, float]:
+        raise NotImplementedError
+
+    def with_payload(self, comparison, view_point_id, payload, network_id=None):
+        raise NotImplementedError
+
+
 ParsedT = TypeVar("ParsedT", covariant=True)
 
 
@@ -124,6 +198,10 @@ class Prioritizer(ABC, Generic[PayloadT, SettingsT]):
     ) -> list[Diagnostic]:
         return []
 
+    def elicitation(self, ctx: PriorityContext[SettingsT] | None = None, **kwargs):
+        """Return a built-in survey descriptor, or None when a browser module is required."""
+        return None
+
     @abstractmethod
     def prioritize(
         self, payload: PayloadT, ctx: PriorityContext[SettingsT]
@@ -136,7 +214,9 @@ class Analysis(ABC, Generic[OptionsT]):
     Options: type | None = None
     data_version = 1
     requires_synthesizer = False
+    requires_session = False
     requires_methods: tuple[str, ...] = ()
+    presentation: str | None = None
     result_view: str | None = None
 
     def check(self, ctx: AnalysisContext) -> str | None:

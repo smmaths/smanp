@@ -1,0 +1,26 @@
+[project]
+name = "smmaths-analyses"
+version = "1.0.0"
+description = "First-party SMAnp analyses"
+authors = [{ name = "Saint Martin Mathematics" }]
+
+[project.entry-points."smanp.analyses"]
+node_sensitivity = "analyses.node_sensitivity:NodeSensitivity"
+influence = "analyses.influence:Influence"
+rank_stability_alt = "analyses.rank_stability:RankStability"
+monte_carlo = "analyses.monte_carlo:MonteCarlo"
+structure_summary = "analyses.structure:Structure"
+cohort_perspectives = "analyses.cohorts:Cohorts"
+
+[tool.smanp]
+id = "smmaths.analyses"
+name = "SMAnp analyses"
+api = "1.0"
+
+[tool.smanp.data_versions]
+"analysis:node_sensitivity" = 1
+"analysis:influence" = 1
+"analysis:rank_stability_alt" = 1
+"analysis:monte_carlo" = 1
+"analysis:structure_summary" = 1
+"analysis:cohort_perspectives" = 1

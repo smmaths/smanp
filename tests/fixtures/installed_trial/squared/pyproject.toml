@@ -1,0 +1,8 @@
+[project]
+name = "squared"
+version = "0.1.0"
+[project.entry-points."smanp.prioritizers"]
+score = "squared.method:Method"
+[tool.smanp]
+id = "local.squared"
+api = "1.0"
