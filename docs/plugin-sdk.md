@@ -55,7 +55,7 @@ Run `QT_QPA_PLATFORM=offscreen python -m pytest -q tests/test_plugin_sdk.py` fro
 
 ## Optional collection
 
-[SMAnp optional plugins](https://github.com/smmaths/smanp-plugins) maintains ROC, Simos, MACBETH, Leave-One-Out, AI Markdown and Adams AI Discussion. Build the desired package from its plugins/ folder. Existing exact pins and trust rules still apply. The installed example command provides a self-contained inverse-cost and shortlist tutorial.
+[SMAnp optional plugins](../plugins/optional/) maintains ROC, Simos, MACBETH, Leave-One-Out, AI Markdown and Adams AI Discussion. Build one project under `plugins/optional/`. The standard installation excludes these packages. Existing exact pins and trust rules still apply. The installed example command provides a self-contained inverse-cost and shortlist tutorial.
 
 ## Installed authoring workflow
 
@@ -72,7 +72,7 @@ smanp plugin check --static ratings/local.ratings-0.1.0.smanpplugin
 
 Trace a worked example by hand before running a plugin. Static inspection checks structure. It cannot establish mathematical correctness or safety. Keep the input rules, calculation and worked example close together. Keep desktop and survey code in separate files.
 
-A local analysis receives the comparison and priority result. The host reads its `target` option with `key`, `view_point_id` and optional `network_id`. For a decision-wide analysis set `requires_synthesizer = True`. The host supplies a session with `ctx.synthesize()`. Use `ctx.scenario(ids)` or `ctx.with_payload(...)` for an isolated calculation. See [Leave-One-Out](https://github.com/smmaths/smanp-plugins/blob/main/plugins/leave-one-out/README.md).
+A local analysis receives the comparison and priority result. The host reads its `target` option with `key`, `view_point_id` and optional `network_id`. For a decision-wide analysis set `requires_synthesizer = True`. The host supplies a session with `ctx.synthesize()`. Use `ctx.scenario(ids)` or `ctx.with_payload(...)` for an isolated calculation. See [Leave-One-Out](../plugins/optional/leave-one-out/README.md).
 
 Call `DecisionAPI.set_comparison_settings(key, overrides, network_id)` to replace the overrides shared by all view points. An empty mapping restores the defaults. The host checks existing answers before accepting the change. An error diagnostic raises `JudgmentConflict`, a subclass of `CalculationError`. The host can retain the conflicting judgment for repair. Unexpected calculation failures leave the previous judgment intact.
 
@@ -101,7 +101,7 @@ def get_input(self, ctx):
 
 A write takes `(self, ctx, data)` and returns the complete replacement payload for this judgment only. Use `@operation("set-scores", schema=..., example=...)` with a self-contained JSON Schema and sample data. The host passes a detached OperationContext with comparison fields, frozen settings, payload, option_revision and generated_at. The host validates the returned judgment through the normal prioritizer path. Read results and write payloads must be finite JSON. These interfaces scope host actions. Approved Python still runs with your account permissions.
 
-To expose scoring prompts, declare `agent_workflow = AgentWorkflow("get-input", "set-scores", "Describe how to score here.")`, implement `needs_update(ctx)` for batch eligibility and call `self.agent_prompt(all_stale=False)` in your editor. Return a merged participant payload from `edit_input(previous, value)` if the method also accepts unscored CLI input via set-judgment. Methods with an agent workflow default to denying that shortcut. See the [Markdown example](https://github.com/smmaths/smanp-plugins/blob/main/plugins/ai-markdown/src/ai_markdown/method.py) and [Adams discussion](https://github.com/smmaths/smanp-plugins/blob/main/plugins/adams-discussion/src/adams_discussion/method.py).
+To expose scoring prompts, declare `agent_workflow = AgentWorkflow("get-input", "set-scores", "Describe how to score here.")`, implement `needs_update(ctx)` for batch eligibility and call `self.agent_prompt(all_stale=False)` in your editor. Return a merged participant payload from `edit_input(previous, value)` if the method also accepts unscored CLI input via set-judgment. Methods with an agent workflow default to denying that shortcut. See the [Markdown example](../plugins/optional/ai-markdown/src/ai_markdown/method.py) and [Adams discussion](../plugins/optional/adams-discussion/src/adams_discussion/method.py).
 
 ```sh
 smanp plugin operations MODEL local.adams-discussion

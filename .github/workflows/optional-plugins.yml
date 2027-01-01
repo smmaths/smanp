@@ -1,0 +1,38 @@
+name: Verify optional plugins
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build and verify the host distributions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+          python -m pip install build pytest pytest-qt playwright
+          python -m build
+          python tests/check_optional_exclusion.py dist/*.whl dist/*.tar.gz
+          python -m pip install dist/smanp-*.whl
+          command -v google-chrome || command -v chromium
+      - name: Verify catalog, calculations, desktop and offline surveys
+        run: |
+          cp -R plugins/optional "$RUNNER_TEMP/optional"
+          cd "$RUNNER_TEMP/optional"
+          python -I -B -m pytest -q -rs tests
+          python -I -B adams-discussion/verify.py

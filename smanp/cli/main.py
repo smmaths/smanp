@@ -1135,10 +1135,10 @@ def _plugin_examples(name=None, dest=None) -> dict:
     root = _example_root()
     names = sorted(path.name for path in root.iterdir() if (path / "pyproject.toml").is_file())
     if not name:
-        return {"examples": names, "optional_plugins": "https://github.com/smmaths/smanp-plugins"}
+        return {"examples": names, "optional_plugins": "https://github.com/smmaths/smanp/tree/main/plugins/optional"}
     source = root / name
     if name not in names:
-        raise ValueError(f"Unknown bundled example {name}. Find optional projects at https://github.com/smmaths/smanp-plugins")
+        raise ValueError(f"Unknown bundled example {name}. Find optional projects at https://github.com/smmaths/smanp/tree/main/plugins/optional")
     if dest:
         import shutil
 

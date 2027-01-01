@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "plugins": [
+    {
+      "path": "adams-discussion",
+      "id": "local.adams-discussion",
+      "name": "Adams AI Discussion Prioritizer",
+      "version": "0.2.0",
+      "api": "1.0",
+      "capabilities": {
+        "prioritizer:discussion": 1
+      },
+      "digest": "sha256:c271ebe99906dfef2661daf6249afee9df4b4bc2af59665769450064751f75a9"
+    },
+    {
+      "path": "ai-markdown",
+      "id": "examples.ai-markdown",
+      "name": "AI Markdown Prioritizer",
+      "version": "1.1.0",
+      "api": "1.0",
+      "capabilities": {
+        "prioritizer:markdown": 1
+      },
+      "digest": "sha256:67838172f01d4b2e34aeb81a97ca5bbf0d940f039850a35a0dd6a1ac44d2840c"
+    },
+    {
+      "path": "leave-one-out",
+      "id": "examples.leave-one-out",
+      "name": "Leave-One-Out",
+      "version": "1.0.0",
+      "api": "1.0",
+      "capabilities": {
+        "analysis:leave_one_out": 1
+      },
+      "digest": "sha256:7e156948c1267c4cbfaa3d00dec8732722d5342c4006793dcba7dffb19108e29"
+    },
+    {
+      "path": "macbeth",
+      "id": "examples.macbeth",
+      "name": "MACBETH",
+      "version": "1.0.0",
+      "api": "1.0",
+      "capabilities": {
+        "analysis:consistency": 1,
+        "prioritizer:macbeth": 1
+      },
+      "digest": "sha256:35376951de6cc186b4f5b62a662f66ab5913bfdd6c63e5bb481c0a338f885482"
+    },
+    {
+      "path": "roc",
+      "id": "examples.roc",
+      "name": "Rank-Order Centroid",
+      "version": "1.0.0",
+      "api": "1.0",
+      "capabilities": {
+        "prioritizer:roc": 1
+      },
+      "digest": "sha256:a1491973bd05b06f06d941b0c0df8b2834a9a50182fc90df9548f9bc3fefe77c"
+    },
+    {
+      "path": "simos",
+      "id": "examples.simos",
+      "name": "Revised Simos",
+      "version": "1.0.0",
+      "api": "1.0",
+      "capabilities": {
+        "analysis:ratio": 1,
+        "prioritizer:simos": 1
+      },
+      "digest": "sha256:e4cd7eeedd6e6574928dbe0695ac93c308da675b80d33f53b8a8b041eb645017"
+    }
+  ]
+}

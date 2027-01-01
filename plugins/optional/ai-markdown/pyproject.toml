@@ -1,0 +1,16 @@
+[project]
+name = "examples-ai-markdown"
+version = "1.1.0"
+description = "AI Markdown prioritizer"
+authors = [{ name = "Saint Martin Mathematics" }]
+
+[project.entry-points."smanp.prioritizers"]
+markdown = "ai_markdown.method:MarkdownPrioritizer"
+
+[tool.smanp]
+id = "examples.ai-markdown"
+name = "AI Markdown Prioritizer"
+api = "1.0"
+
+[tool.smanp.data_versions]
+"prioritizer:markdown" = 1

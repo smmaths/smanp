@@ -26,6 +26,7 @@ jobs:
         shell: bash
         run: |
           python -m pip wheel --no-deps --wheel-dir dist .
+          python tests/check_optional_exclusion.py dist/smanp-*.whl
           python -m pip install dist/smanp-*.whl
       - name: Protect installed package on Linux and macOS
         if: runner.os != 'Windows'

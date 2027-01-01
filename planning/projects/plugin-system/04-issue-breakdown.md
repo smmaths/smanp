@@ -8,7 +8,7 @@
 
 A researcher can build a prioritizer or analysis with an agent, check the mathematics by reading the Python, use it in SMAnp and share a reproducible decision with another researcher. The recipient controls whether unfamiliar code runs.
 
-Close the parent after [first-party parity and distribution checks](03-delivery.md#first-party-plugin-acceptance) pass, the seven example capabilities in five packages pass the [example checks](03-delivery.md#example-acceptance), the [Awesome upgrade trial](03-delivery.md#awesome-acceptance-trial) passes, and G1 supplies release and human review evidence. Retain the exclusions and outstanding release decisions in the [project specification](README.md).
+Close the parent after [first-party parity and distribution checks](03-delivery.md#first-party-plugin-acceptance) pass, the eight example capabilities in six packages pass the [example checks](03-delivery.md#example-acceptance), the [Awesome upgrade trial](03-delivery.md#awesome-acceptance-trial) passes, and G1 supplies release and human review evidence. Retain the exclusions and outstanding release decisions in the [project specification](README.md).
 
 ## How to assign the work
 

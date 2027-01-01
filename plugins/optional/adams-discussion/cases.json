@@ -1,0 +1,8 @@
+{
+  "example": {
+    "question": "What would make your mornings easier?",
+    "answer": "I need a predictable arrival time, even when roads are busy.",
+    "illustrative_scores": {"rail": 90, "car": 30},
+    "expected_priorities": {"rail": 0.75, "car": 0.25}
+  }
+}

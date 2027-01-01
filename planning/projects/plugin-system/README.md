@@ -4,9 +4,9 @@
 
 **Design status — Under review.** The owner decisions below are settled. The remaining design recommendations await acceptance. Track implementation in [#5](https://github.com/smmaths/smanp/issues/5).
 
-[Planning index](../../README.md) · [Workflow](../../conventions.md) · [Decisions 0001–0003 — Versioning, bundled and optional plugins](decisions.md)
+[Planning index](../../README.md) · [Workflow](../../conventions.md) · [Decisions 0001–0004 — Versioning, bundled and optional plugins](decisions.md)
 
-The [optional collection](https://github.com/smmaths/smanp-plugins) owns the six optional packages and their integration tests. See [decision 0003](decisions.md#0003--maintain-optional-plugins-separately).
+The [optional collection](../../../plugins/optional/) owns the six optional packages and their integration tests. See [decision 0004](decisions.md#0004--keep-optional-source-in-smanp) and the [collection plan](../plugin-collection/README.md).
 
 This is the consolidated specification formerly in plugin-research/codex-final. The [Codex proposal](research/codex/README.md) and [Cursor expansion](research/cursor/README.md) remain available as historical research. Their code observations describe the checkout at review time. Recheck them before implementation, particularly the survey and CLI paths.
 
@@ -29,7 +29,7 @@ The [project decisions](decisions.md) supersede earlier guidance where it confli
 | All existing prioritizers and analyses become first-party plugins | Use the [same public architecture](02-contracts.md#first-party-parity) as third parties, including editors, surveys and analysis views. |
 | Official releases ship with SMAnp and are never embedded in models | Store exact references. If an older installation lacks a required official release, [prompt the user to update SMAnp](01-resolution.md#official-releases). |
 | Unapproved executable content keeps the decision closed | Also cover existing interpreters, combiners and helper code. Review and approval are distinct. An agent may approve only on explicit user instruction naming the exact content through a separate digest command. |
-| Four prioritizers and three analyses | Deliver all seven capabilities in five example packages. See [fixtures](03-delivery.md#example-acceptance). |
+| Five prioritizers and three analyses | Deliver all eight capabilities in six example packages. See [fixtures](03-delivery.md#example-acceptance). |
 
 Restricted execution of model Python remains separate work tracked in [existing issue 3](https://github.com/smmaths/smanp/issues/3). Signing, a marketplace, custom synthesis algorithms and process isolation are outside this release. Approval does not sandbox Python.
 

@@ -1,0 +1,12 @@
+[project]
+name = "adams-discussion"
+version = "0.2.0"
+
+[project.entry-points."smanp.prioritizers"]
+discussion = "adams_discussion.method:Discussion"
+
+[tool.smanp]
+id = "local.adams-discussion"
+name = "Adams AI Discussion Prioritizer"
+api = "1.0"
+redistributable = true

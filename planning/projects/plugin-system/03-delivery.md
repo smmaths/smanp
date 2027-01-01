@@ -9,7 +9,7 @@ These work packages define scope and acceptance criteria. Use their stable lette
 - **C. Resolve and persist.** Add the public classes, shared plugin infrastructure and legacy ID aliases, per-decision resolver, deterministic builder, trusted loader, plugin lock, embedded storage and saved priorities. Test exact pinning, missing references, conflicts, inactive networks, cache invalidation, failed loads and no loss on Save As. Preserve the baseline in A.
 - **D. Complete ROC end to end.** Scaffold, check, install, enter judgments in Qt and CLI, survey a second view point, import, synthesize, save and reopen on a clean profile after approval. Include the plugin manager, method changes and settings tests using a small test-only method.
 - **E. Complete analysis and upgrades.** Build Leave-One-Out with generated and custom views. Exercise scenario isolation and cancellation. Run the Awesome acceptance trial below before freezing the SDK.
-- **F. Complete the remaining examples.** Implement browser modules, solver diagnostics, analysis charts, AI prompt generation and conditional updates. Test all seven capabilities, survey version changes, reports, plans and missing-plugin behavior.
+- **F. Complete the remaining examples.** Implement browser modules, solver diagnostics, analysis charts, AI prompt generation and conditional updates. Test all eight capabilities, survey version changes, reports, plans and missing-plugin behavior.
 - **G. Validate distribution.** Run the full existing and new suites, calculation verification, offscreen Qt tests and offline browser tests. Install on Linux, macOS and Windows using clean profiles and read-only application directories. Have a fresh agent build a new method and analysis from installed guidance alone. Repeat sharing with a second user. Record reproducible verification instructions here and attach run results to the relevant change or issue.
 
 ## Manual readability review
@@ -27,6 +27,7 @@ Follow the [data specifications](research/cursor/03-example-data-plugins.md) and
 | Package | Required evidence |
 |---|---|
 | examples.roc | Rank-Order Centroid drag editor and built-in order survey. For A > B > C expect (11, 5, 2)/18. Reject duplicates, retain partial orders and handle option changes. |
+| local.adams-discussion | One shared prompt and questionnaire, distinct viewpoint answers and externally scored alternatives. Check stale replies and preserve the original trial lock. |
 | examples.simos | Revised Simos card editor and browser module plus ratio sensitivity. Reverse gaps as well as ranks. Each tied option gets the full rank weight. Reject negative/noninteger gaps. If only one tied rank remains, use equal priorities and disable the ratio sweep. Ask for a new gap when deleting an interior rank makes the spacing ambiguous. |
 | examples.macbeth | Grid and browser module plus consistency analysis. Test equalities, adjacent hesitation ranges, incomplete matrices, infeasibility and feasible one-step changes. See solver requirements below. |
 | examples.ai-markdown | One markdown document per judgment. Survey returns text only. Before evaluation use equal scores. After text edits retain the previous vector with a stale warning. Invalidate incompatible option sets. Test both prompt scopes, stale writes and exact preservation of text. No live AI in tests. |

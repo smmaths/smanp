@@ -52,7 +52,7 @@ smanp = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "plugins/optional/tests"]
 pythonpath = ["."]
 markers = [
   "calc: calculation verification suite (published oracles, reference, metamorphic)",
